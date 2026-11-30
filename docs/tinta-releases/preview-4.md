@@ -1,7 +1,7 @@
 # Tinta Correo — Preview 4
 
 > **Status:** 2026-11-24 · draft for the Preview 4 release (10 December 2026), version 0.3.0 ·
-> **Revision history:** 2026-11-16 created (changes from Preview 3, v0.2.0 of 12 November, to #86); 2026-11-17 added the suite-wide Tinta Office look (pdfcraft#60, wordcraft#75, gridcraft#55, deckcraft#38); 2026-11-18 added #90 (attachments in drafts, search index on disk, faster Send, Outlook.com Sent copy, layout fixes); 2026-11-24 added #92 (a new account's Inbox first) #93 (asking before a deceptive link; merged cells and cell backgrounds in tables) #94 (All Inboxes) #95 (attachment files from `.pst` and `.msg`, and in the mbox export) #96 (the forgotten-attachment reminder) #97 (date words and folders in search) #98 (dragging appointments in the calendar) #99 (work hours in the calendar) #100 (working days and the first day of the week) #101 (dragging all-day events and in the month); 2026-11-25 added #102 (Add to contacts and address suggestions, Paste in a draft, Save as…, repeating appointments, birthdays).
+> **Revision history:** 2026-11-16 created (changes from Preview 3, v0.2.0 of 12 November, to #86); 2026-11-17 added the suite-wide Tinta Office look (pdfcraft#60, wordcraft#75, gridcraft#55, deckcraft#38); 2026-11-18 added #90 (attachments in drafts, search index on disk, faster Send, Outlook.com Sent copy, layout fixes); 2026-11-24 added #92 (a new account's Inbox first) #93 (asking before a deceptive link; merged cells and cell backgrounds in tables) #94 (All Inboxes) #95 (attachment files from `.pst` and `.msg`, and in the mbox export) #96 (the forgotten-attachment reminder) #97 (date words and folders in search) #98 (dragging appointments in the calendar) #99 (work hours in the calendar) #100 (working days and the first day of the week) #101 (dragging all-day events and in the month); 2026-11-25 added #102 (Add to contacts and address suggestions, Paste in a draft, Save as…, repeating appointments, birthdays); 2026-11-30 added the What's new window, Share Tinta Office and the fixes from testing the freeze build.
 > Updated until the freeze on 7 December.
 
 Release notes for the GitHub release and the site, in Spanish, Ukrainian and English. Changes since
@@ -62,6 +62,11 @@ Novedades:
 - Ayuda cuando su organización tiene que aprobar la aplicación en Microsoft 365.
 - **El mismo aspecto en toda la suite:** Tinta PDF, Texto, Calculo y Presenta adoptan ahora el
   aspecto de Tinta Correo.
+- **Novedades:** una ventana con lo nuevo de esta versión se abre la primera vez que inicia el programa, y
+  después cuando quiera desde Novedades.
+- **Compartir Tinta Office:** copia el enlace del sitio web para enviarlo a quien quiera probarla.
+- **Ctrl+V en un borrador** adjunta también una imagen o los archivos copiados en el Explorador, y los
+  archivos de un borrador se abren con Abrir o con doble clic.
 
 Limitaciones conocidas: Google aún no ha verificado la aplicación, así que al iniciar sesión con Google
 verá un aviso (o use una contraseña de aplicación); aún no se puede exportar a .pst; Exchange propio
@@ -121,6 +126,11 @@ verá un aviso (o use una contraseña de aplicación); aún no se puede exportar
 - Підказка, коли вашій організації треба схвалити програму в Microsoft 365.
 - **Однаковий вигляд у всьому пакеті:** Tinta PDF, Texto, Calculo й Presenta тепер мають вигляд
   Tinta Correo.
+- **«Що нового»:** вікно з новим у цій версії відкривається під час першого запуску, а далі — коли
+  захочете, командою «Що нового».
+- **Поділитися Tinta Office:** копіює посилання на сайт, щоб надіслати його тим, хто хоче спробувати.
+- **Ctrl+V у чернетці** вкладає й зображення чи файли, скопійовані в Провіднику, а файли в чернетці
+  відкриваються кнопкою «Відкрити» або подвійним клацанням.
 
 Відомі обмеження: Google ще не перевірив застосунок, тому під час входу через Google буде
 попередження (або скористайтеся паролем застосунку); експорту в .pst ще немає; власний Exchange
@@ -178,6 +188,11 @@ What's new:
 - Help when your organisation has to approve the app in Microsoft 365.
 - **One look across the suite:** Tinta PDF, Texto, Calculo and Presenta now take Tinta Correo's
   look.
+- **What's new:** a window with what is new in this version opens the first time the app starts, and
+  any time after from What's new.
+- **Share Tinta Office** copies the website's link, to send to anyone who would like to try it.
+- **Ctrl+V in a draft** attaches a copied picture or files copied in Explorer too, and files on a draft
+  open with Open or a double click.
 
 Known limits: Google has not verified the app yet, so Google sign-in shows a warning (or use an app
 password); no export to .pst yet; an organisation's own Exchange server (EWS) has not been tested
