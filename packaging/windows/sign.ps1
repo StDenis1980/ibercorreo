@@ -5,10 +5,15 @@
 .DESCRIPTION
   Tries, in order:
     1. A code-signing certificate file:   WINDOWS_CERTIFICATE (base64 .pfx), WINDOWS_CERTIFICATE_PASSWORD
-    2. Azure Trusted Signing:             AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET,
+    2. A certificate in the Windows store: WINDOWS_CERTIFICATE_SHA1 (its thumbprint). This is how a
+                                          key that cannot be exported signs: a smart card, or a cloud
+                                          key such as Certum's SimplySign, whose desktop tool shows
+                                          the certificate in the current user's store. Timestamps
+                                          default to Certum's server (http://time.certum.pl).
+    3. Azure Trusted Signing:             AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET,
                                           AZURE_SIGNING_ENDPOINT (e.g. https://eus.codesigning.azure.net),
                                           AZURE_SIGNING_ACCOUNT, AZURE_CERT_PROFILE
-  With neither, it prints a warning and leaves the files unsigned (exit code 0), so test builds
+  With none of them, it prints a warning and leaves the files unsigned (exit code 0), so test builds
   still produce installers.
 
   This is the one place to adapt when the signing setup changes (an HSM/cloud key, a different
@@ -46,11 +51,12 @@ function Invoke-SignTool([string[]] $Arguments) {
 
 $Files = $Files | ForEach-Object { (Resolve-Path $_).Path }
 $haveCert = [bool]$env:WINDOWS_CERTIFICATE
+$haveStore = [bool]$env:WINDOWS_CERTIFICATE_SHA1
 $azureVars = 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_SIGNING_ENDPOINT', 'AZURE_SIGNING_ACCOUNT', 'AZURE_CERT_PROFILE'
 $haveAzure = -not ($azureVars | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
 
-if (-not $haveCert -and -not $haveAzure) {
-  Write-Warn "Windows signing secrets not set (WINDOWS_CERTIFICATE or AZURE_*): leaving unsigned: $($Files -join ', ')"
+if (-not $haveCert -and -not $haveStore -and -not $haveAzure) {
+  Write-Warn "Windows signing secrets not set (WINDOWS_CERTIFICATE, WINDOWS_CERTIFICATE_SHA1 or AZURE_*): leaving unsigned: $($Files -join ', ')"
   exit 0
 }
 
@@ -69,6 +75,13 @@ try {
     $signArgs = $common + @('/tr', $ts, '/f', $pfx)
     if ($env:WINDOWS_CERTIFICATE_PASSWORD) { $signArgs += @('/p', $env:WINDOWS_CERTIFICATE_PASSWORD) }
     Invoke-SignTool ($signArgs + $Files)
+  }
+  elseif ($haveStore) {
+    $thumbprint = ($env:WINDOWS_CERTIFICATE_SHA1 -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+    if ($thumbprint.Length -ne 40) { throw 'WINDOWS_CERTIFICATE_SHA1 must be a 40-digit SHA-1 thumbprint' }
+    Write-Output "Signing with the certificate $thumbprint from the Windows store: $($Files -join ', ')"
+    $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://time.certum.pl' }
+    Invoke-SignTool ($common + @('/tr', $ts, '/sha1', $thumbprint) + $Files)
   }
   else {
     Write-Output "Signing with Azure Trusted Signing ($env:AZURE_SIGNING_ACCOUNT / $env:AZURE_CERT_PROFILE): $($Files -join ', ')"
