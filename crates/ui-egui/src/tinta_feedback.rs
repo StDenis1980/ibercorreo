@@ -524,9 +524,15 @@ const STRINGS: [&str; 23] = [
 /// `text` (one of the constants above) in the language `lang` (`es`, `ca-valencia`, `pt_BR`…),
 /// English when that language has no translation.
 pub fn tr(lang: &str, text: &'static str) -> &'static str {
+    let full = lang.replace('_', "-").to_ascii_lowercase();
     let lang = lang.split(['-', '_']).next().unwrap_or(lang).to_ascii_lowercase();
     let Some(i) = STRINGS.iter().position(|s| std::ptr::eq(*s, text) || *s == text) else { return text };
-    TRANSLATIONS.iter().find(|(code, _)| *code == lang).and_then(|(_, t)| t.get(i).copied()).unwrap_or(text)
+    TRANSLATIONS
+        .iter()
+        .find(|(code, _)| *code == full)
+        .or_else(|| TRANSLATIONS.iter().find(|(code, _)| *code == lang))
+        .and_then(|(_, t)| t.get(i).copied())
+        .unwrap_or(text)
 }
 
 /// Each language's translations, in the order of [`STRINGS`].
@@ -865,6 +871,62 @@ const TRANSLATIONS: &[(&str, [&str; 23])] = &[
             "Atsiliepimo numeris: {id}",
             "Šiuo metu nėra ryšio. Atsiliepimas išsaugotas ir bus išsiųstas automatiškai, kai programa prisijungs prie interneto.",
             "Nepavyko išsiųsti atsiliepimo. Bandykite vėliau arba rašykite hola@tintaoffice.com.",
+        ],
+    ),
+    (
+        "ca-valencia",
+        [
+            "Envia comentaris",
+            "Envia comentaris…",
+            "Envia comentaris a Tinta Office",
+            "M'agrada una cosa",
+            "Alguna cosa no funciona bé",
+            "Tinc un suggeriment",
+            "Què vos agrada? Expliqueu-nos-ho perquè ho mantingam.",
+            "Què ha fallat? Expliqueu-nos què heu fet, què esperàveu i què ha passat.",
+            "Què voldríeu que fera el programa?",
+            "Inclou una captura de la finestra",
+            "No hi ha cap captura disponible",
+            "Inclou dades tècniques (versió, sistema i últimes línies del registre tècnic, sense noms de fitxers ni text de documents)",
+            "Adreça electrònica (opcional, només per a respondre-vos)",
+            "Això no pareix una adreça electrònica.",
+            "Els vostres comentaris van a Tinta Office (report.tintaoffice.com, emmagatzemats a la UE) i s'esborren als 12 mesos. No hi incloeu contrasenyes ni altres dades personals. Detalls: tintaoffice.com/aviso-legal",
+            "Envia",
+            "Cancel·la",
+            "Tanca",
+            "S'està enviant…",
+            "Gràcies! Hem rebut els vostres comentaris.",
+            "Referència: {id}",
+            "Ara no hi ha connexió. Els vostres comentaris s'han guardat i s'enviaran automàticament quan el programa tinga connexió.",
+            "No s'han pogut enviar els vostres comentaris. Torneu-ho a provar més tard o escriviu a hola@tintaoffice.com.",
+        ],
+    ),
+    (
+        "pt-pt",
+        [
+            "Enviar opinião",
+            "Enviar opinião…",
+            "Enviar opinião à Tinta Office",
+            "Gosto de algo",
+            "Algo não funciona bem",
+            "Tenho uma sugestão",
+            "Do que gosta? Conte-nos, para o mantermos.",
+            "O que correu mal? Conte-nos o que fez, o que esperava e o que aconteceu.",
+            "O que gostaria que a aplicação fizesse?",
+            "Incluir uma captura de ecrã da janela",
+            "Sem captura de ecrã disponível",
+            "Incluir dados técnicos (versão, sistema e as últimas linhas do registo técnico, sem nomes de ficheiros nem texto de documentos)",
+            "E-mail (opcional, só para lhe podermos responder)",
+            "Isto não parece um endereço de e-mail.",
+            "A sua opinião vai para a Tinta Office (report.tintaoffice.com, armazenada na UE) e é eliminada após 12 meses. Não inclua palavras-passe nem outros dados pessoais. Detalhes: tintaoffice.com/aviso-legal",
+            "Enviar",
+            "Cancelar",
+            "Fechar",
+            "A enviar…",
+            "Obrigado! Recebemos a sua opinião.",
+            "Referência: {id}",
+            "Neste momento não há ligação. A sua opinião foi guardada e será enviada automaticamente quando a aplicação estiver ligada à Internet.",
+            "Não foi possível enviar a sua opinião. Tente novamente mais tarde ou escreva para hola@tintaoffice.com.",
         ],
     ),
 ];

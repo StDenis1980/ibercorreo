@@ -1,0 +1,483 @@
+# Português (Portugal) (pt-pt) interface catalog for Tinta Correo, European Portuguese; AI-made, not yet reviewed by a native speaker.
+# craft-i18n catalog format. Columns, separated by a TAB:  context <TAB> English source text <TAB> translation
+#   context  empty here. escapes  \n  \t  \\  inside a column. {name} placeholders must appear in
+#            both columns, and a trailing "…" in one needs one in the other.
+#   Lines starting with # and blank lines are ignored. A missing entry shows in English.
+
+	(no recipients)	(sem destinatários)
+	(no subject)	(sem assunto)
+	(no title)	(sem título)
+	(unknown sender)	(remetente desconhecido)
+	+ Add account	+ Adicionar conta
+	+ New Appointment	+ Novo compromisso
+	1 day	1 dia
+	1 hour	1 hora
+	1 minute	1 minuto
+	10 minutes	10 minutos
+	15 minutes	15 minutos
+	2 hours	2 horas
+	2026-10-22T09:00 or 2026-10-22	2026-10-22T09:00 ou 2026-10-22
+	30 minutes	30 minutos
+	5 minutes	5 minutos
+	A CalDAV and CardDAV server, such as Nextcloud, Radicale or Fastmail	Um servidor CalDAV e CardDAV, como Nextcloud, Radicale ou Fastmail
+	A {provider} address: its servers are filled in. Enter an app password and save.	Um endereço {provider}: os servidores já estão preenchidos. Introduza uma palavra-passe de aplicação e guarde.
+	A {provider} address: its servers are filled in. Save: you then sign in on {provider}'s own page in your browser.	Um endereço {provider}: os servidores já estão preenchidos. Guarde: depois inicia sessão na própria página de {provider} no navegador.
+	Account settings	Definições da conta
+	Account…	Conta…
+	Add	Adicionar
+	Add account	Adicionar conta
+	Add to Favorites	Adicionar aos favoritos
+	Added under new messages, replies and forwards from this account	Acrescentada às mensagens novas, respostas e reencaminhamentos desta conta
+	Address	Endereço
+	Address book	Livro de endereços
+	All	Todas
+	All day	Todo o dia
+	An attendee	Um participante
+	An attendee proposes a new time	Um participante propõe uma nova hora
+	Another mailbox, with folders of its own	Outra caixa de correio, com pastas próprias
+	Archive	Arquivo
+	At start time	À hora de início
+	Automatic (system language)	Automático (idioma do sistema)
+	B	B
+	Bcc	Bcc
+	Birthday	Aniversário
+	Blind copies: they get the message, the others don't see them	Cópias ocultas: recebem a mensagem e os outros não as veem
+	Calendar	Calendário
+	Calendar (Ctrl+2)	Calendário (Ctrl+2)
+	Calendars	Calendários
+	Calendars and contacts	Calendários e contactos
+	Cancel	Cancelar
+	Careful: the text names one site, but the link goes to\n{url}	Atenção: o texto indica um site, mas a ligação vai para\n{url}
+	Cc	Cc
+	Contact	Contacto
+	Copy the sign-in address	Copiar o endereço de início de sessão
+	Day	Dia
+	Delete	Eliminar
+	Delete appointment	Eliminar compromisso
+	Delete every occurrence	Eliminar todas as ocorrências
+	Delete this occurrence only	Eliminar só esta ocorrência
+	Discard	Descartar
+	Dismiss	Dispensar
+	Dismiss All	Dispensar tudo
+	Do not send a response	Não enviar resposta
+	Drafts	Rascunhos
+	Edit the response first	Editar a resposta primeiro
+	Email	E-mail
+	Email address	Endereço de e-mail
+	End	Fim
+	Event	Evento
+	Every day	Todos os dias
+	Every month	Todos os meses
+	Every week	Todas as semanas
+	Every weekday	Todos os dias úteis
+	Every year	Todos os anos
+	Favorites	Favoritos
+	Fax	Fax
+	Flag	Sinalizar
+	Forward	Avançar
+	Fri	Sex
+	Home	Início
+	Images on other servers can tell the sender that you opened the message, so Tinta Correo never loads them.	As imagens noutros servidores podem dizer ao remetente que abriu a mensagem, por isso o Tinta Correo nunca as carrega.
+	Inbox	Caixa de entrada
+	Incoming (IMAP)	Receção (IMAP)
+	Interface language	Idioma da interface
+	Job title	Cargo
+	Junk	Lixo
+	KB	KB
+	Keep	Manter
+	Local	Local
+	Location	Local
+	Look up the servers for this address (the provider's published settings, then the usual names)	Procurar os servidores deste endereço (as definições publicadas pelo fornecedor e depois os nomes habituais)
+	MB	MB
+	Mail (Ctrl+1)	Correio (Ctrl+1)
+	Mark as unread	Marcar como não lida
+	Meeting invitation	Convite para reunião
+	Meeting invitation from {organizer}	Convite para reunião de {organizer}
+	Mobile	Dispositivos Móveis
+	Mon	Seg
+	Month	Mês
+	Name	Nome
+	Never	Nunca
+	New Appointment	Novo compromisso
+	New contact	Novo contacto
+	No appointments	Sem compromissos
+	No browser opened?	O navegador não abriu?
+	No contacts yet. Add one, or open a .vcf file with Tinta Correo.	Ainda não há contactos. Adicione um ou abra um ficheiro .vcf com o Tinta Correo.
+	No published settings: these servers answered at the usual names. Check them and save.	Sem definições publicadas: estes servidores responderam nos nomes habituais. Verifique-os e guarde.
+	No settings found: {error}. Enter the servers by hand.	Não foram encontradas definições: {error}. Introduza os servidores manualmente.
+	Nobody matches.	Ninguém corresponde.
+	None	Nenhum
+	Notes	Notas
+	Nothing here	Nada aqui
+	Organization	Organização
+	Other	Outro
+	Outbox	Caixa de saída
+	Outgoing (SMTP)	Envio (SMTP)
+	Password	Palavra-passe
+	People	Pessoas
+	People (Ctrl+3)	Pessoas (Ctrl+3)
+	Phone	Telefone
+	Port	Porta
+	Redo	Refazer
+	Reminder	Lembrete
+	Remove	Remover
+	Remove account…	Remover conta…
+	Remove from Calendar	Remover do calendário
+	Remove from Favorites	Remover dos favoritos
+	Delete folder	Eliminar pasta
+	Remove this phone	Remover este telefone
+	Remove {address} and the mail kept here? Nothing is deleted on the server.	Remover {address} e o correio guardado aqui? Nada é eliminado no servidor.
+	Repeat	Repetir
+	Repeats ({rule}), shown once	Repete-se ({rule}), mostrado uma vez
+	Reply	Responder
+	Reply All	Responder a todos
+	Results for “{query}”	Resultados para “{query}”
+	Right-click a folder: Add to Favorites	Clique com o botão direito numa pasta: Adicionar aos favoritos
+	Same as this computer ({zone})	Igual a este computador ({zone})
+	Sat	Sáb
+	Save	Guardar
+	Save and Send/Receive	Guardar e enviar/receber
+	Save and sign in	Guardar e iniciar sessão
+	Search mail	Procurar no correio
+	All mailboxes	Todas as caixas de correio
+	Current mailbox	Caixa de correio atual
+	Current folder	Pasta atual
+	Words match from their start, accents ignored. "exact phrase", -word to leave out, OR for either. from: to: cc: subject: body: attachment:, has:attachment, is:unread, is:flagged, after:2026-10-01, before:, on:, received:yesterday, in:sent	As palavras correspondem a partir do início, sem acentos. "frase exata", -palavra para excluir, OR para uma ou outra. from: to: cc: subject: body: attachment:, has:attachment, is:unread, is:flagged, after:2026-10-01, before:, on:, received:yesterday, in:sent
+	Search people	Procurar pessoas
+	Search: Lisbon, Kyiv, New York…	Procurar: Lisboa, Kyiv, Nova Iorque…
+	Select a message to read it	Selecione uma mensagem para a ler
+	The text of this message could not be read.	Não foi possível ler o texto desta mensagem.
+	Send	Enviar
+	Send the Outbox and get new mail (F9)	Enviar a caixa de saída e receber correio novo (F9)
+	Send the response now	Enviar a resposta agora
+	Sent	Enviados
+	Server	Servidor
+	Set up your account to sync calendars.	Configure a sua conta para sincronizar calendários.
+	Set up your account to sync contacts.	Configure a sua conta para sincronizar contactos.
+	Set up your mail server to send and receive.	Configure o seu servidor de correio para enviar e receber.
+	Settings for {found} found, but {provider} only takes sign-in on its own page (OAuth), and this build has no {provider} client ID for it.	Foram encontradas definições para {found}, mas {provider} só aceita início de sessão na própria página (OAuth) e esta versão não tem um ID de cliente de {provider} para isso.
+	Settings for {found} found. Check them and save: you then sign in on {provider}'s own page in your browser.	Foram encontradas definições para {found}. Verifique-as e guarde: depois inicia sessão na própria página de {provider} no navegador.
+	Settings for {found} found. Check them, enter the password and save.	Foram encontradas definições para {found}. Verifique-as, introduza a palavra-passe e guarde.
+	Settings of {account}	Definições de {account}
+	Show as plain text	Mostrar como texto simples
+	Show formatted	Mostrar formatado
+	Sign in on {provider}'s own page in your browser (OAuth 2.0): no password is kept here	Iniciar sessão na própria página de {provider} no navegador (OAuth 2.0): nenhuma palavra-passe é guardada aqui
+	Sign in with	Iniciar sessão com
+	Sign-in name	Nome de início de sessão
+	Signature	Assinatura
+	Signed in with {name}	Sessão iniciada com {name}
+	Snooze all 5 minutes	Adiar tudo 5 minutos
+	Snooze…	Adiar…
+	Start	Início
+	Subject	Assunto
+	Sun	Dom
+	Sync mail, calendars and contacts (F9)	Sincronizar correio, calendários e contactos (F9)
+	Synced with the CalDAV server at Send/Receive	Sincronizado com o servidor CalDAV ao enviar/receber
+	Synced with the CardDAV server at Send/Receive	Sincronizado com o servidor CardDAV ao enviar/receber
+	The settings of the account whose folder is open	As definições da conta cuja pasta está aberta
+	The sign-in did not finish: {error}.	O início de sessão não terminou: {error}.
+	This build has no {provider} client ID for OAuth sign-in	Esta versão não tem um ID de cliente de {provider} para iniciar sessão com OAuth
+	This link does not go where its text says	Esta ligação não vai para onde o texto indica
+	This meeting has been cancelled	Esta reunião foi cancelada
+	Thu	Qui
+	Title	Título
+	To	Até
+	To: {names}	Para: {names}
+	Today	Hoje
+	Trash	Reciclagem
+	Tue	Ter
+	Undo	Desfazer
+	Unread	Não lidas
+	Unread in Inbox: {n}	Não lidas na caixa de entrada: {n}
+	Waiting for you to sign in in your browser…	À espera que inicie sessão no navegador…
+	Wed	Qua
+	Week	Semana
+	Work	Trabalho
+	Work Week	Semana de trabalho
+	You have {status} it	Já o {status}
+	Your name	O seu nome
+	Your name\nCompany · phone	O seu nome\nEmpresa · telefone
+	accepted	aceitou
+	answered	respondeu
+	declined	recusou
+	delegated	delegou
+	if not the email address	se não for o endereço de e-mail
+	in {span}	dentro de {span}
+	kept in the system's credential store	guardada no armazenamento de credenciais do sistema
+	now	agora
+	one or more, comma-separated	um ou mais, separados por vírgulas
+	optional	opcional
+	repeats	repete-se
+	shown to recipients	mostrado aos destinatários
+	tentatively accepted	aceitou provisoriamente
+	{date}, all day	{date}, todo o dia
+	{n} Reminders	{n} lembretes
+	{n} days	{n} dias
+	{n} hours	{n} horas
+	{n} minutes	{n} minutos
+	{n} remote image not loaded	{n} imagem remota não carregada
+	{n} remote images not loaded	{n} imagens remotas não carregadas
+	{provider}'s servers are filled in. Save: you then sign in on {provider}'s own page in your browser.	Os servidores de {provider} já estão preenchidos. Guarde: depois inicia sessão na própria página de {provider} no navegador.
+	{span} after the start	{span} após o início
+	{span} before	{span} antes
+	{span} overdue	atrasado {span}
+	{who} has {status} this meeting	{who} {status} esta reunião
+	✉ New Email	✉ Novo e-mail
+	✔ Accept	✔ Aceitar
+	✔ In your calendar	✔ No seu calendário
+	✖ Decline	✖ Recusar
+	➕ Add phone	➕ Adicionar telefone
+	➕ New Contact	➕ Novo contacto
+	⟳ Send/Receive	⟳ Enviar/receber
+	⟳ Sending and receiving…	⟳ A enviar e receber…
+	⟳ Syncing…	⟳ A sincronizar…
+	？ Tentative	？ Provisório
+	🔍 Find settings	🔍 Procurar definições
+	🔍 Looking…	🔍 A procurar…
+	🔔 1 Reminder	🔔 1 lembrete
+	🗑 Delete	🗑 Eliminar
+	🗑 Series	🗑 Série
+	Rules…	Regras…
+	Sort, mark or delete mail as it arrives	Ordenar, marcar ou eliminar o correio quando chega
+	Create rule…	Criar regra…
+	Rules	Regras
+	Rules run on new mail in the Inbox after Send/Receive, in this order.	As regras são aplicadas ao correio novo na caixa de entrada depois de enviar/receber, por esta ordem.
+	No rules yet.	Ainda não há regras.
+	On	Ativado
+	Edit…	Editar…
+	Later	Mais tarde
+	Earlier	Antes
+	+ New rule	+ Nova regra
+	Run rules now	Executar as regras agora
+	Run the rules that are on over the open folder	Executar as regras ativas na pasta aberta
+	default: the condition	predefinição: a condição
+	Condition	Condição
+	From	De
+	Sent to	Enviado para
+	Has attachment	Tem anexo
+	Search syntax; empty: every message.	Sintaxe de pesquisa; vazio: todas as mensagens.
+	Do this	Fazer isto
+	Mark as read	Marcar como lida
+	Move to	Mover para
+	Delete (move to Deleted Items)	Eliminar (mover para Itens eliminados)
+	Stop processing more rules	Parar de processar mais regras
+	mark as read	marcar como lida
+	flag	sinalizar
+	move to {folder}	mover para {folder}
+	delete	eliminar
+	stop	parar
+	every message	todas as mensagens
+	Run this rule later	Executar esta regra mais tarde
+	Run this rule earlier	Executar esta regra mais cedo
+	{email} is already set up: here it is	{email} já está configurado: aqui está
+	A {provider} address: its servers are filled in. Enter an app password (the link below the password makes one) and save.	Um endereço {provider}: os servidores já estão preenchidos. Introduza uma palavra-passe de aplicação (a ligação por baixo da palavra-passe cria uma) e guarde.
+	Settings for {found} found. Enter an app password (the link below the password makes one) and save.	Foram encontradas definições para {found}. Introduza uma palavra-passe de aplicação (a ligação por baixo da palavra-passe cria uma) e guarde.
+	Make a {provider} app password…	Criar uma palavra-passe de aplicação de {provider}…
+	{provider} account → Security → App passwords (needs 2-Step Verification). Paste the 16 letters here.	Conta {provider} → Segurança → Palavras-passe de aplicações (requer verificação em dois passos). Cole aqui as 16 letras.
+	If {provider} says it hasn't verified the app, choose Advanced, then Go to Tinta Correo: {provider}'s review comes later, and the sign-in is as safe.	Se {provider} disser que não verificou a aplicação, escolha Avançadas e depois Ir para Tinta Correo: a revisão de {provider} vem mais tarde e o início de sessão é igualmente seguro.
+	Send error reports automatically?	Enviar relatórios de erros automaticamente?
+	When the app crashes or stops responding, it can send a report so the problem gets fixed without you writing to us. A report holds the app version, the system, the language, where in the code the error happened and the last lines of the technical log. Never the text of your documents, file names, folders, e-mail addresses or passwords.	Quando a aplicação falha ou deixa de responder, pode enviar um relatório para que o problema seja corrigido sem que precise de nos escrever. O relatório contém a versão da aplicação, o sistema, o idioma, o ponto do código onde ocorreu o erro e as últimas linhas do registo técnico. Nunca o texto dos seus documentos, nomes de ficheiros, pastas, endereços de e-mail nem palavras-passe.
+	Reports go to Tinta Office (report.tintaoffice.com, stored in the EU) and are deleted after 90 days. You can change this at any time from “Error reports” in the status bar and delete your reports from the server there. Details: tintaoffice.com/aviso-legal	Os relatórios vão para a Tinta Office (report.tintaoffice.com, armazenados na UE) e são eliminados após 90 dias. Pode alterar isto a qualquer momento em “Relatórios de erros” na barra de estado e eliminar aí os seus relatórios do servidor. Detalhes: tintaoffice.com/aviso-legal
+	Yes, send reports	Sim, enviar relatórios
+	No	Não
+	Error reports	Relatórios de erros
+	Send error reports automatically	Enviar relatórios de erros automaticamente
+	Installation id: {id}	ID da instalação: {id}
+	Delete my reports from the server	Eliminar os meus relatórios do servidor
+	Deletion requested: it completes the next time the app is online.	Eliminação pedida: fica concluída da próxima vez que a aplicação estiver ligada à Internet.
+	Open the reports folder	Abrir a pasta de relatórios
+	Mail over Microsoft Graph	Correio através do Microsoft Graph
+	For a Microsoft 365 work account whose organisation turned IMAP off: mail, calendar and contacts all go over Microsoft Graph, and the servers below are not used	Para uma conta profissional do Microsoft 365 cuja organização desativou o IMAP: correio, calendário e contactos passam todos pelo Microsoft Graph e os servidores abaixo não são usados
+	Exchange server (EWS)	Servidor Exchange (EWS)
+	For an Exchange Server your organisation runs itself: its name or EWS address. Mail goes over Exchange Web Services with your password, and the servers below are not used	Para um Exchange Server gerido pela sua própria organização: o nome ou o endereço EWS. O correio passa pelos Exchange Web Services com a sua palavra-passe e os servidores abaixo não são usados
+	mail.example.org (optional)	mail.example.org (opcional)
+	🔍 Find the Exchange server	🔍 Procurar o servidor Exchange
+	Ask the organisation's Autodiscover for it, signed in with the name and password below	Pedir ao Autodiscover da organização, com o nome e a palavra-passe abaixo
+	Enter the email address and the password first	Introduza primeiro o endereço de e-mail e a palavra-passe
+	Exchange server found. Check the address and save.	Servidor Exchange encontrado. Verifique o endereço e guarde.
+	No Exchange server found: {error}. Enter its address by hand.	Nenhum servidor Exchange encontrado: {error}. Introduza o endereço manualmente.
+	GNOME Settings	Definições do GNOME
+	From GNOME Settings	Das definições do GNOME
+	Choose an account…	Escolher uma conta…
+	GNOME Settings ({account})	Definições do GNOME ({account})
+	Unlink	Desassociar
+	Sign in with a password or in the browser instead	Iniciar sessão com uma palavra-passe ou no navegador
+	Signed in through GNOME Settings ({account})	Sessão iniciada através das definições do GNOME ({account})
+	Sign in to the calendars as the mail does	Iniciar sessão nos calendários como no correio
+	An account added under Online Accounts in GNOME Settings: its servers are filled in, and GNOME Settings signs in, so no password is kept here	Uma conta adicionada em Contas online nas definições do GNOME: os servidores já estão preenchidos e as definições do GNOME iniciam a sessão, por isso nenhuma palavra-passe é guardada aqui
+	{provider} from GNOME Settings: its servers are filled in, and GNOME Settings signs in, so no password is kept here. Save.	{provider} das definições do GNOME: os servidores já estão preenchidos e as definições do GNOME iniciam a sessão, por isso nenhuma palavra-passe é guardada aqui. Guarde.
+	{provider}'s calendars and contacts sync with this account, and GNOME Settings signs in to them. Save.	Os calendários e contactos de {provider} sincronizam com esta conta e as definições do GNOME iniciam a sessão neles. Guarde.
+	Calendars and contacts already sync with another account; one account at a time can sync them.	Os calendários e contactos já sincronizam com outra conta; só uma conta de cada vez os pode sincronizar.
+	GNOME Settings asks you to sign in to this account again first, under Online Accounts.	As definições do GNOME pedem que inicie de novo sessão nesta conta, em Contas online.
+	Only by hand	Só manualmente
+	Every minute	A cada minuto
+	Every {n} min	A cada {n} min
+	How often Tinta Correo sends and receives on its own	Com que frequência o Tinta Correo envia e recebe sozinho
+	Address books	Livros de endereços
+	All contacts	Todos os contactos
+	Azulejo	Azulejo
+	Back	Voltar
+	Contacts	Contactos
+	Dark	Escuro
+	Hide My Day	Ocultar O meu dia
+	Hide the folder pane	Ocultar o painel de pastas
+	Lavender	Lavanda
+	Light	Claro
+	Mode	Modo
+	Move	Mover
+	My Day	O meu dia
+	New Contact	Novo contacto
+	New Email	Novo e-mail
+	Next month	Próximo mês
+	Nothing in the coming days	Nada nos próximos dias
+	Olive	Azeitona
+	Previous month	Mês anterior
+	Redo (Ctrl+Y)	Refazer (Ctrl+Y)
+	Same as the computer	Igual ao computador
+	Sea	Mar
+	Send/Receive	Enviar/receber
+	Sending and receiving…	A enviar e receber…
+	Show My Day	Mostrar O meu dia
+	Show the folder pane	Mostrar o painel de pastas
+	Syncing…	A sincronizar…
+	Teal	Verde-azulado
+	Terracotta	Terracota
+	Theme	Tema
+	Title and company	Cargo e empresa
+	Tomorrow	Amanhã
+	Undo (Ctrl+Z)	Anular (Ctrl+Z)
+	Size	Tamanho
+	Smaller (Ctrl+-)	Mais pequeno (Ctrl+-)
+	Larger (Ctrl+=)	Maior (Ctrl+=)
+	Reset	Redefinir
+	Hide subfolders	Ocultar subpastas
+	Show subfolders	Mostrar subpastas
+	Back to {percent} % (Ctrl+0)	Voltar a {percent} % (Ctrl+0)
+	Hello {name},	Olá {name},
+	Hello,	Olá,
+	Write your message here…	Escreva aqui a sua mensagem…
+	Kind regards,	Com os melhores cumprimentos,
+	Close	Fechar
+	Account	Conta
+	Sign-in	Início de sessão
+	Copy	Copiar
+	Copy all	Copiar tudo
+	Show or hide this calendar	Mostrar ou ocultar este calendário
+	Show only this calendar	Mostrar só este calendário
+	Show all calendars	Mostrar todos os calendários
+	https://dav.example.org (optional)	https://dav.example.org (opcional)
+	Export everything	Exportar tudo
+	All mail (one .mbox file per folder), calendars (.ics) and contacts (.vcf) go to a new folder in Documents. Thunderbird, Apple Mail, Outlook and Google can import them. Nothing already there is overwritten.	Todo o correio (um ficheiro .mbox por pasta), calendários (.ics) e contactos (.vcf) vão para uma nova pasta em Documentos. O Thunderbird, o Apple Mail, o Outlook e o Google podem importá-los. Nada do que já lá está é substituído.
+	Export	Exportar
+	Exporting…	A exportar…
+	Open the exported folder	Abrir a pasta exportada
+	Open	Abrir
+	Open it with the program this kind of file opens with	Abrir com o programa que abre este tipo de ficheiro
+	Save a copy in the Downloads folder	Guardar uma cópia na pasta Transferências
+	This attachment arrived before Tinta Correo began keeping attachments, so it can't be opened or saved here.	Este anexo chegou antes de o Tinta Correo começar a guardar anexos, por isso não pode ser aberto nem guardado aqui.
+	This file could run a program: save it and check it before you open it.	Este ficheiro pode executar um programa: guarde-o e verifique-o antes de o abrir.
+	Saved {name} in {folder}	{name} guardado em {folder}
+	Opening {name}…	A abrir {name}…
+	Could not save {name}: {error}	Não foi possível guardar {name}: {error}
+	Attachment files are not included: save them from each message.	Os ficheiros anexados não são incluídos: guarde-os a partir de cada mensagem.
+	Delete for good?	Eliminar definitivamente?
+	Deleting this message here removes it for good, also from the server at the next Send/Receive.	Eliminar esta mensagem aqui remove-a definitivamente, também do servidor no próximo enviar/receber.
+	Delete for good	Eliminar definitivamente
+	Does Microsoft say “Need admin approval”?	A Microsoft diz “É necessária a aprovação do administrador”?
+	Your organisation lets only its administrator approve new programs. An administrator approves Tinta Correo once on Microsoft's page; then sign in again here.	A sua organização só permite que o administrador aprove novos programas. Um administrador aprova o Tinta Correo uma vez na página da Microsoft; depois inicie sessão novamente aqui.
+	Copy a message for your administrator	Copiar uma mensagem para o seu administrador
+	I am an administrator: open the approval page	Sou administrador: abrir a página de aprovação
+	Microsoft needs an administrator of your organisation to approve Tinta Correo first. Then sign in again.	A Microsoft precisa que um administrador da sua organização aprove primeiro o Tinta Correo. Depois inicie sessão novamente.
+	Hello,\n\nPlease approve the mail program Tinta Correo for our organisation in Microsoft Entra, so that we can use our mail, calendar and contacts in it. An administrator opens this page once and accepts:\n{link}\n\nTinta Correo is free and open source (https://tintaoffice.com). Its application ID is {id}.\n\nThank you.	Olá,\n\nPeço que aprove o programa de correio Tinta Correo para a nossa organização no Microsoft Entra, para podermos usar nele o nosso correio, calendário e contactos. Um administrador abre esta página uma vez e aceita:\n{link}\n\nO Tinta Correo é gratuito e de código aberto (https://tintaoffice.com). O ID da aplicação é {id}.\n\nObrigado.
+	Pictures on other servers can tell the sender that you opened the message, so Tinta Correo downloads them only when you ask.	As imagens noutros servidores podem dizer ao remetente que abriu a mensagem, por isso o Tinta Correo só as transfere quando pedir.
+	Download pictures	Transferir imagens
+	Always for this sender	Sempre para este remetente
+	Pictures from the web are shown	As imagens da Web são mostradas
+	Stop for this sender	Parar para este remetente
+	Categorize	Categorizar
+	Manage categories…	Gerir categorias…
+	Categories	Categorias
+	No categories yet. Name one below and choose its colour.	Ainda não há categorias. Dê um nome a uma abaixo e escolha a cor.
+	New category	Nova categoria
+	Delete category	Eliminar categoria
+	Press Enter to rename	Prima Enter para mudar o nome
+	Red	Vermelho
+	Orange	Laranja
+	Yellow	Amarelo
+	Green	Verde
+	Blue	Azul
+	Purple	Roxo
+	Grey	Cinzento
+	Category created	Categoria criada
+	Category changed	Categoria alterada
+	Category deleted	Categoria eliminada
+	Show as conversations	Mostrar como conversas
+	Show as single messages	Mostrar como mensagens individuais
+	Conversations	Conversas
+	Download whole messages	Transferir mensagens completas
+	Older mail comes as its header, and its text is downloaded when you open it.	O correio mais antigo chega só com o cabeçalho e o texto é transferido quando o abrir.
+	Only the header of this message was downloaded. Its text is on the server.	Só foi transferido o cabeçalho desta mensagem. O texto está no servidor.
+	Downloading the message…	A transferir a mensagem…
+	Download message	Transferir mensagem
+	All mail	Todo o correio
+	Last month	Mês passado
+	Last 3 months	Últimos 3 meses
+	Last 6 months	Últimos 6 meses
+	Last year	Último ano
+	Last 2 years	Últimos 2 anos
+	All mail is downloaded whole	Todo o correio é transferido completo
+	Older mail is downloaded as its header, and its text when opened	O correio mais antigo é transferido só com o cabeçalho e o texto quando é aberto
+	Attach file	Anexar ficheiro
+	Attach files to this message (or drop them on the window)	Anexar ficheiros a esta mensagem (ou largá-los na janela)
+	Remove this attachment	Remover este anexo
+	Could not attach {name}: {error}	Não foi possível anexar {name}: {error}
+	No file picker on this system: drop the files on the window instead	Não há seletor de ficheiros neste sistema: largue os ficheiros na janela
+	{count} files, {size}	{count} ficheiros, {size}
+	Attached {name}	{name} anexado
+	Some attachments are not kept on this computer and were left out	Alguns anexos não estão guardados neste computador e ficaram de fora
+	Open this link?	Abrir esta ligação?
+	The text of this link names one site, but it goes to another address. Open it only if you trust the sender.	O texto desta ligação indica um site, mas vai para outro endereço. Abra-a só se confiar no remetente.
+	Open link	Abrir link
+	All Inboxes	Todas as caixas de entrada
+	The Inbox of every account in one list	A caixa de entrada de todas as contas numa só lista
+	Did you forget the attachment?	Esqueceu-se do anexo?
+	Your message says a file is attached, but it has no attachment.	A mensagem diz que tem um ficheiro anexado, mas não tem nenhum anexo.
+	Send anyway	Enviar mesmo assim
+	Don't send	Não enviar
+	Work hours	Horário de trabalho
+	Day starts at	O dia começa às
+	Day ends at	O dia acaba às
+	Back to 08:00 – 17:00	Voltar a 08:00 – 17:00
+	Work hours changed	Horário de trabalho alterado
+	Working days	Dias úteis
+	First day of the week	Primeiro dia da semana
+	Work week changed	Semana de trabalho alterada
+	Add to contacts	Adicionar aos contactos
+	Save the sender in your contacts	Guardar o remetente nos seus contactos
+	In your contacts	Nos seus contactos
+	Copy address	Copiar endereço
+	Already in your contacts	Já está nos seus contactos
+	↑↓ to choose, Enter to use	↑↓ para escolher, Enter para usar
+	Paste	Colar
+	Attach the files or the picture you copied	Anexar os ficheiros ou a imagem que copiou
+	Nothing to paste: copy a file or a picture first	Nada para colar: copie primeiro um ficheiro ou uma imagem
+	Picture {time}	Imagem {time}
+	Save as…	Guardar como…
+	Choose the folder and the name to save it under	Escolha a pasta e o nome com que guardar
+	Move a repeating appointment	Mover um compromisso periódico
+	Move only this occurrence, or every one in the series?	Mover só esta ocorrência ou todas as da série?
+	This occurrence	Esta ocorrência
+	The whole series	Toda a série
+	Edit appointment	Editar compromisso
+	Edit this occurrence	Editar esta ocorrência
+	Edit the series	Editar a série
+	Edit Appointment	Editar compromisso
+	Birthdays	Aniversários
+	Show or hide your contacts' birthdays	Mostrar ou ocultar os aniversários dos seus contactos
+	turns {age}	faz {age} anos
+	turns {age} today	faz hoje {age} anos
+	Birthday today	Faz anos hoje
+	Send wishes	Enviar parabéns
+	Write to them: a new message with a birthday greeting	Escrever-lhe: uma nova mensagem com uma felicitação de aniversário
+	Happy birthday!	Parabéns!
+	+{n} more	+{n} mais

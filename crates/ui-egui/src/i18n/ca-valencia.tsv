@@ -1,0 +1,493 @@
+# Valencià (ca-valencia) interface catalog for Tinta Correo. Valencian, converted from ca.tsv; AI-made, not yet reviewed by a native speaker.
+# craft-i18n catalog format. Columns, separated by a TAB:  context <TAB> English source text <TAB> translation
+#   context  empty here. escapes  \n  \t  \\  inside a column. {name} placeholders must appear in
+#            both columns, and a trailing "…" in one needs one in the other.
+#   Lines starting with # and blank lines are ignored. A missing entry shows in English.
+	(no recipients)	(sense destinataris)
+	(no subject)	(sense assumpte)
+	(no title)	(sense títol)
+	(unknown sender)	(remitent desconegut)
+	+ Add account	+ Afig compte
+	+ New Appointment	+ Cita nova
+	1 day	1 dia
+	1 hour	1 hora
+	1 minute	1 minut
+	10 minutes	10 minuts
+	15 minutes	15 minuts
+	2 hours	2 hores
+	2026-10-22T09:00 or 2026-10-22	2026-10-22T09:00 o 2026-10-22
+	30 minutes	30 minuts
+	5 minutes	5 minuts
+	A CalDAV and CardDAV server, such as Nextcloud, Radicale or Fastmail	Un servidor CalDAV i CardDAV, com ara Nextcloud, Radicale o Fastmail
+	A {provider} address: its servers are filled in. Enter an app password and save.	Una adreça de {provider}: ja s'han emplenat els servidors. Introduïx una contrasenya d'aplicació i guarda.
+	A {provider} address: its servers are filled in. Save: you then sign in on {provider}'s own page in your browser.	Una adreça de {provider}: ja s'han emplenat els servidors. Guarda i després inicia la sessió a la pàgina de {provider} al navegador.
+	Account settings	Configuració del compte
+	Account…	Compte…
+	Add	Afig
+	Add account	Afig un compte
+	Add to Favorites	Afig a Preferits
+	Added under new messages, replies and forwards from this account	S'afig sota els missatges nous, les respostes i els reenviaments d'este compte
+	Address	Adreça
+	Address book	Llibreta d'adreces
+	All	Tot
+	All day	Tot el dia
+	An attendee	Un assistent
+	An attendee proposes a new time	Un assistent proposa una altra hora
+	Another mailbox, with folders of its own	Una altra bústia, amb carpetes pròpies
+	Archive	Arxiu
+	At start time	A l'hora d'inici
+	Automatic (system language)	Automàtic (idioma del sistema)
+	B	B
+	Bcc	C/o
+	Birthday	Aniversari
+	Blind copies: they get the message, the others don't see them	Còpies ocultes: reben el missatge, però els altres destinataris no les veuen
+	Calendar	Calendari
+	Calendar (Ctrl+2)	Calendari (Ctrl+2)
+	Calendars	Calendaris
+	Calendars and contacts	Calendaris i contactes
+	Cancel	Cancel·la
+	Careful: the text names one site, but the link goes to\n{url}	Compte: el text anomena un lloc, però l'enllaç porta a\n{url}
+	Cc	A/c
+	Contact	Contacte
+	Copy the sign-in address	Copia l'adreça d'inici de sessió
+	Day	Dia
+	Delete	Suprimix
+	Delete appointment	Suprimix la cita
+	Delete every occurrence	Suprimix totes les repeticions
+	Delete this occurrence only	Suprimix només esta repetició
+	Discard	Descarta
+	Dismiss	Descarta
+	Dismiss All	Descarta-ho tot
+	Do not send a response	No enviïs cap resposta
+	Drafts	Esborranys
+	Edit the response first	Edita abans la resposta
+	Email	Correu electrònic
+	Email address	Adreça electrònica
+	End	Final
+	Event	Esdeveniment
+	Every day	Cada dia
+	Every month	Cada mes
+	Every week	Cada setmana
+	Every weekday	Cada dia feiner
+	Every year	Cada any
+	Favorites	Preferits
+	Fax	Fax
+	Flag	Marca
+	Forward	Reenvia
+	Fri	dv.
+	Home	Particular
+	Images on other servers can tell the sender that you opened the message, so Tinta Correo never loads them.	Les imatges d'altres servidors poden indicar al remitent que has obert el missatge, per això Tinta Correo no les baixa mai.
+	Inbox	Safata d'entrada
+	Incoming (IMAP)	Entrant (IMAP)
+	Interface language	Idioma de la interfície
+	Job title	Càrrec
+	Junk	Correu brossa
+	KB	kB
+	Keep	Conserva
+	Local	Local
+	Location	Ubicació
+	Look up the servers for this address (the provider's published settings, then the usual names)	Cerca els servidors d'esta adreça (primer la configuració publicada pel proveïdor, després els noms habituals)
+	MB	MB
+	Mail (Ctrl+1)	Correu (Ctrl+1)
+	Mark as unread	Marca com a no llegit
+	Meeting invitation	Convocatòria de reunió
+	Meeting invitation from {organizer}	Convocatòria de reunió de {organizer}
+	Mobile	Mòbil
+	Mon	dl.
+	Month	Mes
+	Name	Nom
+	Never	Mai
+	New Appointment	Cita nova
+	New contact	Contacte nou
+	No appointments	No hi ha cites
+	No browser opened?	No s'ha obert el navegador?
+	No contacts yet. Add one, or open a .vcf file with Tinta Correo.	Encara no hi ha contactes. Afig-ne un o obri un fitxer .vcf amb Tinta Correo.
+	No published settings: these servers answered at the usual names. Check them and save.	No hi ha configuració publicada: estos servidors han respost amb els noms habituals. Revisa'ls i guarda.
+	No settings found: {error}. Enter the servers by hand.	No s'ha trobat cap configuració: {error}. Introduïx els servidors a mà.
+	Nobody matches.	Ningú no coincideix.
+	None	Cap
+	Notes	Notes
+	Nothing here	Aquí no hi ha res
+	Organization	Organització
+	Other	Altre
+	Outbox	Safata d'eixida
+	Outgoing (SMTP)	Sortint (SMTP)
+	Password	Contrasenya
+	People	Persones
+	People (Ctrl+3)	Persones (Ctrl+3)
+	Phone	Telèfon
+	Port	Port
+	Redo	Refés
+	Reminder	Recordatori
+	Remove	Elimina
+	Remove account…	Elimina el compte…
+	Remove from Calendar	Elimina del calendari
+	Remove from Favorites	Elimina de Preferits
+	Delete folder	Suprimix la carpeta
+	Remove this phone	Elimina este telèfon
+	Remove {address} and the mail kept here? Nothing is deleted on the server.	Vols eliminar {address} i el correu guardat aquí? Al servidor no se suprimix res.
+	Repeat	Repetició
+	Repeats ({rule}), shown once	Es repetix ({rule}), es mostra una vegada
+	Reply	Respon
+	Reply All	Respon a tots
+	Results for “{query}”	Resultats de «{query}»
+	Right-click a folder: Add to Favorites	Fes clic dret en una carpeta: Afig a Preferits
+	Same as this computer ({zone})	Igual que este ordinador ({zone})
+	Sat	ds.
+	Save	Guarda
+	Save and Send/Receive	Guarda i Envia/rep
+	Save and sign in	Guarda i inicia la sessió
+	Search mail	Cerca al correu
+	All mailboxes	Totes les bústies
+	Current mailbox	Bústia actual
+	Current folder	Carpeta actual
+	Words match from their start, accents ignored. "exact phrase", -word to leave out, OR for either. from: to: cc: subject: body: attachment:, has:attachment, is:unread, is:flagged, after:2026-10-01, before:, on:, received:yesterday, in:sent	Les paraules es cerquen des del principi, sense tenir en compte els accents. "frase exacta", -paraula per excloure, OR per a qualsevol de les dues. from: to: cc: subject: body: attachment:, has:attachment, is:unread, is:flagged, after:2026-10-01, before:, on:, received:yesterday, in:sent
+	Search people	Cerca persones
+	Search: Lisbon, Kyiv, New York…	Cerca: Lisboa, Kíiv, Nova York…
+	Select a message to read it	Selecciona un missatge per llegir-lo
+	The text of this message could not be read.	No s’ha pogut llegir el text d’aquest missatge.
+	Send	Envia
+	Send the Outbox and get new mail (F9)	Envia la safata d'eixida i rep correu nou (F9)
+	Send the response now	Envia la resposta ara
+	Sent	Elements enviats
+	Server	Servidor
+	Set up your account to sync calendars.	Configura el compte per sincronitzar calendaris.
+	Set up your account to sync contacts.	Configura el compte per sincronitzar contactes.
+	Set up your mail server to send and receive.	Configura el servidor de correu per enviar i rebre.
+	Settings for {found} found, but {provider} only takes sign-in on its own page (OAuth), and this build has no {provider} client ID for it.	S'ha trobat la configuració de {found}, però {provider} només admet l'inici de sessió a la seua pàgina (OAuth) i esta compilació no té cap identificador de client de {provider}.
+	Settings for {found} found. Check them and save: you then sign in on {provider}'s own page in your browser.	S'ha trobat la configuració de {found}. Revisa-la i guarda; després inicia la sessió a la pàgina de {provider} al navegador.
+	Settings for {found} found. Check them, enter the password and save.	S'ha trobat la configuració de {found}. Revisa-la, introduïx la contrasenya i guarda.
+	Settings of {account}	Configuració de {account}
+	Show as plain text	Mostra com a text sense format
+	Show formatted	Mostra amb format
+	Sign in on {provider}'s own page in your browser (OAuth 2.0): no password is kept here	Inicia la sessió a la pàgina de {provider} al navegador (OAuth 2.0): aquí no es guarda cap contrasenya
+	Sign in with	Inicia la sessió amb
+	Sign-in name	Nom d'inici de sessió
+	Signature	Signatura
+	Signed in with {name}	Sessió iniciada amb {name}
+	Snooze all 5 minutes	Posposa-ho tot 5 minuts
+	Snooze…	Posposa…
+	Start	Inici
+	Subject	Assumpte
+	Sun	dg.
+	Sync mail, calendars and contacts (F9)	Sincronitza el correu, els calendaris i els contactes (F9)
+	Synced with the CalDAV server at Send/Receive	Es sincronitza amb el servidor CalDAV en enviar i rebre
+	Synced with the CardDAV server at Send/Receive	Es sincronitza amb el servidor CardDAV en enviar i rebre
+	The settings of the account whose folder is open	La configuració del compte de la carpeta oberta
+	The sign-in did not finish: {error}.	L'inici de sessió no ha acabat: {error}.
+	This build has no {provider} client ID for OAuth sign-in	Esta compilació no té cap identificador de client de {provider} per iniciar la sessió amb OAuth
+	This link does not go where its text says	Este enllaç no porta on diu el seu text
+	This meeting has been cancelled	Esta reunió s'ha cancel·lat
+	Thu	dj.
+	Title	Títol
+	To	Per a
+	To: {names}	Per a: {names}
+	Today	Hui
+	Trash	Elements suprimits
+	Tue	dt.
+	Undo	Desfés
+	Unread	No llegit
+	Unread in Inbox: {n}	No llegits a la safata d'entrada: {n}
+	Waiting for you to sign in in your browser…	S'espera que iniciïs la sessió al navegador…
+	Wed	dc.
+	Week	Setmana
+	Work	Feina
+	Work Week	Setmana laboral
+	You have {status} it	L'has {status}
+	Your name	El teu nom
+	Your name\nCompany · phone	El teu nom\nEmpresa · telèfon
+	accepted	acceptada
+	answered	resposta
+	declined	rebutjada
+	delegated	delegada
+	if not the email address	si no és l'adreça electrònica
+	in {span}	d'aquí a {span}
+	kept in the system's credential store	guardada al magatzem de credencials del sistema
+	now	ara
+	one or more, comma-separated	una o més, separades per comes
+	optional	opcional
+	repeats	es repetix
+	shown to recipients	visible per als destinataris
+	tentatively accepted	acceptada provisionalment
+	{date}, all day	{date}, tot el dia
+	{n} Reminders	{n} recordatoris
+	{n} days	{n} dies
+	{n} hours	{n} hores
+	{n} minutes	{n} minuts
+	{n} remote image not loaded	{n} imatge remota sense baixar
+	{n} remote images not loaded	{n} imatges remotes sense baixar
+	{provider}'s servers are filled in. Save: you then sign in on {provider}'s own page in your browser.	Ja s'han emplenat els servidors de {provider}. Guarda i després inicia la sessió a la pàgina de {provider} al navegador.
+	{span} after the start	{span} després de l'inici
+	{span} before	{span} abans
+	{span} overdue	vençut fa {span}
+	{who} has {status} this meeting	{who} ha {status} esta reunió
+	✉ New Email	✉ Correu nou
+	✔ Accept	✔ Accepta
+	✔ In your calendar	✔ Al teu calendari
+	✖ Decline	✖ Rebutja
+	➕ Add phone	➕ Afig un telèfon
+	➕ New Contact	➕ Contacte nou
+	⟳ Send/Receive	⟳ Envia/rep
+	⟳ Sending and receiving…	⟳ S'està enviant i rebent…
+	⟳ Syncing…	⟳ S'està sincronitzant…
+	？ Tentative	？ Provisional
+	🔍 Find settings	🔍 Cerca la configuració
+	🔍 Looking…	🔍 S'està cercant…
+	🔔 1 Reminder	🔔 1 recordatori
+	🗑 Delete	🗑 Suprimix
+	🗑 Series	🗑 Sèrie
+# Rules (M3.5)
+	Rules…	Regles…
+	Sort, mark or delete mail as it arrives	Ordena, marca o suprimix el correu tan bon punt arriba
+	Create rule…	Crea una regla…
+	Rules	Regles
+	Rules run on new mail in the Inbox after Send/Receive, in this order.	Les regles s'apliquen al correu nou de la Safata d'entrada després d'Envia/rep, en este ordre.
+	No rules yet.	Encara no hi ha regles.
+	On	Activada
+	Edit…	Edita…
+	Later	Més tard
+	Earlier	Abans
+	+ New rule	+ Regla nova
+	Run rules now	Executa les regles ara
+	Run the rules that are on over the open folder	Executa les regles activades a la carpeta oberta
+	default: the condition	per defecte: la condició
+	Condition	Condició
+	From	De
+	Sent to	Enviat a
+	Has attachment	Amb adjunts
+	Search syntax; empty: every message.	Sintaxi de cerca; buit: tots els missatges.
+	Do this	Fes això
+	Mark as read	Marca com a llegit
+	Move to	Mou a
+	Delete (move to Deleted Items)	Suprimix (mou a Elements suprimits)
+	Stop processing more rules	Atura el processament de més regles
+	mark as read	marca com a llegit
+	flag	marca
+	move to {folder}	mou a {folder}
+	delete	suprimix
+	stop	atura
+	every message	tots els missatges
+	Run this rule later	Aplica esta regla més tard
+	Run this rule earlier	Aplica esta regla abans
+	{email} is already set up: here it is	{email} ja està configurat: aquí el teniu
+	A {provider} address: its servers are filled in. Enter an app password (the link below the password makes one) and save.	Una adreça de {provider}: els servidors s'han omplert. Escriviu una contrasenya d'aplicació (l'enllaç sota la contrasenya en crea una) i guardeu.
+	Settings for {found} found. Enter an app password (the link below the password makes one) and save.	S'ha trobat la configuració de {found}. Escriviu una contrasenya d'aplicació (l'enllaç sota la contrasenya en crea una) i guardeu.
+	Make a {provider} app password…	Crea una contrasenya d'aplicació de {provider}…
+	{provider} account → Security → App passwords (needs 2-Step Verification). Paste the 16 letters here.	Compte de {provider} → Seguretat → Contrasenyes d'aplicacions (cal la verificació en dos passos). Enganxeu-hi les 16 lletres.
+	If {provider} says it hasn't verified the app, choose Advanced, then Go to Tinta Correo: {provider}'s review comes later, and the sign-in is as safe.	Si {provider} diu que no ha verificat l'aplicació, trieu Opcions avançades i després Ves a Tinta Correo: la revisió de {provider} arribarà més tard i l'inici de sessió és igual de segur.
+	Send error reports automatically?	Voleu enviar informes d'errors automàticament?
+	When the app crashes or stops responding, it can send a report so the problem gets fixed without you writing to us. A report holds the app version, the system, the language, where in the code the error happened and the last lines of the technical log. Never the text of your documents, file names, folders, e-mail addresses or passwords.	Quan el programa falla o deixa de respondre, pot enviar un informe perquè el problema es corregisca sense que ens hàgiu d'escriure. L'informe conté la versió del programa, el sistema, l'idioma, el lloc del codi on s'ha produït l'error i les últimes línies del registre tècnic. Mai el text dels vostres documents, noms de fitxers, carpetes, adreces electròniques ni contrasenyes.
+	Reports go to Tinta Office (report.tintaoffice.com, stored in the EU) and are deleted after 90 days. You can change this at any time from “Error reports” in the status bar and delete your reports from the server there. Details: tintaoffice.com/aviso-legal	Els informes van a Tinta Office (report.tintaoffice.com, emmagatzemats a la UE) i s'esborren als 90 dies. Podeu canviar-ho quan vulgueu des d'«Informes d'errors» a la barra d'estat i esborrar-hi els vostres informes del servidor. Detalls: tintaoffice.com/aviso-legal
+	Yes, send reports	Sí, envia els informes
+	No	No
+	Error reports	Informes d'errors
+	Send error reports automatically	Envia els informes d'errors automàticament
+	Installation id: {id}	Identificador de la instal·lació: {id}
+	Delete my reports from the server	Esborra els meus informes del servidor
+	Deletion requested: it completes the next time the app is online.	Esborrament sol·licitat: es completarà la propera vegada que el programa tinga connexió.
+	Open the reports folder	Obri la carpeta d'informes
+	Mail over Microsoft Graph	Correu a través de Microsoft Graph
+	For a Microsoft 365 work account whose organisation turned IMAP off: mail, calendar and contacts all go over Microsoft Graph, and the servers below are not used	Per a un compte de feina de Microsoft 365 on l'organització ha desactivat l'IMAP: el correu, el calendari i els contactes van per Microsoft Graph i no s'utilitzen els servidors de sota
+	Exchange server (EWS)	Servidor Exchange (EWS)
+	For an Exchange Server your organisation runs itself: its name or EWS address. Mail goes over Exchange Web Services with your password, and the servers below are not used	Per a un Exchange Server que gestiona la teua organització: el seu nom o la seua adreça EWS. El correu va per Exchange Web Services amb la teua contrasenya i no s’usen els servidors de sota
+	mail.example.org (optional)	mail.example.org (opcional)
+	🔍 Find the Exchange server	🔍 Cerca el servidor Exchange
+	Ask the organisation's Autodiscover for it, signed in with the name and password below	Pregunta a l’Autodiscover de l’organització, amb el nom i la contrasenya de sota
+	Enter the email address and the password first	Escriu primer l’adreça de correu i la contrasenya
+	Exchange server found. Check the address and save.	Servidor Exchange trobat. Revisa l’adreça i guarda.
+	No Exchange server found: {error}. Enter its address by hand.	No s’ha trobat cap servidor Exchange: {error}. Escriu-ne l’adreça a mà.
+	GNOME Settings	Configuració del GNOME
+	From GNOME Settings	De la Configuració del GNOME
+	Choose an account…	Trieu un compte…
+	GNOME Settings ({account})	Configuració del GNOME ({account})
+	Unlink	Desvincula
+	Sign in with a password or in the browser instead	Inicia la sessió amb contrasenya o al navegador
+	Signed in through GNOME Settings ({account})	Sessió iniciada a través de la Configuració del GNOME ({account})
+	Sign in to the calendars as the mail does	Inicia la sessió als calendaris com al correu
+	An account added under Online Accounts in GNOME Settings: its servers are filled in, and GNOME Settings signs in, so no password is kept here	Un compte afegit a Comptes en línia de la Configuració del GNOME: s'emplenen els seus servidors i la Configuració del GNOME inicia la sessió, de manera que aquí no es guarda cap contrasenya
+	{provider} from GNOME Settings: its servers are filled in, and GNOME Settings signs in, so no password is kept here. Save.	{provider} des de la Configuració del GNOME: els servidors són emplenats i la Configuració del GNOME inicia la sessió, de manera que aquí no es guarda cap contrasenya. Guardeu.
+	{provider}'s calendars and contacts sync with this account, and GNOME Settings signs in to them. Save.	Els calendaris i contactes de {provider} se sincronitzen amb este compte, i la Configuració del GNOME hi inicia la sessió. Guardeu.
+	Calendars and contacts already sync with another account; one account at a time can sync them.	Els calendaris i contactes ja se sincronitzen amb un altre compte; només un compte alhora els pot sincronitzar.
+	GNOME Settings asks you to sign in to this account again first, under Online Accounts.	La Configuració del GNOME demana que abans torneu a iniciar la sessió en este compte, a Comptes en línia.
+	Only by hand	Només a mà
+	Every minute	Cada minut
+	Every {n} min	Cada {n} min
+	How often Tinta Correo sends and receives on its own	Cada quant Tinta Correo envia i rep pel seu compte
+	Address books	Llibretes d'adreces
+	All contacts	Tots els contactes
+	Azulejo	Rajola
+	Back	Enrere
+	Contacts	Contactes
+	Dark	Fosc
+	Hide My Day	Amaga El meu dia
+	Hide the folder pane	Amaga el plafó de carpetes
+	Lavender	Lavanda
+	Light	Clar
+	Mode	Mode
+	Move	Mou
+	My Day	El meu dia
+	New Contact	Contacte nou
+	New Email	Correu nou
+	Next month	Mes següent
+	Nothing in the coming days	Res als propers dies
+	Olive	Oliva
+	Previous month	Mes anterior
+	Redo (Ctrl+Y)	Refés (Ctrl+Y)
+	Same as the computer	Com l'ordinador
+	Sea	Mar
+	Send/Receive	Envia i rep
+	Sending and receiving…	S'està enviant i rebent…
+	Show My Day	Mostra El meu dia
+	Show the folder pane	Mostra el plafó de carpetes
+	Syncing…	S'està sincronitzant…
+	Teal	Turquesa
+	Terracotta	Terracota
+	Theme	Tema
+	Title and company	Càrrec i empresa
+	Tomorrow	Demà
+	Undo (Ctrl+Z)	Desfés (Ctrl+Z)
+	Size	Mida
+	Smaller (Ctrl+-)	Més xicotet (Ctrl+-)
+	Larger (Ctrl+=)	Més gran (Ctrl+=)
+	Reset	Restablix
+	Hide subfolders	Amaga les subcarpetes
+	Show subfolders	Mostra les subcarpetes
+	Back to {percent} % (Ctrl+0)	Torna a {percent} % (Ctrl+0)
+	Hello {name},	Hola, {name}:
+	Hello,	Hola:
+	Write your message here…	Escriu aquí el teu missatge…
+	Kind regards,	Salutacions,
+	Close	Tanca
+	Account	Compte
+	Sign-in	Inici de sessió
+	Copy	Copia
+	Copy all	Copia-ho tot
+	Show or hide this calendar	Mostra o amaga este calendari
+	Show only this calendar	Mostra només este calendari
+	Show all calendars	Mostra tots els calendaris
+	https://dav.example.org (optional)	https://dav.example.org (opcional)
+	Export everything	Exporta-ho tot
+	All mail (one .mbox file per folder), calendars (.ics) and contacts (.vcf) go to a new folder in Documents. Thunderbird, Apple Mail, Outlook and Google can import them. Nothing already there is overwritten.	Tot el correu (un fitxer .mbox per carpeta), els calendaris (.ics) i els contactes (.vcf) es guarden en una carpeta nova dins de Documents. Thunderbird, Apple Mail, Outlook i Google els poden importar. No se sobreescriu res del que ja hi ha.
+	Export	Exporta
+	Exporting…	S'està exportant…
+	Open the exported folder	Obri la carpeta exportada
+# Attachments: Open and Save (Tinta)
+	Open	Obri
+	Open it with the program this kind of file opens with	Obri'l amb el programa que obri este tipus de fitxer
+	Save a copy in the Downloads folder	Guarda'n una còpia a la carpeta Baixades
+	This attachment arrived before Tinta Correo began keeping attachments, so it can't be opened or saved here.	Este adjunt va arribar abans que Tinta Correo comencés a guardar els adjunts, així que aquí no es pot obrir ni guardar.
+	This file could run a program: save it and check it before you open it.	Este fitxer podria executar un programa: guarda'l i revisa'l abans d'obrir-lo.
+	Saved {name} in {folder}	{name} guardat a {folder}
+	Opening {name}…	S'està obrint {name}…
+	Could not save {name}: {error}	No s'ha pogut guardar {name}: {error}
+	Attachment files are not included: save them from each message.	No s'hi inclouen els fitxers adjunts: guarda'ls des de cada missatge.
+# Tinta: deleting for good (two steps), Microsoft admin approval
+	Delete for good?	Voleu suprimir-lo definitivament?
+	Deleting this message here removes it for good, also from the server at the next Send/Receive.	Si suprimiu este missatge aquí, desapareix definitivament, també del servidor en el proper Envia i rep.
+	Delete for good	Suprimix definitivament
+	Does Microsoft say “Need admin approval”?	Microsoft diu «Need admin approval» (cal l'aprovació de l'administrador)?
+	Your organisation lets only its administrator approve new programs. An administrator approves Tinta Correo once on Microsoft's page; then sign in again here.	La vostra organització només permet que l'administrador aprovi programes nous. Un administrador aprova Tinta Correo una vegada a la pàgina de Microsoft; després, torneu a iniciar la sessió aquí.
+	Copy a message for your administrator	Copia un missatge per a l'administrador
+	I am an administrator: open the approval page	Sóc administrador: obri la pàgina d'aprovació
+	Microsoft needs an administrator of your organisation to approve Tinta Correo first. Then sign in again.	Microsoft necessita que un administrador de la vostra organització aprovi primer Tinta Correo. Després, torneu a iniciar la sessió.
+	Hello,\n\nPlease approve the mail program Tinta Correo for our organisation in Microsoft Entra, so that we can use our mail, calendar and contacts in it. An administrator opens this page once and accepts:\n{link}\n\nTinta Correo is free and open source (https://tintaoffice.com). Its application ID is {id}.\n\nThank you.	Hola,\n\nVos prego que aproveu el programa de correu Tinta Correo per a la nostra organització a Microsoft Entra, perquè hi puguem fer servir el correu, el calendari i els contactes. Un administrador obri esta pàgina una vegada i accepta:\n{link}\n\nTinta Correo és lliure i de codi obert (https://tintaoffice.com). El seu identificador d'aplicació és {id}.\n\nGràcies.
+# Tinta: pictures on the web, on request
+	Pictures on other servers can tell the sender that you opened the message, so Tinta Correo downloads them only when you ask.	Les imatges d'altres servidors poden indicar al remitent que heu obert el missatge, així que Tinta Correo només les baixa quan ho demaneu.
+	Download pictures	Baixa les imatges
+	Always for this sender	Sempre d'este remitent
+	Pictures from the web are shown	Es mostren les imatges d'internet
+	Stop for this sender	Deixa de fer-ho per a este remitent
+# Tinta: colour categories
+	Categorize	Categoritza
+	Manage categories…	Gestiona les categories…
+	Categories	Categories
+	No categories yet. Name one below and choose its colour.	Encara no hi ha categories. Escriviu-ne un nom a sota i trieu-ne el color.
+	New category	Categoria nova
+	Delete category	Suprimix la categoria
+	Press Enter to rename	Premeu Retorn per canviar el nom
+	Red	Vermell
+	Orange	Taronja
+	Yellow	Groc
+	Green	Verd
+	Blue	Blau
+	Purple	Morat
+	Grey	Gris
+	Category created	Categoria creada
+	Category changed	Categoria canviada
+	Category deleted	Categoria suprimida
+# Tinta: conversations
+	Show as conversations	Mostra com a converses
+	Show as single messages	Mostra com a missatges solts
+	Conversations	Converses
+# Tinta: mail downloaded header first
+	Download whole messages	Baixa els missatges sencers
+	Older mail comes as its header, and its text is downloaded when you open it.	El correu més antic arriba només amb la capçalera, i el text es baixa quan l'obres.
+	Only the header of this message was downloaded. Its text is on the server.	Només s'ha baixat la capçalera d'este missatge. El text és al servidor.
+	Downloading the message…	S'està baixant el missatge…
+	Download message	Baixa el missatge
+	All mail	Tot el correu
+	Last month	L'últim mes
+	Last 3 months	Els últims 3 mesos
+	Last 6 months	Els últims 6 mesos
+	Last year	L'últim any
+	Last 2 years	Els últims 2 anys
+	All mail is downloaded whole	Tot el correu es baixa sencer
+	Older mail is downloaded as its header, and its text when opened	El correu més antic es baixa amb la capçalera, i el text quan l'obres
+# Tinta: files attached to a draft
+	Attach file	Adjunta un fitxer
+	Attach files to this message (or drop them on the window)	Adjunta fitxers a este missatge (o deixa'ls anar a la finestra)
+	Remove this attachment	Treu este adjunt
+	Could not attach {name}: {error}	No s'ha pogut adjuntar {name}: {error}
+	No file picker on this system: drop the files on the window instead	Este sistema no té selector de fitxers: deixeu anar els fitxers a la finestra
+	{count} files, {size}	{count} fitxers, {size}
+	Attached {name}	S'ha adjuntat {name}
+	Some attachments are not kept on this computer and were left out	Alguns adjunts no es guarden en este ordinador i s'han omés
+# Tinta: asking before opening a deceptive link
+	Open this link?	Voleu obrir este enllaç?
+	The text of this link names one site, but it goes to another address. Open it only if you trust the sender.	El text d'este enllaç anomena un lloc, però porta a una altra adreça. Obriu-lo només si confieu en el remitent.
+	Open link	Obri l'enllaç
+# Tinta: All Inboxes
+	All Inboxes	Totes les safates d'entrada
+	The Inbox of every account in one list	La safata d'entrada de tots els comptes en una sola llista
+# Tinta: forgotten attachment reminder
+	Did you forget the attachment?	Heu oblidat l'adjunt?
+	Your message says a file is attached, but it has no attachment.	El missatge diu que porta un fitxer adjunt, però no en té cap.
+	Send anyway	Envia igualment
+	Don't send	No l'enviïs
+	Work hours	Horari laboral
+	Day starts at	El dia comença a les
+	Day ends at	El dia acaba a les
+	Back to 08:00 – 17:00	Torna a 08:00 – 17:00
+	Work hours changed	Horari laboral canviat
+	Working days	Dies laborables
+	First day of the week	Primer dia de la setmana
+	Work week changed	Setmana laboral canviada
+	Add to contacts	Afig als contactes
+	Save the sender in your contacts	Guarda el remitent als teus contactes
+	In your contacts	Als teus contactes
+	Copy address	Copia l'adreça
+	Already in your contacts	Ja és als teus contactes
+	↑↓ to choose, Enter to use	↑↓ per triar, Retorn per usar
+	Paste	Enganxa
+	Attach the files or the picture you copied	Adjunta els fitxers o la imatge que has copiat
+	Nothing to paste: copy a file or a picture first	No hi ha res per enganxar: copia primer un fitxer o una imatge
+	Picture {time}	Imatge {time}
+	Save as…	Guarda com a…
+	Choose the folder and the name to save it under	Tria la carpeta i el nom amb què guardar-lo
+	Move a repeating appointment	Mou una cita periòdica
+	Move only this occurrence, or every one in the series?	Vols moure només esta repetició o totes les de la sèrie?
+	This occurrence	Esta repetició
+	The whole series	Tota la sèrie
+	Edit appointment	Edita la cita
+	Edit this occurrence	Edita esta repetició
+	Edit the series	Edita la sèrie
+	Edit Appointment	Edita la cita
+	Birthdays	Aniversaris
+	Show or hide your contacts' birthdays	Mostra o amaga els aniversaris dels teus contactes
+	turns {age}	fa {age} anys
+	turns {age} today	hui fa {age} anys
+	Birthday today	Hui és el seu aniversari
+	Send wishes	Felicita
+	Write to them: a new message with a birthday greeting	Escriu un missatge de felicitació
+	Happy birthday!	Per molts anys!
+	+{n} more	{n} més
