@@ -438,11 +438,17 @@ const STRINGS: [&str; 3] = [TITLE, CLOSE, MENU];
 /// `text` (one of the constants above) in the language `lang` (`es`, `ca-valencia`, `pt_BR`…),
 /// English when that language has no translation.
 pub fn tr(lang: &str, text: &'static str) -> &'static str {
+    let full = lang.replace('_', "-").to_ascii_lowercase();
     let lang = base(lang);
     let Some(i) = STRINGS.iter().position(|s| *s == text) else {
         return text;
     };
-    TRANSLATIONS.iter().find(|(code, _)| *code == lang).and_then(|(_, t)| t.get(i).copied()).unwrap_or(text)
+    TRANSLATIONS
+        .iter()
+        .find(|(code, _)| *code == full)
+        .or_else(|| TRANSLATIONS.iter().find(|(code, _)| *code == lang))
+        .and_then(|(_, t)| t.get(i).copied())
+        .unwrap_or(text)
 }
 
 /// Each language's translations, in the order of [`STRINGS`].
@@ -459,6 +465,7 @@ const TRANSLATIONS: &[(&str, [&str; 3])] = &[
     ("ro", ["Noutăți în versiunea de previzualizare 4", "Închide", "Noutăți"]),
     ("cs", ["Novinky v náhledové verzi 4", "Zavřít", "Novinky"]),
     ("lt", ["Kas naujo 4-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
+    ("pt-pt", ["Novidades da versão de antevisão 4", "Fechar", "Novidades"]),
 ];
 
 #[cfg(test)]

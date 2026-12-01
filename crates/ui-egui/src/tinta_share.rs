@@ -19,9 +19,15 @@ const STRINGS: [&str; 2] = [MENU, COPIED];
 /// `text` (one of the constants above) in the language `lang` (`es`, `ca-valencia`, `pt_BR`…),
 /// English when that language has no translation.
 pub fn tr(lang: &str, text: &'static str) -> &'static str {
+    let full = lang.replace('_', "-").to_ascii_lowercase();
     let lang = lang.split(['-', '_']).next().unwrap_or(lang).to_ascii_lowercase();
     let Some(i) = STRINGS.iter().position(|s| *s == text) else { return text };
-    TRANSLATIONS.iter().find(|(code, _)| *code == lang).and_then(|(_, t)| t.get(i).copied()).unwrap_or(text)
+    TRANSLATIONS
+        .iter()
+        .find(|(code, _)| *code == full)
+        .or_else(|| TRANSLATIONS.iter().find(|(code, _)| *code == lang))
+        .and_then(|(_, t)| t.get(i).copied())
+        .unwrap_or(text)
 }
 
 /// Puts [`URL`] on the clipboard and returns what to tell the person, in `lang`.
@@ -62,6 +68,8 @@ const TRANSLATIONS: &[(&str, [&str; 2])] = &[
     ("ro", ["Distribuie Tinta Office", "Linkul către Tinta Office a fost copiat. Lipește-l într-un mesaj sau într-un e-mail pentru a-l distribui."]),
     ("cs", ["Sdílet Tinta Office", "Odkaz na Tinta Office byl zkopírován. Vložte ho do zprávy nebo e-mailu a sdílejte ho."]),
     ("lt", ["Bendrinti Tinta Office", "Nuoroda į Tinta Office nukopijuota. Įklijuokite ją į žinutę ar el. laišką ir pasidalykite."]),
+    ("pt-pt", ["Partilhar o Tinta Office", "Ligação para o Tinta Office copiada. Cole-a numa mensagem ou num e-mail para a partilhar."]),
+    ("ca-valencia", ["Compartix Tinta Office", "S'ha copiat l'enllaç a Tinta Office. Enganxa'l en un missatge o en un correu per a compartir-lo."]),
 ];
 
 #[cfg(test)]
@@ -101,6 +109,8 @@ mod tests {
             }
         }
         assert_eq!(tr("pt-BR", MENU), MENU);
-        assert_eq!(tr("ca-valencia", MENU), tr("ca", MENU));
+        assert_eq!(tr("ca-ES", MENU), tr("ca", MENU));
+        assert_ne!(tr("ca-valencia", MENU), tr("ca", MENU), "Valencian has its own wording");
+        assert_ne!(tr("pt_PT", MENU), MENU);
     }
 }
