@@ -4,3 +4,7 @@ xtask = "run --quiet --package xtask --"
 # Tinta Office error reports (apps/ibercorreo/src/tinta_report.rs); unset, the app never asks or sends.
 [env]
 TINTA_REPORT_URL = "https://report.tintaoffice.com"
+# Sent with every error report and feedback (x-tinta-report); the server keeps the same
+# value as its CLIENT_KEY and turns away requests without it. Not a secret: every build carries it,
+# so builds from source (Flatpak, Flathub) are accepted too. It only keeps stray traffic out.
+TINTA_REPORT_KEY = "PYWQMlOu4MISW0AQun3FYyL3RXEuaAj-"
