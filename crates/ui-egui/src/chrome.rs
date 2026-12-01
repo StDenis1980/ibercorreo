@@ -520,7 +520,7 @@ impl App {
                             self.run("view.mail", json!({}));
                         }
                         let q = self.search.clone();
-                        self.run("search.messages", json!({ "query": q }));
+                        self.run("search.messages", json!({ "query": q, "list": false }));
                     }
                 });
             });

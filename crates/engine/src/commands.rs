@@ -365,7 +365,7 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Search",
         group: "Home/Find",
         shortcut: Some("Ctrl+E"),
-        params: "limit?: number — at most this many results, 500 at most and by default\nquery: string — words (all must match, each from its start, accents ignored), \"a phrase\", -word, OR, from: to: cc: subject: body: attachment:, has:attachment, is:unread, is:read, is:flagged, category:, after: before: on: YYYY-MM-DD\nscope?: \"all\" | \"mailbox\" | \"folder\" — every account, the selected folder's account or the selected folder; default: the last scope set (all at first)",
+        params: "limit?: number — at most this many results, 500 at most and by default\nlist?: boolean — false sets the query and scope and lists nothing (the window lists the results itself, without waiting for the search index); default true\nquery: string — words (all must match, each from its start, accents ignored), \"a phrase\", -word, OR, from: to: cc: subject: body: attachment:, has:attachment, is:unread, is:read, is:flagged, category:, after: before: on: YYYY-MM-DD\nscope?: \"all\" | \"mailbox\" | \"folder\" — every account, the selected folder's account or the selected folder; default: the last scope set (all at first)",
         edits: false,
         run: search,
     },
@@ -1842,6 +1842,9 @@ fn search(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let limit = usize::try_from(u64_param(p, "limit")?.unwrap_or(500).min(500)).unwrap_or(500);
     s.search = ibercorreo_core::clamp_text(q, 1024).to_string();
+    if !bool_param(p, "list")?.unwrap_or(true) {
+        return Ok(Value::Null);
+    }
     Ok(Value::Array(s.search_results(&s.search).into_iter().take(limit).map(summary).collect()))
 }
 

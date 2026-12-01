@@ -51,6 +51,9 @@ static COMMIT: OnceLock<&'static str> = OnceLock::new();
 static CONSENT: AtomicU8 = AtomicU8::new(0);
 /// When the current frame phase started (ms since the epoch), 0 between phases.
 static BUSY_SINCE_MS: AtomicU64 = AtomicU64::new(0);
+/// The step of the frame the UI thread is in ([`phase`]), named in a freeze report so it says
+/// where the window stopped (#108).
+static PHASE: Mutex<&'static str> = Mutex::new("");
 
 /// `<data>/error-reports` when this build sends reports and the mailbox is saved (not the
 /// sample), else `None`.
@@ -92,6 +95,18 @@ pub fn busy() {
 /// The UI thread finished the frame.
 pub fn idle() {
     BUSY_SINCE_MS.store(0, Ordering::Relaxed);
+    phase("");
+}
+
+/// The UI thread starts step `name` of the frame.
+pub fn phase(name: &'static str) {
+    *PHASE.lock().unwrap_or_else(PoisonError::into_inner) = name;
+}
+
+/// Where a freeze report says the window stopped: the step it was in, or `unknown`.
+fn freeze_location() -> String {
+    let name = *PHASE.lock().unwrap_or_else(PoisonError::into_inner);
+    if name.is_empty() { "unknown".into() } else { format!("frame: {name}") }
 }
 
 /// One report per phase that runs past [`FREEZE_SECS`]; its length is what it had reached then.
@@ -103,7 +118,7 @@ fn watchdog() {
         let secs = now_ms().saturating_sub(since) / 1000;
         if since != 0 && since != reported && secs >= FREEZE_SECS {
             reported = since;
-            write_report("freeze", "the window stopped responding", "", Vec::new(), Some(secs));
+            write_report("freeze", "the window stopped responding", &freeze_location(), Vec::new(), Some(secs));
         }
     }
 }

@@ -47,6 +47,8 @@ use ibercorreo_ui_egui::{App, NAME};
 const MAX_IMPORT_BYTES: u64 = 64 * 1024 * 1024;
 /// How often unsaved changes are written while the app runs.
 const AUTOSAVE: Duration = Duration::from_secs(20);
+/// Tinta: a search waiting for the index starts another warm-up at most this often (#108).
+const WARM_AGAIN_AFTER: Duration = Duration::from_secs(5);
 
 /// The time between automatic Send/Receives for a period in minutes; `None` for 0 (none).
 fn auto_sync_every(minutes: u32) -> Option<Duration> {
@@ -144,6 +146,8 @@ struct Shell {
     export: Option<Receiver<ExportEvent>>,
     /// Tinta: pictures on the web the person chose to see, coming from the download thread.
     pictures: Vec<Receiver<PictureArrived>>,
+    /// Tinta: the last search index warm-up started, and when (#108).
+    warming: Option<(std::thread::JoinHandle<()>, Instant)>,
     /// Tinta: the system's file picker, open for Attach file: the draft, and the files chosen.
     picking: Option<Receiver<Picked>>,
     /// Tinta: the system's Save dialog, open for Save as…: the attachment, and the file chosen.
@@ -578,7 +582,7 @@ impl Shell {
                     if !self.outcome.is_empty() {
                         self.app.session.status = self.outcome.join("; ");
                     }
-                    warm_search(&self.app.session.store);
+                    self.warming = warm_search(&self.app.session.store).map(|h| (h, Instant::now()));
                     // Mail still on the server: the next part comes at once.
                     if self.more {
                         self.app.session.sync_requested = true;
@@ -1256,6 +1260,20 @@ impl Shell {
         }
     }
 
+    /// Tinta: a search in the window waits for the index to read mail that changed (a `.pst`
+    /// import, many moves) rather than stop the window while reading it (#108): read it on
+    /// another thread, unless a warm-up runs or one started in the last few seconds (the index
+    /// may only be busy with a save).
+    fn warm_for_search(&mut self) {
+        if !self.app.search_waiting() {
+            return;
+        }
+        if self.warming.as_ref().is_some_and(|(h, at)| !h.is_finished() || at.elapsed() < WARM_AGAIN_AFTER) {
+            return;
+        }
+        self.warming = warm_search(&self.app.session.store).map(|h| (h, Instant::now()));
+    }
+
     /// Take the result of the running save: a failed one leaves the store to be saved again.
     fn finish_save(&mut self, wait: bool) {
         let Some(rx) = &self.saving else { return };
@@ -1319,47 +1337,74 @@ impl eframe::App for Shell {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         tinta_report::busy();
+        tinta_report::phase("reports");
         tinta_report::tick(&mut self.app);
+        tinta_report::phase("feedback");
         tinta_feedback_send::tick(&mut self.app.tinta_feedback, ibercorreo_ui_egui::i18n::current().code());
         self.app.session.set_now(now());
         if self.ctx.is_none() {
             self.ctx = Some(ui.ctx().clone());
         }
+        tinta_report::phase("handed_over");
         self.handed_over(ui.ctx());
+        tinta_report::phase("dropped");
         self.dropped(ui.ctx());
+        tinta_report::phase("pst_import");
         self.pst_import();
+        tinta_report::phase("export_all");
         self.export_all();
+        tinta_report::phase("finish_save");
         self.finish_save(false);
+        tinta_report::phase("finish_sync");
         self.finish_sync();
+        tinta_report::phase("watched");
         self.watched();
         self.app.syncing = self.worker.is_some();
+        tinta_report::phase("autoconfig");
         self.autoconfig();
+        tinta_report::phase("exchange");
         self.exchange();
+        tinta_report::phase("gnome_accounts");
         self.gnome_accounts();
+        tinta_report::phase("draw");
         self.app.ui(ui);
+        tinta_report::phase("search_warmup");
+        self.warm_for_search();
+        tinta_report::phase("open_links");
         for url in self.app.take_links() {
             if let Err(e) = oauth::open_browser(&url) {
                 self.app.session.status = e;
             }
         }
+        tinta_report::phase("attachments");
         self.attachments();
+        tinta_report::phase("pick_files");
         self.pick_files();
+        tinta_report::phase("paste");
         self.paste();
+        tinta_report::phase("pictures");
         self.pictures();
+        tinta_report::phase("gnome_calendar");
         if let Some(g) = &mut self.gnome {
             g.tick(&mut self.app.session, self.worker.is_some());
         }
+        tinta_report::phase("keep_password");
         self.keep_password();
+        tinta_report::phase("sign_in");
         self.sign_in();
+        tinta_report::phase("keep_rotated");
         self.keep_rotated();
+        tinta_report::phase("schedule");
         // A new period counts from now.
         if self.app.session.store.sync_minutes() != self.sync_minutes {
             self.schedule_sync();
         }
         if self.persist && (self.app.session.sync_requested || self.next_sync.is_some_and(|t| Instant::now() >= t)) {
+            tinta_report::phase("start_sync");
             self.start_sync();
         }
         if self.last_save.elapsed() >= AUTOSAVE {
+            tinta_report::phase("save");
             self.save_if_dirty();
         }
         // Poll a running Send/Receive often; otherwise wake for autosave and the next sync.
@@ -1388,9 +1433,9 @@ impl eframe::App for Shell {
 }
 
 /// Read the mail into the search index on another thread, so a search does not wait for it.
-fn warm_search(store: &Store) {
+fn warm_search(store: &Store) -> Option<std::thread::JoinHandle<()>> {
     let job = store.search_warmup();
-    let _ = std::thread::Builder::new().name("search index".into()).spawn(job);
+    std::thread::Builder::new().name("search index".into()).spawn(job).ok()
 }
 
 /// Reads an Outlook data file from disk as it goes, reporting progress.
@@ -1596,7 +1641,7 @@ fn main() -> eframe::Result {
         NAME,
         options,
         Box::new(move |_cc| {
-            warm_search(&session.store);
+            let warming = warm_search(&session.store).map(|h| (h, Instant::now()));
             let store_sync_minutes = session.store.sync_minutes();
             let mut app = App::new(session);
             app.oauth_ready = oauth::configured().iter().map(|p| p.id.to_string()).collect();
@@ -1629,6 +1674,7 @@ fn main() -> eframe::Result {
                 pst: None,
                 export: None,
                 pictures: Vec::new(),
+                warming,
                 picking: None,
                 saving_as: None,
                 paste_key_typed: false,

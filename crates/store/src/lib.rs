@@ -731,6 +731,17 @@ impl Store {
     /// Tinta: [`Store::search_in`] with date words seen from `today` and `in:` folder names
     /// ([`search::Context`]).
     pub fn search_on(&self, query: &str, scope: search::Scope, today: Option<Date>) -> Vec<&Message> {
+        self.search_with(query, scope, today, true).unwrap_or_default()
+    }
+
+    /// Tinta: [`Store::search_on`] for the window, which must not wait: `None` while the index
+    /// is busy on another thread or still has much of the mail to read
+    /// ([`search::READ_NOW`]); a later frame asks again (#108).
+    pub fn try_search_on(&self, query: &str, scope: search::Scope, today: Option<Date>) -> Option<Vec<&Message>> {
+        self.search_with(query, scope, today, false)
+    }
+
+    fn search_with(&self, query: &str, scope: search::Scope, today: Option<Date>, wait: bool) -> Option<Vec<&Message>> {
         let folders = |name: &str| self.folders_named(name);
         let query = search::Query::parse_with(query, &search::Context { today, folders: Some(&folders) });
         let allowed = |folder: FolderId| match scope {
@@ -738,9 +749,14 @@ impl Store {
             search::Scope::Folder(f) => folder == f,
             search::Scope::Account(a) => self.folder(folder).is_ok_and(|f| f.account == a),
         };
-        let mut v = search::run(&self.search_cache, &self.stamps, &self.messages, &mut self.saved.reader(), &allowed, &query);
+        let mut reader = self.saved.reader();
+        let mut v = if wait {
+            search::run(&self.search_cache, &self.stamps, &self.messages, &mut reader, &allowed, &query)
+        } else {
+            search::try_run(&self.search_cache, &self.stamps, &self.messages, &mut reader, &allowed, &query)?
+        };
         v.sort_by(|a, b| b.date.cmp(&a.date).then(b.id.cmp(&a.id)));
-        v
+        Some(v)
     }
 
     /// Tinta: the folders `in:` a folded `name` stands for: those whose name, or its last part
@@ -1737,6 +1753,31 @@ mod tests {
         let b = s.add_message(msg(&s, "budget review", 2)).unwrap();
         assert_eq!(s.search("budget").iter().map(|m| m.id).collect::<Vec<_>>(), [b, a]);
         assert_eq!(s.search_cache.indexed(), 2);
+    }
+
+    /// The window's search never waits (#108): not while another thread holds the index (a save
+    /// writing the segment, the warm-up reading the mail), nor while much of the mail is still
+    /// to be read; it finds the same as a search that waits once the index is free and warm.
+    #[test]
+    fn a_search_from_the_window_never_waits_for_the_index() {
+        let mut s = Store::new();
+        let many = search::READ_NOW + 1;
+        for n in 0..many {
+            let words = if n == 0 { "quarterly budget" } else { "weekly notes" };
+            s.add_message(msg(&s, words, u8::try_from(n % 28 + 1).unwrap())).unwrap();
+        }
+        assert!(s.try_search_on("budget", search::Scope::All, None).is_none(), "too much to read in the window");
+        std::thread::spawn(s.search_warmup()).join().unwrap();
+        let held = s.search_cache.clone();
+        let guard = held.lock();
+        assert!(s.try_search_on("budget", search::Scope::All, None).is_none(), "the index is busy elsewhere");
+        drop(guard);
+        let found: Vec<MessageId> = s.try_search_on("budget", search::Scope::All, None).expect("free and warm").iter().map(|m| m.id).collect();
+        assert_eq!(found, s.search("budget").iter().map(|m| m.id).collect::<Vec<_>>());
+        assert!(!found.is_empty());
+        // A few changes are read in the window itself.
+        s.add_message(msg(&s, "budget review", 3)).unwrap();
+        assert_eq!(s.try_search_on("budget", search::Scope::All, None).map(|v| v.len()), Some(found.len() + 1));
     }
 
     #[test]

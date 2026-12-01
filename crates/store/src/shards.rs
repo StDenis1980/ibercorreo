@@ -252,15 +252,23 @@ pub(crate) fn write(saved: &Saved, path: &Path, messages: &[Arc<Message>]) -> Re
     let dir = dir(path);
     std::fs::create_dir_all(&dir).map_err(|e| storage(&dir, e))?;
     let shards = group(messages);
-    let state = saved.lock();
+    // What the files are like now, taken at once: the lock is not held while the files are
+    // written, which can take many seconds for a big mailbox, so the window can still read a
+    // message's text meanwhile (#108). One save runs at a time, and what others change while it
+    // writes (`recent`, a shard marked stale) is still right after it.
+    let (home, before, stale_now, known) = {
+        let state = saved.lock();
+        let before = state.written.as_ref().filter(|w| w.path == path).map(|w| w.shards.clone());
+        (state.home.clone(), before, state.stale.clone(), state.known.clone())
+    };
+    let before = before.as_ref();
     // Content not in memory is read from where it is; written elsewhere, it goes along.
-    let from = state.home.as_deref().map(self::dir);
-    let moved = state.home.as_deref() != Some(path);
-    let before = state.written.as_ref().filter(|w| w.path == path).map(|w| &w.shards);
+    let from = home.as_deref().map(self::dir);
+    let moved = home.as_deref() != Some(path);
     let mut contents_written = Vec::new();
     for (shard, list) in &shards {
         let old = before.and_then(|b| b.get(shard));
-        let stale = state.stale.contains(shard);
+        let stale = stale_now.contains(shard);
         if old.is_some_and(|old| same(old, list)) && !stale && !moved {
             continue;
         }
@@ -287,7 +295,7 @@ pub(crate) fn write(saved: &Saved, path: &Path, messages: &[Arc<Message>]) -> Re
             }
         };
         let here: HashSet<MessageId> = list.iter().map(|m| m.id).collect();
-        entries.retain(|id, _| here.contains(&MessageId(*id)) || state.known.contains(&MessageId(*id)));
+        entries.retain(|id, _| here.contains(&MessageId(*id)) || known.contains(&MessageId(*id)));
         for m in list {
             if let Some(c) = m.shared_content() {
                 let json = serde_json::value::to_raw_value(&**c).map_err(|e| Error::Storage(e.to_string()))?;
@@ -310,8 +318,8 @@ pub(crate) fn write(saved: &Saved, path: &Path, messages: &[Arc<Message>]) -> Re
     };
     // Content files of shards with no message left: kept while they may hold a removed message
     // undo can bring back.
-    let known_shards: HashSet<u64> = state.known.iter().map(|id| shard_of(*id)).collect();
-    let mut gone_contents: Vec<u64> = state.stale.iter().copied().filter(|k| !shards.contains_key(k) && !known_shards.contains(k)).collect();
+    let known_shards: HashSet<u64> = known.iter().map(|id| shard_of(*id)).collect();
+    let mut gone_contents: Vec<u64> = stale_now.iter().copied().filter(|k| !shards.contains_key(k) && !known_shards.contains(k)).collect();
     if moved {
         // A folder written for the first time: content files nothing here owns.
         if let Ok(entries) = std::fs::read_dir(&dir) {
@@ -319,7 +327,6 @@ pub(crate) fn write(saved: &Saved, path: &Path, messages: &[Arc<Message>]) -> Re
                 .extend(entries.filter_map(|e| e.ok()?.file_name().to_str().and_then(|n| parse_kind(n, 'c'))).filter(|k| !shards.contains_key(k)));
         }
     }
-    drop(state);
     Ok(Pending { dir, shards, gone, gone_contents, contents_written })
 }
 
