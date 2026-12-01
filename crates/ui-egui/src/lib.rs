@@ -539,6 +539,11 @@ pub struct App {
     /// The address book People shows; `None`: all of them.
     contact_book: Option<u32>,
     search: String,
+    /// Tinta: the results last listed for `search`, shown while the search index is busy on
+    /// another thread (#108), and whether it is: the window then asks for the index to be warmed
+    /// ([`App::search_waiting`]) and lists again on a later frame.
+    search_found: Vec<MessageId>,
+    search_waiting: bool,
     /// Scroll the day and week grid to the working morning on its next frame.
     scroll_to_morning: bool,
     /// The time zone picker's search text, and every zone id (read once, when first opened).
@@ -834,6 +839,8 @@ impl App {
             contact_query: String::new(),
             contact_book: None,
             search: String::new(),
+            search_found: Vec::new(),
+            search_waiting: false,
             scroll_to_morning: true,
             zone_filter: String::new(),
             zone_names: Vec::new(),
@@ -1393,6 +1400,12 @@ impl App {
     }
 
     /// Run a command; a failure is shown in the status bar (the session records it).
+    /// Tinta: whether a search is waiting for the index to read the mail; the desktop app then
+    /// starts the warm-up on another thread, if none runs ([`ibercorreo_store::Store::search_warmup`]).
+    pub fn search_waiting(&self) -> bool {
+        self.search_waiting
+    }
+
     fn run(&mut self, id: &str, params: Value) -> Option<Value> {
         let out = self.session.run(id, &params).ok();
         // Anything may have changed what is due, or whether a meeting is in the calendar.
@@ -2677,9 +2690,23 @@ impl App {
     fn message_list(&mut self, ui: &mut Ui) {
         let t = self.tokens;
         let ids: Vec<MessageId> = if self.search.is_empty() {
+            self.search_waiting = false;
+            self.search_found.clear();
             self.session.listed().iter().map(|m| m.id).collect()
         } else {
-            self.session.search_results(&self.search).iter().map(|m| m.id).collect()
+            // Tinta: never wait for the index here: a save or the warm-up can hold it for many
+            // seconds in a big mailbox (#108). What was found last stays until it is free.
+            match self.session.try_search_results(&self.search) {
+                Some(found) => {
+                    self.search_waiting = false;
+                    self.search_found = found.iter().map(|m| m.id).collect();
+                }
+                None => {
+                    self.search_waiting = true;
+                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+                }
+            }
+            self.search_found.clone()
         };
         let title = if self.search.is_empty() && self.session.all_inboxes {
             tl(ALL_INBOXES).to_string()
@@ -2703,6 +2730,9 @@ impl App {
                     });
                 }
             });
+            if self.search_waiting {
+                ui.label(RichText::new(tl("Updating the search index…")).small().color(t.text_weak));
+            }
             if !self.search.is_empty() {
                 // Where to look, as Outlook's scope list; shown while searching.
                 let scope = self.session.search_scope;
@@ -2714,7 +2744,7 @@ impl App {
                 });
                 if chosen != scope {
                     let q = self.search.clone();
-                    self.run("search.messages", json!({ "query": q, "scope": chosen.id() }));
+                    self.run("search.messages", json!({ "query": q, "scope": chosen.id(), "list": false }));
                 }
             }
         });

@@ -4,7 +4,7 @@
 #   $DIST/tinta-correo-<version>-macos-<arch>.dmg        Tinta Correo.app on a drag-to-Applications DMG
 #   $DIST/ibercorreo-cli-<version>-macos-<arch>.zip      the headless CLI (and MCP server)
 #
-# Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
+# Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build] [--no-notarize]
 #
 # Run it on a Mac with the Xcode command line tools (codesign, hdiutil, lipo, plutil) and rustup
 # (`rustup target add aarch64-apple-darwin x86_64-apple-darwin` for --arch universal).
@@ -16,9 +16,15 @@
 # Signing (env):
 #   MACOS_SIGN_IDENTITY   codesign identity (name or SHA-1). Default "-" = ad-hoc: the app runs on
 #                         the Mac that built it, and on other Macs only after the person allows it
-#                         (System Settings > Privacy & Security > Open Anyway). No notarization here:
-#                         Tinta Office has no Apple Developer ID yet.
+#                         (System Settings > Privacy & Security > Open Anyway).
 #   MACOS_KEYCHAIN        keychain holding the identity (optional)
+#
+# Notarization (off unless a Developer ID identity and Apple credentials are both set; the other
+# Craft apps take the same variables):
+#   APPLE_NOTARY_PROFILE  a notarytool keychain profile (`xcrun notarytool store-credentials`), or
+#   APPLE_ID, APPLE_PASSWORD (app-specific password), APPLE_TEAM_ID
+# With them the app, the DMG and the CLI zip are sent to Apple's notary service, and the ticket is
+# stapled to the app and the DMG. --no-notarize skips it even then.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HERE="$ROOT/packaging/macos"
@@ -31,11 +37,13 @@ DIST="$(cd "$DIST" && pwd)"
 
 ARCH=universal
 SKIP_BUILD=0
+NO_NOTARIZE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --arch) ARCH="${2:-}"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
-    -h | --help) sed -n '2,21p' "$0"; exit 0 ;;
+    --no-notarize) NO_NOTARIZE=1; shift ;;
+    -h | --help) sed -n '2,27p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -64,7 +72,27 @@ APP="$WORK/$APP_TITLE.app"
 DMG="$DIST/$SLUG-$VERSION-macos-$ARCH.dmg"
 CLI_ZIP="$DIST/ibercorreo-cli-$VERSION-macos-$ARCH.zip"
 
-echo "==> $APP_TITLE $VERSION for macOS ($ARCH), identity: $IDENTITY"
+# Notarize only what a Developer ID signed, and only with credentials: Tinta Office has no Apple
+# Developer account until January 2027, so preview builds stay ad-hoc and skip this.
+NOTARIZE=0
+NOTARY=()
+if [[ -n "${APPLE_NOTARY_PROFILE:-}" ]]; then
+  NOTARY=(--keychain-profile "$APPLE_NOTARY_PROFILE")
+  [[ -n "${MACOS_KEYCHAIN:-}" ]] && NOTARY+=(--keychain "$MACOS_KEYCHAIN")
+elif [[ -n "${APPLE_ID:-}" && -n "${APPLE_PASSWORD:-}" && -n "${APPLE_TEAM_ID:-}" ]]; then
+  NOTARY=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
+fi
+if [[ "$NO_NOTARIZE" = 1 ]]; then
+  echo "note: --no-notarize: not notarized" >&2
+elif [[ "$IDENTITY" = "-" ]]; then
+  echo "note: ad-hoc signing (no MACOS_SIGN_IDENTITY): not notarized" >&2
+elif [[ ${#NOTARY[@]} = 0 ]]; then
+  echo "warning: APPLE_NOTARY_PROFILE, or APPLE_ID + APPLE_PASSWORD + APPLE_TEAM_ID, not set: signed but not notarized" >&2
+else
+  NOTARIZE=1
+fi
+
+echo "==> $APP_TITLE $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NOTARIZE"
 for v in IBERCORREO_GOOGLE_CLIENT_ID IBERCORREO_MICROSOFT_CLIENT_ID; do
   if [[ "$SKIP_BUILD" = 0 && -z "${!v:-}" ]]; then
     echo "warning: $v is not set; that sign-in will be missing from this build" >&2
@@ -96,6 +124,35 @@ sign() {
   codesign --force --sign "$IDENTITY" ${kc[@]+"${kc[@]}"} "${ts[@]}" "$@"
 }
 
+# Send a file to Apple's notary service and wait; on a refusal, print Apple's log and stop.
+notarize() {
+  local file="$1" out id status
+  echo "==> notarizing $(basename "$file") (this can take a few minutes)"
+  out="$(xcrun notarytool submit "$file" "${NOTARY[@]}" --wait --timeout 1h --output-format json)" || true
+  echo "$out"
+  id="$(printf '%s' "$out" | plutil -extract id raw -o - - 2>/dev/null || true)"
+  status="$(printf '%s' "$out" | plutil -extract status raw -o - - 2>/dev/null || true)"
+  if [[ "$status" != "Accepted" ]]; then
+    [[ -n "$id" ]] && { xcrun notarytool log "$id" "${NOTARY[@]}" || true; }
+    echo "error: notarization of $(basename "$file") failed (status: ${status:-unknown})" >&2
+    exit 1
+  fi
+}
+
+# Stapling fetches the ticket from Apple, and a dropped connection fails it although notarization
+# worked; it is safe to repeat, and a missing ticket still fails every try.
+stapler_retry() {
+  local attempt
+  for attempt in 1 2 3 4; do
+    xcrun stapler "$1" "$2" && return 0
+    [[ "$attempt" = 4 ]] && break
+    echo "warning: stapler $1 failed (attempt $attempt of 4); retrying in $((attempt * 20))s" >&2
+    sleep $((attempt * 20))
+  done
+  echo "error: stapler $1 $(basename "$2") failed 4 times" >&2
+  exit 1
+}
+
 # ---- the app bundle ----------------------------------------------------------------------------
 echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -112,6 +169,14 @@ printf 'APPL????' >"$APP/Contents/PkgInfo"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/$APP_TITLE"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
+if [[ "$NOTARIZE" = 1 ]]; then
+  # The app is notarized as a zip and stapled before it goes on the DMG, so it opens offline too.
+  ditto -c -k --keepParent "$APP" "$WORK/$SLUG-notarize.zip"
+  notarize "$WORK/$SLUG-notarize.zip"
+  stapler_retry staple "$APP"
+  stapler_retry validate "$APP"
+  spctl --assess --type execute -vvv "$APP"
+fi
 
 # ---- DMG ---------------------------------------------------------------------------------------
 # A plain window (the app and an Applications link); a Tinta background like the other four apps'
@@ -150,6 +215,12 @@ if ! codesign --verify --strict --deep --verbose=2 "$MOUNT/$APP_TITLE.app"; then
   exit 1
 fi
 hdiutil_retry detach detach "$MOUNT" >/dev/null
+if [[ "$NOTARIZE" = 1 ]]; then
+  notarize "$DMG"
+  stapler_retry staple "$DMG"
+  stapler_retry validate "$DMG"
+  spctl --assess --type open --context context:primary-signature -vvv "$DMG"
+fi
 
 # ---- CLI ---------------------------------------------------------------------------------------
 echo "==> building $CLI_ZIP"
@@ -161,6 +232,8 @@ sign --options runtime "$CLI_DIR/ibercorreo-cli"
 codesign --verify --strict --verbose=2 "$CLI_DIR/ibercorreo-cli"
 rm -f "$CLI_ZIP"
 ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"
+# A bare executable can't carry a stapled ticket; Gatekeeper looks it up online.
+if [[ "$NOTARIZE" = 1 ]]; then notarize "$CLI_ZIP"; fi
 
 "$WORK/bin/ibercorreo-cli" --version
 echo "==> done"

@@ -418,6 +418,21 @@ impl Index {
         }
     }
 
+    /// How many of `messages` [`Index::refresh`] would read, counted up to just past `limit`.
+    fn to_read(&self, messages: &[Arc<Message>], stamps: &Stamps, limit: usize) -> usize {
+        let mut n = 0usize;
+        for m in messages {
+            if self.base.as_ref().is_some_and(|b| b.has(m.id, stamps)) || self.entries.get(&m.id).is_some_and(|e| e.stamp == stamps.of(m.id)) {
+                continue;
+            }
+            n = n.saturating_add(1);
+            if n > limit {
+                break;
+            }
+        }
+        n
+    }
+
     /// The number of `word`, given one if it is new; `None` once `u32` numbers run out.
     fn word_number(&mut self, word: String) -> Option<u32> {
         if let Some(&n) = self.dict.get(word.as_str()) {
@@ -545,7 +560,7 @@ impl std::fmt::Debug for SearchCache {
 
 impl SearchCache {
     /// The index, locked. A poisoned lock means a search panicked half way: start it again.
-    fn lock(&self) -> std::sync::MutexGuard<'_, Index> {
+    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, Index> {
         let guard = self.0.lock().unwrap_or_else(|poisoned| {
             let mut guard = poisoned.into_inner();
             *guard = Index::default();
@@ -553,6 +568,15 @@ impl SearchCache {
         });
         self.0.clear_poison();
         guard
+    }
+
+    /// The index, if no other thread holds it now.
+    fn try_lock(&self) -> Option<std::sync::MutexGuard<'_, Index>> {
+        match self.0.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+            Err(std::sync::TryLockError::Poisoned(_)) => Some(self.lock()),
+        }
     }
 
     /// How many messages the index has read into memory.
@@ -891,14 +915,55 @@ pub(crate) fn run<'a>(
     allowed: &dyn Fn(FolderId) -> bool,
     query: &Query,
 ) -> Vec<&'a Message> {
-    let in_scope = messages.iter().map(|m| &**m).filter(|m| allowed(m.folder));
-    if query.blank {
-        return in_scope.collect();
-    }
-    if query.groups.is_empty() {
-        return Vec::new();
+    if let Some(found) = without_index(messages, allowed, query) {
+        return found;
     }
     let mut index = cache.lock();
+    search_with(&mut index, stamps, messages, contents, allowed, query)
+}
+
+/// Changed messages a search from the window reads into the index itself; with more, it
+/// leaves them to the warm-up thread ([`warm`]) instead of stopping the window (#108).
+pub const READ_NOW: usize = 500;
+
+/// [`run`] for the window, which must never wait: `None` while another thread holds the index
+/// (the warm-up reading the mail, a save writing the segment) or while more than [`READ_NOW`]
+/// messages are still to be read into it. Ask again on a later frame.
+pub(crate) fn try_run<'a>(
+    cache: &SearchCache,
+    stamps: &Stamps,
+    messages: &'a [Arc<Message>],
+    contents: &mut Reader,
+    allowed: &dyn Fn(FolderId) -> bool,
+    query: &Query,
+) -> Option<Vec<&'a Message>> {
+    if let Some(found) = without_index(messages, allowed, query) {
+        return Some(found);
+    }
+    let mut index = cache.try_lock()?;
+    if index.to_read(messages, stamps, READ_NOW) > READ_NOW {
+        return None;
+    }
+    Some(search_with(&mut index, stamps, messages, contents, allowed, query))
+}
+
+/// What a blank query (everything in scope) or one with nothing to look for (nothing) finds.
+fn without_index<'a>(messages: &'a [Arc<Message>], allowed: &dyn Fn(FolderId) -> bool, query: &Query) -> Option<Vec<&'a Message>> {
+    if query.blank {
+        return Some(messages.iter().map(|m| &**m).filter(|m| allowed(m.folder)).collect());
+    }
+    query.groups.is_empty().then(Vec::new)
+}
+
+fn search_with<'a>(
+    index: &mut Index,
+    stamps: &Stamps,
+    messages: &'a [Arc<Message>],
+    contents: &mut Reader,
+    allowed: &dyn Fn(FolderId) -> bool,
+    query: &Query,
+) -> Vec<&'a Message> {
+    let in_scope = messages.iter().map(|m| &**m).filter(|m| allowed(m.folder));
     index.refresh(messages, stamps, contents);
     let mut hits: BTreeSet<MessageId> = BTreeSet::new();
     for group in &query.groups {
@@ -945,7 +1010,6 @@ pub(crate) fn run<'a>(
             }
         }
     }
-    drop(index);
     messages.iter().map(|m| &**m).filter(|m| hits.contains(&m.id)).collect()
 }
 

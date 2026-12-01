@@ -500,3 +500,8 @@ Detail: [docs/roadmap.md](docs/roadmap.md) (milestones), [docs/gaps.md](docs/gap
 - 2026-11-24 — Attachments: Save as….
 - 2026-11-24 — Calendar: repeating appointments drag and edit, this occurrence or the series.
 - 2026-11-24 — Calendar: birthdays.
+- 2026-12-01 — The window no longer stops while a big mailbox saves or its search index reads the mail
+  (#108): a search shows its last results until the index is free, a message's text is read during a
+  save; freeze reports name the step the window was in.
+- 2026-12-01 — macOS packaging notarizes the app, DMG and CLI when a Developer ID and Apple
+  credentials are set (off until then).

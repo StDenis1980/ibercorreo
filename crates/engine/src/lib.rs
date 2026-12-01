@@ -343,11 +343,28 @@ impl Session {
 
     /// The messages `query` finds in the current scope, newest first.
     pub fn search_results(&self, query: &str) -> Vec<&ibercorreo_core::Message> {
+        self.search_with(query, true).unwrap_or_default()
+    }
+
+    /// Tinta: [`Session::search_results`] for the window, which must not wait: `None` while the
+    /// search index is busy or still reading the mail ([`ibercorreo_store::Store::try_search_on`]).
+    pub fn try_search_results(&self, query: &str) -> Option<Vec<&ibercorreo_core::Message>> {
+        self.search_with(query, false)
+    }
+
+    fn search_with(&self, query: &str, wait: bool) -> Option<Vec<&ibercorreo_core::Message>> {
+        let find = |scope| {
+            if wait {
+                Some(self.store.search_on(query, scope, Some(self.today())))
+            } else {
+                self.store.try_search_on(query, scope, Some(self.today()))
+            }
+        };
         if self.all_inboxes && self.search_scope == SearchScope::Folder {
             let inboxes = self.inboxes();
-            let mut found = self.store.search_on(query, ibercorreo_store::search::Scope::All, Some(self.today()));
+            let mut found = find(ibercorreo_store::search::Scope::All)?;
             found.retain(|m| inboxes.contains(&m.folder));
-            return found;
+            return Some(found);
         }
         let scope = match self.search_scope {
             SearchScope::All => ibercorreo_store::search::Scope::All,
@@ -357,7 +374,7 @@ impl Session {
             },
             SearchScope::Folder => ibercorreo_store::search::Scope::Folder(self.folder),
         };
-        self.store.search_on(query, scope, Some(self.today()))
+        find(scope)
     }
 
     pub fn can_undo(&self) -> bool {
