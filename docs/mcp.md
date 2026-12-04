@@ -149,7 +149,7 @@ argument, an argument the tool does not take or one of the wrong type is a JSON-
 error; malformed JSON is `-32700`; an unknown method `-32601`.
 
 Message text is other people's writing: the server returns it as data, and the instructions tell
-the assistant to treat it as such. A host that marks external content (Vilna OS's Herkos does)
+the assistant to treat it as such. A host that marks external content (Vilna OS's Sandro does)
 should mark every `read_message` and `search_messages` result.
 
 ## Example

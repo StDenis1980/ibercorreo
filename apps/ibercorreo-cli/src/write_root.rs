@@ -1,7 +1,7 @@
 //! The folders `ibercorreo-cli mcp` may write to (`--automation-write-root`, Tinta, Vilna OS
 //! request tintaoffice-web#33): where `save_attachment` puts a file. The rules follow the other
 //! Tinta apps' `--automation-write-root` (Tinta Texto's `file_access.rs`), so a host such as Vilna
-//! OS's Herkos passes the same flags to all of them:
+//! OS's Sandro passes the same flags to all of them:
 //!
 //! - Each flag may be given more than once, as `--flag DIR` or `--flag=DIR`; every folder must
 //!   exist when the server starts, and is compared with its links followed.
