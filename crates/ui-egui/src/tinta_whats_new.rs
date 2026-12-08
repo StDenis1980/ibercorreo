@@ -1,11 +1,11 @@
-//! Tinta Office: the "What's new in Preview 4" window. The desktop app turns it on with its
+//! Tinta Office: the "What's new in Preview 5" window. The desktop app turns it on with its
 //! settings folder ([`enable`]); it then opens by itself once, the first time this release starts
 //! (a small file in that folder remembers it, [`SEEN_FILE`]), and again whenever the What's new
 //! command asks ([`request`]). Close, the ✕, Esc or a click outside closes it. Without [`enable`]
 //! (upstream's builds, tests, the web, the command line) it never opens, and the command says so.
 //!
 //! The same file lives in all five Tinta apps, each with its own list, written from that app's
-//! release notes (`docs/tinta-releases/preview-4.md`). Its strings are translated here, not in the
+//! release notes (`docs/tinta-releases/preview-5.md`). Its strings are translated here, not in the
 //! shared catalogues, so syncing with upstream never conflicts: the list in Spanish and Ukrainian,
 //! as the notes are (Catalan, Galician and Basque read the Spanish list), the title and buttons in
 //! every interface language Tinta ships; anything else reads English.
@@ -19,7 +19,7 @@ use egui::{Align, Color32, CornerRadius, FontId, Frame, Id, Layout, Margin, Rich
 use crate::theme::Tokens;
 
 /// The release this list describes. A later release's list opens by itself once again.
-pub const RELEASE: &str = "preview-4";
+pub const RELEASE: &str = "preview-5";
 /// In the settings folder: the release whose list already opened by itself.
 pub const SEEN_FILE: &str = "tinta-whats-new.txt";
 /// The app the list is about.
@@ -329,32 +329,8 @@ fn base(lang: &str) -> String {
 const EN: List = List {
     intro: "A test version: keep your current mail app as well.",
     items: &[
-        ("A new look", "Light and dark themes, text size, and a refreshed folder tree, dialogs and selection."),
-        (
-            "All Inboxes",
-            "With several accounts, one folder in Favorites gathers every account's Inbox; a reply goes from the account the message came to.",
-        ),
-        ("Conversations and categories", "Messages are grouped into conversations, and colour categories help you sort them."),
-        ("HTML mail closer to the original", "Tables, colours and text sizes show as they were sent; pictures from the web load only when you ask."),
-        (
-            "Deceptive links",
-            "When a link's text names one site but it goes to another, Tinta Correo shows the real address and asks before opening it.",
-        ),
-        (
-            "Attachments",
-            "Open, save or Save as… from the reading pane; attach, drop or paste files while writing; a forgotten attachment is caught before sending.",
-        ),
-        (
-            "Calendar",
-            "Drag appointments to another time or day, change one occurrence or the whole series, and choose your work hours, working days and first day of the week.",
-        ),
-        ("Birthdays", "Your contacts' birthdays show in the calendar and My Day; Send wishes starts a message to them."),
-        ("Contacts while writing", "Add to contacts beside the sender, and address suggestions in To, Cc and Bcc."),
-        (
-            "Faster with large mailboxes",
-            "Older mail comes header first, a new account's Inbox comes first, and the search index on disk uses about ten times less memory.",
-        ),
-        ("Export everything", "Mail, calendar and contacts to mbox, iCalendar and vCard with one button."),
+        ("The window keeps moving", "Saving or indexing a large mailbox no longer stops the window."),
+        ("European Portuguese and Valencian", "Tinta Correo can now be used in European Portuguese and in Valencian."),
     ],
 };
 
@@ -362,35 +338,8 @@ const EN: List = List {
 const ES: List = List {
     intro: "Versión de prueba: conserve también su programa de correo actual.",
     items: &[
-        ("Nuevo aspecto", "Temas claro y oscuro, tamaño del texto, árbol de carpetas, diálogos y selección renovados."),
-        (
-            "Todas las bandejas de entrada",
-            "Con varias cuentas, una carpeta en Favoritos reúne la Bandeja de entrada de todas; al responder se usa la cuenta que recibió el mensaje.",
-        ),
-        ("Conversaciones y categorías", "Los mensajes se agrupan en conversaciones, y las categorías de colores ayudan a ordenarlos."),
-        (
-            "Correo HTML más fiel",
-            "Tablas, colores y tamaños de letra se ven como se enviaron; las imágenes de internet solo se cargan cuando usted lo pide.",
-        ),
-        (
-            "Enlaces engañosos",
-            "Si el texto de un enlace nombra un sitio pero lleva a otro, Tinta Correo muestra la dirección real y pregunta antes de abrirlo.",
-        ),
-        (
-            "Adjuntos",
-            "Abrir, guardar o Guardar como… desde el panel de lectura; adjunte, arrastre o pegue archivos al escribir; un adjunto olvidado se detecta antes de enviar.",
-        ),
-        (
-            "Calendario",
-            "Arrastre citas a otra hora u otro día, cambie una sola vez o toda la serie, y elija su horario laboral, los días laborables y el primer día de la semana.",
-        ),
-        ("Cumpleaños", "Los cumpleaños de sus contactos aparecen en el calendario y en Mi día; «Felicitar» abre un mensaje para esa persona."),
-        ("Contactos al escribir", "Añadir a contactos junto al remitente, y sugerencias de direcciones en Para, CC y CCO."),
-        (
-            "Más rápido con buzones grandes",
-            "El correo antiguo llega primero con su encabezado, la Bandeja de entrada de una cuenta nueva llega antes que el resto, y el índice de búsqueda en disco usa unas 10 veces menos memoria.",
-        ),
-        ("Exportar todo", "Correo, calendario y contactos a mbox, iCalendar y vCard con un botón."),
+        ("La ventana no se detiene", "Guardar o indexar un buzón grande ya no detiene la ventana."),
+        ("Portugués de Portugal y valenciano", "Tinta Correo ya se puede usar en portugués de Portugal y en valenciano."),
     ],
 };
 
@@ -398,36 +347,15 @@ const ES: List = List {
 const UK: List = List {
     intro: "Тестова версія: тримайте також свою поточну поштову програму.",
     items: &[
-        ("Новий вигляд", "Світла й темна теми, розмір тексту, оновлені дерево папок, діалоги й виділення."),
-        ("Усі вхідні", "Якщо акаунтів кілька, папка у «Вибраному» збирає «Вхідні» з усіх; відповідь іде з того акаунта, на який прийшов лист."),
-        ("Розмови й категорії", "Листи групуються в розмови, а кольорові категорії допомагають їх упорядкувати."),
+        ("Вікно не зависає", "Збереження чи індексування великої скриньки більше не зупиняє вікно."),
         (
-            "HTML-листи ближче до оригіналу",
-            "Таблиці, кольори й розміри шрифту виглядають так, як їх надіслали; зображення з інтернету завантажуються лише коли ви попросите.",
+            "Європейська португальська та валенсійська",
+            "Tinta Correo тепер можна використовувати європейською португальською та валенсійською мовами.",
         ),
-        (
-            "Оманливі посилання",
-            "Якщо текст посилання називає один сайт, а веде воно на інший, Tinta Correo показує справжню адресу й питає, перш ніж відкрити.",
-        ),
-        (
-            "Вкладення",
-            "Відкрити, зберегти чи «Зберегти як…» з панелі читання; вкладайте, перетягуйте чи вставляйте файли в лист; про забуте вкладення програма нагадає перед надсиланням.",
-        ),
-        (
-            "Календар",
-            "Перетягуйте зустрічі на інший час чи день, змінюйте один раз або всю серію, вибирайте робочі години, робочі дні й перший день тижня.",
-        ),
-        ("Дні народження", "Дні народження ваших контактів видно в календарі й у «Моєму дні»; «Привітати» відкриває лист цій людині."),
-        ("Контакти під час написання", "«Додати до контактів» біля відправника й підказки адрес у полях «Кому», «Копія» і «Прихована»."),
-        (
-            "Швидше з великими скриньками",
-            "Старі листи спершу приходять заголовками, «Вхідні» нового акаунта — першими, а пошуковий індекс на диску потребує приблизно вдесятеро менше пам'яті.",
-        ),
-        ("Експорт усього", "Пошта, календар і контакти в mbox, iCalendar і vCard однією кнопкою."),
     ],
 };
 
-pub const TITLE: &str = "What's new in Preview 4";
+pub const TITLE: &str = "What's new in Preview 5";
 pub const CLOSE: &str = "Close";
 /// The command's name in menus and on buttons.
 pub const MENU: &str = "What's new";
@@ -453,19 +381,19 @@ pub fn tr(lang: &str, text: &'static str) -> &'static str {
 
 /// Each language's translations, in the order of [`STRINGS`].
 const TRANSLATIONS: &[(&str, [&str; 3])] = &[
-    ("es", ["Novedades de la vista previa 4", "Cerrar", "Novedades"]),
-    ("ca", ["Novetats de la vista prèvia 4", "Tanca", "Novetats"]),
-    ("gl", ["Novidades da vista previa 4", "Pechar", "Novidades"]),
-    ("eu", ["4. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
-    ("uk", ["Що нового в попередній версії 4", "Закрити", "Що нового"]),
-    ("it", ["Novità dell'anteprima 4", "Chiudi", "Novità"]),
-    ("fr", ["Nouveautés de la préversion 4", "Fermer", "Nouveautés"]),
-    ("de", ["Neu in Vorschau 4", "Schließen", "Neuigkeiten"]),
-    ("pl", ["Co nowego w wersji zapoznawczej 4", "Zamknij", "Co nowego"]),
-    ("ro", ["Noutăți în versiunea de previzualizare 4", "Închide", "Noutăți"]),
-    ("cs", ["Novinky v náhledové verzi 4", "Zavřít", "Novinky"]),
-    ("lt", ["Kas naujo 4-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
-    ("pt-pt", ["Novidades da versão de antevisão 4", "Fechar", "Novidades"]),
+    ("es", ["Novedades de la vista previa 5", "Cerrar", "Novedades"]),
+    ("ca", ["Novetats de la vista prèvia 5", "Tanca", "Novetats"]),
+    ("gl", ["Novidades da vista previa 5", "Pechar", "Novidades"]),
+    ("eu", ["5. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
+    ("uk", ["Що нового в попередній версії 5", "Закрити", "Що нового"]),
+    ("it", ["Novità dell'anteprima 5", "Chiudi", "Novità"]),
+    ("fr", ["Nouveautés de la préversion 5", "Fermer", "Nouveautés"]),
+    ("de", ["Neu in Vorschau 5", "Schließen", "Neuigkeiten"]),
+    ("pl", ["Co nowego w wersji zapoznawczej 5", "Zamknij", "Co nowego"]),
+    ("ro", ["Noutăți în versiunea de previzualizare 5", "Închide", "Noutăți"]),
+    ("cs", ["Novinky v náhledové verzi 5", "Zavřít", "Novinky"]),
+    ("lt", ["Kas naujo 5-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
+    ("pt-pt", ["Novidades da versão de antevisão 5", "Fechar", "Novidades"]),
 ];
 
 #[cfg(test)]
@@ -499,7 +427,7 @@ mod tests {
         assert!(remember(&dir));
         assert!(seen(&dir));
         // An older release's mark: the new list is due again.
-        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-3").is_ok());
+        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-4").is_ok());
         assert!(!seen(&dir));
         let _ = std::fs::remove_dir_all(&dir);
     }
