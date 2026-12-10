@@ -159,6 +159,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
 cp "$WORK/bin/ibercorreo" "$APP/Contents/MacOS/$APP_TITLE"
 cp "$ROOT/assets/app-icon/ibercorreo.icns" "$APP/Contents/Resources/$APP_TITLE.icns"
+# Document icons (CFBundleTypeIconFile in Info.plist.in names them by extension).
+cp "$ROOT"/assets/file-icons/*.icns "$APP/Contents/Resources/"
 cp "$ROOT/LICENSE-MIT" "$ROOT/LICENSE-APACHE" "$ROOT/NOTICE" "$APP/Contents/Resources/"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" -e "s/@BUILD_SHA@/$BUILD_SHA/g" \
   "$HERE/Info.plist.in" >"$APP/Contents/Info.plist"

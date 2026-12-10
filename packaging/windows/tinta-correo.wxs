@@ -54,7 +54,9 @@
 
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="ManufacturerFolder" Name="Tinta Office">
-        <Directory Id="INSTALLFOLDER" Name="Tinta Correo" />
+        <Directory Id="INSTALLFOLDER" Name="Tinta Correo">
+          <Directory Id="FileIconsFolder" Name="icons" />
+        </Directory>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
@@ -62,6 +64,7 @@
 
     <Feature Id="Main" Title="Tinta Correo" Level="1">
       <ComponentGroupRef Id="TintaCorreoFiles" />
+      <ComponentGroupRef Id="TintaCorreoFileIcons" />
     </Feature>
   </Package>
 
@@ -75,13 +78,38 @@
         <!-- "Open with" for mail, calendar and contact files: a ProgID, OpenWithProgids and the
              Default Programs registration. The extensions' own defaults are left alone. -->
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.File" Value="Tinta Correo file" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.File\DefaultIcon" Value="[#TintaCorreoExe],0" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.File\DefaultIcon" Value="[#FileIcon_eml]" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.File\shell\open\command" Value="&quot;[#TintaCorreoExe]&quot; &quot;%1&quot;" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\.eml\OpenWithProgids" Name="TintaCorreo.File" Value="" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\.ics\OpenWithProgids" Name="TintaCorreo.File" Value="" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\.vcf\OpenWithProgids" Name="TintaCorreo.File" Value="" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\.msg\OpenWithProgids" Name="TintaCorreo.File" Value="" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\.pst\OpenWithProgids" Name="TintaCorreo.File" Value="" Type="string" />
+        <!-- One ProgID per type, each with its own document icon (icons\<ext>.ico, from assets/file-icons).
+             TintaCorreo.File stays for a "default app" choice saved earlier. The
+             SystemFileAssociations\.<ext>\DefaultIcon values are a fallback Explorer reads only when
+             the extension has no default program (say, after Outlook is uninstalled): they never
+             change which program opens a file or an existing icon. -->
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Eml" Value="E-mail Message" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Eml\DefaultIcon" Value="[#FileIcon_eml]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Eml\shell\open\command" Value="&quot;[#TintaCorreoExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.eml\DefaultIcon" Value="[#FileIcon_eml]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Msg" Value="Outlook Message" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Msg\DefaultIcon" Value="[#FileIcon_msg]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Msg\shell\open\command" Value="&quot;[#TintaCorreoExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.msg\DefaultIcon" Value="[#FileIcon_msg]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Pst" Value="Outlook Data File" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Pst\DefaultIcon" Value="[#FileIcon_pst]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Pst\shell\open\command" Value="&quot;[#TintaCorreoExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.pst\DefaultIcon" Value="[#FileIcon_pst]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Ics" Value="Calendar Event" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Ics\DefaultIcon" Value="[#FileIcon_ics]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Ics\shell\open\command" Value="&quot;[#TintaCorreoExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.ics\DefaultIcon" Value="[#FileIcon_ics]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Vcf" Value="Contact Card" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Vcf\DefaultIcon" Value="[#FileIcon_vcf]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Vcf\shell\open\command" Value="&quot;[#TintaCorreoExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.vcf\DefaultIcon" Value="[#FileIcon_vcf]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.eml\OpenWithProgids" Name="TintaCorreo.Eml" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.ics\OpenWithProgids" Name="TintaCorreo.Ics" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.vcf\OpenWithProgids" Name="TintaCorreo.Vcf" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.msg\OpenWithProgids" Name="TintaCorreo.Msg" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.pst\OpenWithProgids" Name="TintaCorreo.Pst" Value="" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\Applications\ibercorreo.exe" Name="FriendlyAppName" Value="Tinta Correo" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\Applications\ibercorreo.exe\shell\open\command" Value="&quot;[#TintaCorreoExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\Applications\ibercorreo.exe\SupportedTypes" Name=".eml" Value="" Type="string" />
@@ -91,11 +119,11 @@
         <RegistryValue Root="HKLM" Key="Software\Classes\Applications\ibercorreo.exe\SupportedTypes" Name=".pst" Value="" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities" Name="ApplicationName" Value="Tinta Correo" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities" Name="ApplicationDescription" Value="Open-source mail, calendar and contacts" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".eml" Value="TintaCorreo.File" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".ics" Value="TintaCorreo.File" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".vcf" Value="TintaCorreo.File" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".msg" Value="TintaCorreo.File" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".pst" Value="TintaCorreo.File" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".eml" Value="TintaCorreo.Eml" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".ics" Value="TintaCorreo.Ics" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".vcf" Value="TintaCorreo.Vcf" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".msg" Value="TintaCorreo.Msg" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".pst" Value="TintaCorreo.Pst" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Tinta Correo" Value="Software\Tinta Office\Tinta Correo\Capabilities" Type="string" />
       </Component>
 
@@ -125,6 +153,25 @@
       </Component>
       <Component Id="TintaCorreoNotice">
         <File Id="TintaCorreoNoticeFile" Source="$(var.BinDir)\NOTICE" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Document icons, one .ico per type, staged by package.ps1 from assets\file-icons. -->
+    <ComponentGroup Id="TintaCorreoFileIcons" Directory="FileIconsFolder">
+      <Component Id="FileIconComponent_eml">
+        <File Id="FileIcon_eml" Source="$(var.BinDir)\icons\eml.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="FileIconComponent_msg">
+        <File Id="FileIcon_msg" Source="$(var.BinDir)\icons\msg.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="FileIconComponent_pst">
+        <File Id="FileIcon_pst" Source="$(var.BinDir)\icons\pst.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="FileIconComponent_ics">
+        <File Id="FileIcon_ics" Source="$(var.BinDir)\icons\ics.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="FileIconComponent_vcf">
+        <File Id="FileIcon_vcf" Source="$(var.BinDir)\icons\vcf.ico" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>
