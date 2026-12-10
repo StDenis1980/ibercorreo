@@ -95,6 +95,9 @@ Copy-Item (Join-Path $Bin 'ibercorreo.exe'), (Join-Path $Bin 'ibercorreo-cli.exe
 foreach ($f in 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE') {
   Copy-Item (Join-Path $Root $f) $Stage
 }
+# Document icons (assets/file-icons), installed as icons\*.ico: named by the ProgIDs' DefaultIcon.
+New-Item -ItemType Directory -Force -Path (Join-Path $Stage 'icons') | Out-Null
+Copy-Item (Join-Path $Root 'assets\file-icons\*.ico') (Join-Path $Stage 'icons')
 
 & (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'ibercorreo.exe') (Join-Path $Stage 'ibercorreo-cli.exe')
 

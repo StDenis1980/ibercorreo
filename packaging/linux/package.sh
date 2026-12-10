@@ -85,6 +85,12 @@ python3 "$HERE/tinta-l10n.py" apply \
   "$STAGE/usr/share/applications/$APP_ID.desktop" "$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
 mkdir -p "$STAGE/usr/share/icons"
 cp -R "$ROOT/assets/app-icon/hicolor" "$STAGE/usr/share/icons/"
+# Document icons for the types the app opens: a hicolor fallback named after each MIME type.
+install -d "$STAGE/usr/share/icons/hicolor/scalable/mimetypes"
+while read -r ext icon; do
+  [[ -z "$ext" || "$ext" == \#* ]] && continue
+  install -Dm644 "$ROOT/assets/file-icons/$ext.svg" "$STAGE/usr/share/icons/hicolor/scalable/mimetypes/$icon.svg"
+done <"$HERE/mime-icons.txt"
 DOC="$STAGE/usr/share/doc/$SLUG"
 mkdir -p "$DOC"
 cp "$ROOT/LICENSE-MIT" "$ROOT/LICENSE-APACHE" "$ROOT/NOTICE" "$ROOT/README.md" "$DOC/"

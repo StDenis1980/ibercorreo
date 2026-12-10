@@ -1,0 +1,7 @@
+# <extension> <icon name of its MIME type>: assets/file-icons/<extension>.svg is installed as
+# hicolor/scalable/mimetypes/<icon name>.svg, a fallback for themes that have no icon of their own
+# for the type (a theme's own icon wins). Only types the .desktop file lists.
+eml message-rfc822
+msg application-vnd.ms-outlook
+ics text-calendar
+vcf text-vcard
