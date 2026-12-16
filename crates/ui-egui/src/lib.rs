@@ -4408,7 +4408,7 @@ fn month_abbr(m: u8) -> &'static str {
         Language::Uk => MONTHS_ABBR_UK,
         Language::Es => MONTHS_ABBR_ES,
         Language::Ca | Language::Va => MONTHS_ABBR_CA,
-        Language::Pt => MONTHS_ABBR_PT,
+        Language::Pt | Language::Br => MONTHS_ABBR_PT,
         Language::Gl => MONTHS_ABBR_GL,
         Language::Eu => MONTHS_ABBR_EU,
         Language::It => ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
@@ -4502,7 +4502,7 @@ fn month_name(d: Date) -> &'static str {
         Language::Uk => MONTHS_GENITIVE_UK,
         Language::Es => MONTHS_AFTER_DAY_ES,
         Language::Ca | Language::Va => MONTHS_AFTER_DAY_CA,
-        Language::Pt => MONTHS_AFTER_DAY_PT,
+        Language::Pt | Language::Br => MONTHS_AFTER_DAY_PT,
         Language::Gl => MONTHS_AFTER_DAY_GL,
         Language::Eu => MONTHS_GENITIVE_EU,
         Language::It => MONTHS_AFTER_DAY_IT,
@@ -4645,7 +4645,7 @@ fn month_title(d: Date) -> String {
         Language::Uk => (MONTHS_UK, ""),
         Language::Es => (MONTHS_ES, "de "),
         Language::Ca | Language::Va => (MONTHS_CA, "de "),
-        Language::Pt => (MONTHS_PT, "de "),
+        Language::Pt | Language::Br => (MONTHS_PT, "de "),
         Language::Gl => (MONTHS_GL, "de "),
         Language::It => (MONTHS_IT, ""),
         Language::Fr => (MONTHS_FR, ""),
@@ -4660,7 +4660,8 @@ fn month_title(d: Date) -> String {
 
 /// The month and year after a day number: `22 October 2026`, `22 жовтня 2026`, `22 de octubre de 2026`.
 fn month_year(d: Date) -> String {
-    let of = if matches!(i18n::current(), Language::Es | Language::Ca | Language::Va | Language::Gl | Language::Pt) { "de " } else { "" };
+    let of =
+        if matches!(i18n::current(), Language::Es | Language::Ca | Language::Va | Language::Gl | Language::Pt | Language::Br) { "de " } else { "" };
     format!("{} {of}{}", month_name(d), d.year())
 }
 
@@ -4681,7 +4682,7 @@ fn long_date(d: Date) -> String {
         Language::Uk => ["понеділок", "вівторок", "середа", "четвер", "пʼятниця", "субота", "неділя"],
         Language::Es => ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
         Language::Ca | Language::Va => ["dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge"],
-        Language::Pt => ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"],
+        Language::Pt | Language::Br => ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"],
         Language::Gl => ["luns", "martes", "mércores", "xoves", "venres", "sábado", "domingo"],
         Language::It => ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"],
         Language::Fr => ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
@@ -4928,7 +4929,7 @@ fn describe_rule(r: &ibercorreo_core::recur::Rule) -> String {
         Language::Ca => return describe_rule_ca(r),
         // Valencian writes the ordinals with an acute accent: `el 5é dl.`.
         Language::Va => return describe_rule_ca(r).replace("è ", "é "),
-        Language::Pt => return describe_rule_with(r, &RULE_PT),
+        Language::Pt | Language::Br => return describe_rule_with(r, &RULE_PT),
         Language::Gl => return describe_rule_gl(r),
         Language::Eu => return describe_rule_eu(r),
         Language::It => return describe_rule_with(r, &RULE_IT),
@@ -5567,6 +5568,10 @@ mod tests {
         assert_eq!(long_date(d), "dilluns, 26 d'octubre de 2026");
         assert_eq!(describe_rule(&rule), "Cada 2 setmanes: dl., dj., 5 vegades");
         i18n::set_current(Language::Pt);
+        assert_eq!(long_date(d), "segunda-feira, 26 de outubro de 2026");
+        assert_eq!(month_title(d), "Outubro de 2026");
+        assert_eq!(describe_rule(&rule), "A cada 2 semanas: Seg, Qui, 5 vezes");
+        i18n::set_current(Language::Br);
         assert_eq!(long_date(d), "segunda-feira, 26 de outubro de 2026");
         assert_eq!(month_title(d), "Outubro de 2026");
         assert_eq!(describe_rule(&rule), "A cada 2 semanas: Seg, Qui, 5 vezes");
