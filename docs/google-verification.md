@@ -31,7 +31,7 @@ assessment are **not known yet**: get quotes from Google's listed assessors befo
 
 | Item | State |
 |---|---|
-| Domain `tintaoffice.com` verified in Google Search Console | owner to confirm |
+| Domain `tintaoffice.com` verified in Google Search Console | done (owner confirmed 2026-12-16) |
 | Home page, privacy policy and terms on that domain (`/legal`) | exist; add a "Google user data" section (Limited Use statement) |
 | Brand: app name, logo, support address `hola@tintaoffice.com` | ready |
 | Scope justification text | draft below |
