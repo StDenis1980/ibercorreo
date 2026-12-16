@@ -43,11 +43,13 @@ pub enum Language {
     Lt,
     /// Tinta Office: European Portuguese (`pt-pt`), AI-made.
     Pt,
+    /// Tinta Office: Brazilian Portuguese (`pt-br`), AI-made from the European catalog.
+    Br,
 }
 
 impl Language {
     /// Every language, English first: it is the source and the fallback.
-    pub const ALL: [Language; 15] = [
+    pub const ALL: [Language; 16] = [
         Language::En,
         Language::Uk,
         Language::Es,
@@ -63,6 +65,7 @@ impl Language {
         Language::Cs,
         Language::Lt,
         Language::Pt,
+        Language::Br,
     ];
 
     /// BCP 47 code, lowercase; also the `language` setting's value.
@@ -83,6 +86,7 @@ impl Language {
             Language::Cs => "cs",
             Language::Lt => "lt",
             Language::Pt => "pt-pt",
+            Language::Br => "pt-br",
         }
     }
 
@@ -104,6 +108,7 @@ impl Language {
             Language::Cs => "Čeština",
             Language::Lt => "Lietuvių",
             Language::Pt => "Português (Portugal)",
+            Language::Br => "Português (Brasil)",
         }
     }
 
@@ -125,6 +130,7 @@ impl Language {
             Language::Cs => Some(include_str!("i18n/cs.tsv")),
             Language::Lt => Some(include_str!("i18n/lt.tsv")),
             Language::Pt => Some(include_str!("i18n/pt-pt.tsv")),
+            Language::Br => Some(include_str!("i18n/pt-br.tsv")),
         }
     }
 
@@ -133,14 +139,15 @@ impl Language {
     pub fn from_tag(tag: &str) -> Option<Language> {
         let primary = tag.split(['-', '_', '.', '@']).next()?.trim().to_ascii_lowercase();
         // Tinta Office: Valencian as glibc (`ca_ES.UTF-8@valencia`), BCP 47 (`ca-ES-valencia`) or this
-        // setting (`ca-valencia`) writes it; any Portuguese (`pt`, `pt-PT`, `pt_BR`) takes the
-        // European catalog, the only one.
+        // setting (`ca-valencia`) writes it. Brazilian Portuguese (`pt-BR`, `pt_BR.UTF-8`, `pt-br`) has its
+        // own catalog; every other Portuguese (`pt`, `pt-PT`, `pt-AO`) takes the European one.
         let lower = tag.trim().to_ascii_lowercase();
         if primary == "ca" && lower.split(['-', '_', '.', '@']).any(|p| p == "valencia") {
             return Some(Language::Va);
         }
         if primary == "pt" {
-            return Some(Language::Pt);
+            let brazil = lower.split(['-', '_', '.', '@']).skip(1).any(|p| p == "br");
+            return Some(if brazil { Language::Br } else { Language::Pt });
         }
         Language::ALL.into_iter().find(|l| l.code() == primary)
     }
@@ -160,6 +167,7 @@ impl Language {
         static CS: LazyLock<Catalog> = LazyLock::new(|| Catalog::parse(Language::Cs.source().unwrap_or_default()));
         static LT: LazyLock<Catalog> = LazyLock::new(|| Catalog::parse(Language::Lt.source().unwrap_or_default()));
         static PT: LazyLock<Catalog> = LazyLock::new(|| Catalog::parse(Language::Pt.source().unwrap_or_default()));
+        static BR: LazyLock<Catalog> = LazyLock::new(|| Catalog::parse(Language::Br.source().unwrap_or_default()));
         match self {
             Language::En => None,
             Language::Uk => Some(&UK),
@@ -176,6 +184,7 @@ impl Language {
             Language::Cs => Some(&CS),
             Language::Lt => Some(&LT),
             Language::Pt => Some(&PT),
+            Language::Br => Some(&BR),
         }
     }
 }
@@ -309,8 +318,11 @@ mod tests {
         for tag in ["ca-ES-valencia", "ca_ES.UTF-8@valencia", "ca_ES@valencia", "ca-valencia"] {
             assert_eq!(Language::from_tag(tag), Some(Language::Va), "{tag}");
         }
-        for tag in ["pt", "pt-PT", "pt_PT.UTF-8", "pt-BR"] {
+        for tag in ["pt", "pt-PT", "pt_PT.UTF-8", "pt-AO", "pt-pt"] {
             assert_eq!(Language::from_tag(tag), Some(Language::Pt), "{tag}");
+        }
+        for tag in ["pt-BR", "pt_BR", "pt_BR.UTF-8", "pt-br", "pt_BR@euro"] {
+            assert_eq!(Language::from_tag(tag), Some(Language::Br), "{tag}");
         }
         assert_eq!(Language::from_tag("gl_ES.UTF-8"), Some(Language::Gl));
         assert_eq!(Language::from_tag("eu-ES"), Some(Language::Eu));
@@ -345,6 +357,9 @@ mod tests {
         assert_eq!(tr(Language::Ro, "Inbox"), "Inbox");
         assert_eq!(tr(Language::Cs, "Inbox"), "Doručená pošta");
         assert_eq!(tr(Language::Lt, "Inbox"), "Gauta");
+        assert_eq!(tr(Language::Pt, "Save"), "Guardar");
+        assert_eq!(tr(Language::Br, "Save"), "Salvar");
+        assert_eq!(tr(Language::Br, "Inbox"), "Caixa de entrada");
         assert_eq!(tr(Language::Uk, "no such string anywhere"), "no such string anywhere");
         set_current(Language::Uk);
         assert_eq!(tl("Inbox"), "Вхідні");

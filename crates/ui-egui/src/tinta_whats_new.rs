@@ -394,6 +394,7 @@ const TRANSLATIONS: &[(&str, [&str; 3])] = &[
     ("cs", ["Novinky v náhledové verzi 5", "Zavřít", "Novinky"]),
     ("lt", ["Kas naujo 5-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
     ("pt-pt", ["Novidades da versão de antevisão 5", "Fechar", "Novidades"]),
+    ("pt-br", ["Novidades da versão de pré-visualização 5", "Fechar", "Novidades"]),
 ];
 
 #[cfg(test)]
@@ -476,6 +477,7 @@ mod tests {
             }
         }
         assert_ne!(tr("uk", CLOSE), CLOSE);
-        assert_eq!(tr("pt-BR", CLOSE), CLOSE);
+        assert_eq!(tr("pt-BR", CLOSE), "Fechar");
+        assert_ne!(tr("pt_BR", TITLE), tr("pt-PT", TITLE), "Brazilian has its own wording");
     }
 }
