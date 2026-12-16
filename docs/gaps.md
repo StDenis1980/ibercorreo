@@ -19,8 +19,8 @@ Status: 2026-11-24 · Pick from the top.
    calendars and contacts, other OAuth providers. Sent copies are saved to the server's Sent
    except on Gmail, which files them itself (Microsoft 365 may too: unchecked, an account setting
    will cover others); a message is refused as a whole if any recipient is.
-   Known sync limits: a message moved between server folders is downloaded again (no COPYUID
-   remapping); a folder whose mailbox the server no longer lists is unlinked and kept here
+   Known sync limits: a message moved between server folders keeps its download when the server
+   answers with `COPYUID` (UIDPLUS, RFC 4315), else it is downloaded again; a folder whose mailbox the server no longer lists is unlinked and kept here
    with its mail (a standard one is re-linked to the server's own); whole messages are
    downloaded (no header-first fetch).
    Microsoft 365 work accounts without IMAP sync mail over Microsoft Graph (M4.4, an account
