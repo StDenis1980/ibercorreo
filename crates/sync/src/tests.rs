@@ -687,3 +687,33 @@ a8 OK fetched
     assert_eq!(filled.categories, ["Kept"], "what was set here stays");
     assert!(filled.remote.as_ref().is_some_and(|r| r.uid == 2));
 }
+
+#[test]
+fn a_message_the_server_moved_keeps_its_download() {
+    let mut store = Store::new();
+    apply(&mut store, A, first_sync());
+    let one = by_subject(&store, "one").id;
+    let sent_folder = store.folder_by_role(A, FolderRole::Sent).unwrap();
+    store.move_message(one, sent_folder).unwrap();
+    let pushes = state(&store, A).pushes;
+    assert_eq!(pushes.len(), 1);
+    // The server filed it as UID 6 of Sent Items (validity 9), so INBOX's UID 1 is gone and Sent's UID 6 is there.
+    let batch = Batch {
+        mailboxes: first_sync().mailboxes,
+        pushed: pushes.into_iter().map(|p| (p, Ok(()))).collect(),
+        moved: vec![MovedTo { from_path: "INBOX".into(), from_uid: 1, to_path: "Sent Items".into(), to_validity: 9, to_uid: 6 }],
+        folders: vec![
+            FolderSync { path: "INBOX".into(), uid_validity: 7, vanished: vec![1], ..FolderSync::default() },
+            FolderSync { path: "Sent Items".into(), uid_validity: 9, flags: vec![(6, vec!["\\Seen".into()])], ..FolderSync::default() },
+        ],
+        ..Batch::default()
+    };
+    apply(&mut store, A, batch);
+    let m = by_subject(&store, "one");
+    assert_eq!(m.id, one, "still the same message, not a second copy");
+    assert_eq!(store.all_messages().filter(|m| m.subject == "one").count(), 1);
+    assert_eq!(m.folder, sent_folder);
+    let r = m.remote.unwrap();
+    assert_eq!((r.folder, r.uid), (sent_folder, 6));
+    assert!(state(&store, A).pushes.is_empty());
+}

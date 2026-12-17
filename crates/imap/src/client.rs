@@ -52,6 +52,63 @@ pub struct Done {
     pub text: String,
 }
 
+/// Where moved messages went: the destination's `UIDVALIDITY` and (old UID, new UID) pairs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Moved {
+    pub uid_validity: u32,
+    pub uids: Vec<(u32, u32)>,
+}
+
+/// The most UIDs a `COPYUID` set may name here (a hostile server must not make us allocate).
+const MAX_MAPPED: usize = 100_000;
+
+/// The UIDs of a set like `1,3:5` in the order written (`5:3` is 5, 4, 3), or `None` when it is
+/// malformed or longer than [`MAX_MAPPED`].
+fn expand_set(set: &str) -> Option<Vec<u32>> {
+    let mut out = Vec::new();
+    for part in set.split(',') {
+        let (a, b) = match part.split_once(':') {
+            Some((a, b)) => (a.parse::<u32>().ok()?, b.parse::<u32>().ok()?),
+            None => {
+                let a = part.parse::<u32>().ok()?;
+                (a, a)
+            }
+        };
+        if a == 0 || b == 0 {
+            return None;
+        }
+        let n = usize::try_from(a.abs_diff(b)).ok()?.checked_add(1)?;
+        if out.len().checked_add(n)? > MAX_MAPPED {
+            return None;
+        }
+        if a <= b { out.extend(a..=b) } else { out.extend((b..=a).rev()) }
+    }
+    Some(out)
+}
+
+/// The `COPYUID` of a finished `COPY`/`MOVE` (on the tagged `OK` or, for `MOVE`, untagged),
+/// kept only when it maps exactly the UIDs asked for.
+fn moved(done: &Done, asked: &str) -> Option<Moved> {
+    let code = done.code.iter().chain(done.untagged.iter().filter_map(|u| match u {
+        Untagged::Status { code: Some(c), .. } => Some(c),
+        _ => None,
+    }));
+    for c in code {
+        if let Code::CopyUid { validity, from, to } = c {
+            let (from, to) = (expand_set(from)?, expand_set(to)?);
+            let mut want = expand_set(asked)?;
+            let mut got = from.clone();
+            want.sort_unstable();
+            got.sort_unstable();
+            if from.len() != to.len() || want != got {
+                return None;
+            }
+            return Some(Moved { uid_validity: *validity, uids: from.into_iter().zip(to).collect() });
+        }
+    }
+    None
+}
+
 /// An IMAP session. Mailbox arguments are names as the server spells them ([`Mailbox::raw`], or
 /// [`crate::utf7::encode`] of a name a person typed).
 #[derive(Debug)]
@@ -475,13 +532,22 @@ impl<S: Read + Write> Client<S> {
 
     /// Move messages to another mailbox: `MOVE` (RFC 6851) when offered, else copy, flag and expunge.
     pub fn uid_move(&mut self, set: &str, mailbox: &str) -> Result<()> {
+        self.uid_move_mapped(set, mailbox).map(drop)
+    }
+
+    /// [`Client::uid_move`], and where the messages went when the server says (`UIDPLUS`,
+    /// `COPYUID`, RFC 4315): `None` when it does not, or when the answer does not add up.
+    pub fn uid_move_mapped(&mut self, set: &str, mailbox: &str) -> Result<Option<Moved>> {
         let set = check_set(set)?;
         if self.has("MOVE") {
-            return self.run(&Command::new("UID MOVE").raw(set).mailbox(mailbox)).map(drop);
+            let done = self.run(&Command::new("UID MOVE").raw(set).mailbox(mailbox))?;
+            return Ok(moved(&done, set));
         }
-        self.run(&Command::new("UID COPY").raw(set).mailbox(mailbox))?;
+        let done = self.run(&Command::new("UID COPY").raw(set).mailbox(mailbox))?;
+        let m = moved(&done, set);
         self.uid_store(set, true, &["\\Deleted"])?;
-        self.uid_expunge(set)
+        self.uid_expunge(set)?;
+        Ok(m)
     }
 
     /// Store a message in a mailbox (`APPEND`), e.g. a sent message in Sent.

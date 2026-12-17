@@ -367,3 +367,42 @@ fn xoauth2_is_refused_where_it_cannot_work() {
     let mut c = Client::new(Script::new("* OK [CAPABILITY IMAP4rev1 SASL-IR AUTH=XOAUTH2] ready\n+ \n+ \n"), true).unwrap();
     assert!(matches!(c.authenticate_xoauth2("a", "t"), Err(Error::Protocol(_))));
 }
+
+#[test]
+fn a_move_tells_where_the_messages_went() {
+    // MOVE: the answer comes before the tagged OK.
+    let mut c = Client::new(
+        Script::new(
+            "* PREAUTH [CAPABILITY IMAP4rev2 MOVE UIDPLUS] hi
+* OK [COPYUID 38505 4390:4391 3956:3957] moved
+a1 OK done
+",
+        ),
+        false,
+    )
+    .unwrap();
+    let m = c.uid_move_mapped("4390:4391", "Trash").unwrap().unwrap();
+    assert_eq!((m.uid_validity, m.uids), (38505, vec![(4390, 3956), (4391, 3957)]));
+
+    // COPY: on the tagged OK.
+    let mut c = Client::new(
+        Script::new(
+            "* PREAUTH [CAPABILITY IMAP4rev1 UIDPLUS] hi
+a1 OK [COPYUID 7 5 90] copied
+a2 OK stored
+a3 OK expunged
+",
+        ),
+        false,
+    )
+    .unwrap();
+    assert_eq!(c.uid_move_mapped("5", "Archive").unwrap().unwrap().uids, vec![(5, 90)]);
+}
+
+#[test]
+fn a_copyuid_that_does_not_match_the_request_is_ignored() {
+    for bad in ["[COPYUID 7 6 90]", "[COPYUID 7 5 90:91]", "[COPYUID 7 1:4000000000 1:4000000000]", "[COPYUID x 5 90]", "[COPYUID 7 0 1]"] {
+        let mut c = Client::new(Script::new(&format!("* PREAUTH [CAPABILITY IMAP4rev2 MOVE] hi\n* OK {bad} x\na1 OK done\n")), false).unwrap();
+        assert_eq!(c.uid_move_mapped("5", "Trash").unwrap(), None, "{bad}");
+    }
+}
