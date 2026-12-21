@@ -1519,6 +1519,12 @@ fn main() -> eframe::Result {
             Some("--store") => store_path = args.next().map(PathBuf::from),
             // Opens on a view (mail, calendar, contacts): for screenshots and launchers.
             Some("--view") => view = args.next().and_then(|v| v.into_string().ok()),
+            // Like the other four apps: print the version and end, never open a window (a start
+            // from a script or a smoke test used to open the mailbox and wait).
+            Some("--version" | "-V") => {
+                println!("{NAME} {}", env!("CARGO_PKG_VERSION"));
+                return Ok(());
+            }
             Some("--help" | "-h") => {
                 println!(
                     "{NAME}\n\nibercorreo [--sample] [--store FILE] [--view mail|calendar|contacts|day|workweek|week|month] [FILE.eml | FILE.msg | FILE.pst | FILE.ics | FILE.vcf | mailto:…]..."
