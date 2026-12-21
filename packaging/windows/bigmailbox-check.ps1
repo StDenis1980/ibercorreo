@@ -23,21 +23,29 @@ if (-not (Test-Path "Cargo.toml")) { throw "Run this from the repository root." 
 $store = Join-Path $env:TEMP "tinta-memprobe\store.json"
 if (Test-Path (Split-Path $store)) { Remove-Item -Recurse -Force (Split-Path $store) }
 
-function Run($label, $cmdArgs) {
-    "== $label ==" | Tee-Object -FilePath $Out -Append
-    & cargo run --release -q -p ibercorreo-store --example memprobe -- @cmdArgs 2>&1 | Tee-Object -FilePath $Out -Append
+# One encoding for the whole report: Windows PowerShell 5.1 writes Set-Content in ANSI and
+# Tee-Object -Append in UTF-16, which fills the file with stray spaces.
+function Say($text) {
+    Write-Host $text
+    Add-Content -Path $Out -Value $text -Encoding UTF8
 }
 
-"Tinta Correo big-mailbox check, $(Get-Date -Format s), commit $(git rev-parse --short HEAD)" | Set-Content $Out
+function Run($label, $cmdArgs) {
+    Say "== $label =="
+    foreach ($line in (& cargo run --release -q -p ibercorreo-store --example memprobe -- @cmdArgs 2>&1)) { Say "$line" }
+}
+
+Set-Content -Path $Out -Value "" -Encoding UTF8
+Say "Tinta Correo big-mailbox check, $(Get-Date -Format s), commit $(git rev-parse --short HEAD)"
 Run "build, save, snapshots" @($Count, $store)
 Run "start with the saved store" @($Count, $store)
 Remove-Item -Recurse -Force (Split-Path $store) -ErrorAction SilentlyContinue
-@"
+Say @"
 
 By hand (about 5 minutes): open Tinta Correo with your large mailbox, press F9 and keep
 moving the window, scrolling the list and opening messages while it syncs, saves and
 indexes. Note any moment the window stops answering for more than a second.
 Memory numbers above are "VmRSS" on Linux and read 0 on Windows: read the app's memory
 in Task Manager (Details, ibercorreo.exe) at start and after the sync.
-"@ | Tee-Object -FilePath $Out -Append
-"Report written to $Out"
+"@
+Say "Report written to $Out"
