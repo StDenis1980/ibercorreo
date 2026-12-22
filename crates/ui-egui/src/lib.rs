@@ -3985,7 +3985,7 @@ impl App {
                 theme::field(
                     ui,
                     egui::TextEdit::singleline(&mut f.attendees)
-                        .hint_text(tl("Addresses, separated by commas; empty: no invitation"))
+                        .hint_text(tl("Addresses, separated by commas"))
                         .desired_width(f32::INFINITY),
                 );
             });
