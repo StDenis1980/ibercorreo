@@ -985,6 +985,29 @@ fn several_accounts_each_send_from_their_own_folders() {
 }
 
 #[test]
+fn favorites_can_be_moved_and_undone() {
+    let mut s = session();
+    let work = s.store.first_account();
+    let (inbox, sent) = (s.store.folder_by_role(work, FolderRole::Inbox).unwrap(), s.store.folder_by_role(work, FolderRole::Sent).unwrap());
+    let drafts = s.store.folder_by_role(work, FolderRole::Drafts).unwrap();
+    s.run("folder.favorite", &json!({ "folder": drafts.0 })).unwrap();
+    assert_eq!(s.store.favorites(), [inbox, sent, drafts]);
+    let r = s.run("folder.favoriteMove", &json!({ "folder": "drafts", "to": "up" })).unwrap();
+    assert_eq!((r["moved"].clone(), r["position"].clone()), (json!(true), json!(1)));
+    assert_eq!(s.store.favorites(), [inbox, drafts, sent]);
+    s.run("folder.favoriteMove", &json!({ "folder": inbox.0, "to": "last" })).unwrap();
+    assert_eq!(s.store.favorites(), [drafts, sent, inbox]);
+    let r = s.run("folder.favoriteMove", &json!({ "folder": inbox.0, "to": "down" })).unwrap();
+    assert_eq!(r["moved"], json!(false), "already last");
+    s.run("edit.undo", &Value::Null).unwrap();
+    assert_eq!(s.store.favorites(), [inbox, drafts, sent], "undo puts it back");
+    let trash = s.store.folder_by_role(work, FolderRole::Trash).unwrap();
+    assert!(s.run("folder.favoriteMove", &json!({ "folder": trash.0, "to": "up" })).is_err(), "not a favorite");
+    assert!(s.run("folder.favoriteMove", &json!({ "folder": inbox.0, "to": "sideways" })).is_err());
+    assert!(s.run("folder.favoriteMove", &json!({ "folder": inbox.0 })).is_err());
+}
+
+#[test]
 fn folders_go_in_and_out_of_favorites_with_undo() {
     let mut s = session();
     let work = s.store.first_account();
