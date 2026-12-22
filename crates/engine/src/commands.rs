@@ -497,6 +497,51 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: language,
     },
     CommandSpec {
+        id: "shortcut.list",
+        label: "Keyboard shortcuts",
+        group: "File/Options",
+        shortcut: None,
+        params: "",
+        edits: false,
+        run: crate::keys::list,
+    },
+    CommandSpec {
+        id: "shortcut.set",
+        label: "Change a shortcut",
+        group: "File/Options",
+        shortcut: None,
+        params: "command: a command id\nkey?: such as Ctrl+Shift+N; empty takes the key away\nreplace?: true to take the key from the command that has it — default: refuse",
+        edits: false,
+        run: crate::keys::set,
+    },
+    CommandSpec {
+        id: "shortcut.reset",
+        label: "Reset shortcuts",
+        group: "File/Options",
+        shortcut: None,
+        params: "command?: one command — default: all",
+        edits: false,
+        run: crate::keys::reset,
+    },
+    CommandSpec {
+        id: "settings.export",
+        label: "Export settings",
+        group: "File/Options",
+        shortcut: None,
+        params: "",
+        edits: false,
+        run: crate::keys::export_settings,
+    },
+    CommandSpec {
+        id: "settings.import",
+        label: "Import settings",
+        group: "File/Options",
+        shortcut: None,
+        params: "text: the contents of a settings file",
+        edits: false,
+        run: crate::keys::import_settings,
+    },
+    CommandSpec {
         id: "view.theme",
         label: "Theme",
         group: "View/Appearance",
@@ -1081,7 +1126,7 @@ pub(crate) fn rules_status(r: &ibercorreo_store::rules::RulesReport) -> String {
 
 // ---- parameters ----
 
-fn str_param<'a>(p: &'a Value, key: &str) -> Result<Option<&'a str>> {
+pub(crate) fn str_param<'a>(p: &'a Value, key: &str) -> Result<Option<&'a str>> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Ok(Some(s)),
@@ -1089,7 +1134,7 @@ fn str_param<'a>(p: &'a Value, key: &str) -> Result<Option<&'a str>> {
     }
 }
 
-fn required_str<'a>(p: &'a Value, key: &str) -> Result<&'a str> {
+pub(crate) fn required_str<'a>(p: &'a Value, key: &str) -> Result<&'a str> {
     str_param(p, key)?.ok_or_else(|| Error::invalid("params", format!("{key} is required")))
 }
 
@@ -1115,7 +1160,7 @@ fn reminder_param(p: &Value) -> Result<Option<Vec<i32>>> {
     })
 }
 
-fn bool_param(p: &Value, key: &str) -> Result<Option<bool>> {
+pub(crate) fn bool_param(p: &Value, key: &str) -> Result<Option<bool>> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Bool(b)) => Ok(Some(*b)),

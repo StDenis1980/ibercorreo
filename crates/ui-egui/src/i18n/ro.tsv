@@ -492,3 +492,21 @@
 	Write to them: a new message with a birthday greeting	Scrie un mesaj de felicitare
 	Happy birthday!	La mulți ani!
 	+{n} more	încă {n}
+	Keyboard shortcuts	Comenzi rapide de la tastatură
+	Export settings…	Exportă setările…
+	Import settings…	Importă setările…
+	Keyboard shortcuts and settings	Comenzi rapide și setări
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Alegeți Schimbă, apoi apăsați tastele dorite. Esc anulează. Tastele scrise într-un câmp nu sunt niciodată comenzi rapide.
+	Change	Schimbă
+	Reset all	Resetează tot
+	Press the keys… (Esc cancels)	Apăsați tastele… (Esc anulează)
+	Built in	Încorporată
+	Use it here	Folosește aici
+	{key} is already the key of “{name}”.	{key} este deja tasta pentru „{name}”.
+	Settings saved to {name}. Accounts and passwords are not in it.	Setările au fost salvate în {name}. Conturile și parolele nu sunt incluse.
+	Settings restored: {n} values.	Setări restaurate: {n} valori.
+	These settings could not be restored: {why}	Setările nu au putut fi restaurate: {why}
+	Commands without a key	Comenzi fără tastă
+	Needs a choice of folder: use its button	Necesită alegerea unui dosar: folosiți butonul
+	Needs a date: use its button	Necesită o dată: folosiți butonul
+	Three keys that work together: use the size control	Trei taste împreună: folosiți controlul dimensiunii

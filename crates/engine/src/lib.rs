@@ -13,6 +13,7 @@ pub mod commands;
 pub mod conversations;
 pub mod export;
 pub mod instance;
+pub mod keys;
 pub mod mailto;
 pub mod pst;
 pub mod sample;

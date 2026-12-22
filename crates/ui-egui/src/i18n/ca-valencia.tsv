@@ -491,3 +491,21 @@
 	Write to them: a new message with a birthday greeting	Escriu un missatge de felicitació
 	Happy birthday!	Per molts anys!
 	+{n} more	{n} més
+	Keyboard shortcuts	Dreceres de teclat
+	Export settings…	Exporta la configuració…
+	Import settings…	Importa la configuració…
+	Keyboard shortcuts and settings	Dreceres de teclat i configuració
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Premeu Canvia i després les tecles que vullgueu. Esc cancel·la. Les tecles que s'escriuen en un camp mai són dreceres.
+	Change	Canvia
+	Reset all	Restableix-ho tot
+	Press the keys… (Esc cancels)	Premeu les tecles… (Esc cancel·la)
+	Built in	Integrada
+	Use it here	Usa-la ací
+	{key} is already the key of “{name}”.	{key} ja és la tecla de «{name}».
+	Settings saved to {name}. Accounts and passwords are not in it.	Configuració guardada en {name}. Els comptes i les contrasenyes no hi són.
+	Settings restored: {n} values.	Configuració restaurada: {n} valors.
+	These settings could not be restored: {why}	No s'ha pogut restaurar la configuració: {why}
+	Commands without a key	Ordres sense tecla
+	Needs a choice of folder: use its button	Cal triar una carpeta: useu-ne el botó
+	Needs a date: use its button	Cal una data: useu-ne el botó
+	Three keys that work together: use the size control	Són tres tecles alhora: useu el control de mida
