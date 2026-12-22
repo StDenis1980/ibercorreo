@@ -2050,3 +2050,35 @@ fn a_meeting_is_organised_updated_answered_and_cancelled() {
     let plain = s.run("event.add", &json!({"summary": "Dentist", "start": "2026-12-29T09:00"})).unwrap()["id"].as_u64().unwrap();
     assert!(s.run("event.cancelMeeting", &json!({"id": plain})).is_err());
 }
+
+/// Opening an attendee's answer records it, and taking someone off a meeting tells only them.
+#[test]
+fn opening_an_answer_records_it_and_a_removed_attendee_is_told_alone() {
+    let mut s = session();
+    let account = s.current_account();
+    let ev = s.run("event.add", &json!({"summary": "Review", "start": "2026-12-28T10:00"})).unwrap()["id"].as_u64().unwrap();
+    s.run("event.invite", &json!({"id": ev, "attendees": "bo@example.net, cy@example.net"})).unwrap();
+    let uid = s.store.event(EventId(ev)).unwrap().uid.clone();
+    let reply = format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:20261228T100000Z\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:cy@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    );
+    let inbox = s.store.folder_by_role(account, FolderRole::Inbox).unwrap();
+    let mut m = Message::new(MessageId(0), inbox);
+    m.set_subject("Accepted: Review");
+    m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), rich: None, invite: Some(reply) }));
+    let rid = s.store.add_message(m).unwrap();
+    s.run("message.select", &json!({"id": rid.0})).unwrap();
+    let who = |s: &Session, e: &str| s.store.event(EventId(ev)).unwrap().attendees.iter().find(|a| a.email == e).map(|a| a.status.clone());
+    assert_eq!(who(&s, "cy@example.net").as_deref(), Some("ACCEPTED"));
+    assert_eq!(who(&s, "bo@example.net").as_deref(), Some("NEEDS-ACTION"));
+
+    assert!(s.run("event.uninvite", &json!({"id": ev, "attendee": "zed@example.net"})).is_err(), "not on the list");
+    let gone = s.run("event.uninvite", &json!({"id": ev, "attendee": "BO@example.net"})).unwrap();
+    let inv = ibercorreo_ical::invite(&s.store.content(MessageId(gone["message"].as_u64().unwrap())).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!(inv.method, "CANCEL");
+    assert_eq!(inv.attendees.iter().map(|a| a.email.as_str()).collect::<Vec<_>>(), ["bo@example.net"], "only the one who goes is told");
+    assert_eq!(s.store.event(EventId(ev)).unwrap().attendees.len(), 1);
+    // The last one gone, it is an ordinary appointment again.
+    s.run("event.uninvite", &json!({"id": ev, "attendee": "cy@example.net"})).unwrap();
+    assert!(s.store.event(EventId(ev)).unwrap().organizer.is_none());
+}

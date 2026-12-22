@@ -670,6 +670,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: event_invite,
     },
     CommandSpec {
+        id: "event.uninvite",
+        label: "Remove attendee",
+        group: "Appointment/Actions",
+        shortcut: None,
+        params: "id?: number — default: the selected event\nattendee: string — the address to take off the meeting\nsend?: send | edit — as event.invite\n(Tinta: tells that person the meeting is cancelled for them; the others are not contacted)",
+        edits: true,
+        run: event_uninvite,
+    },
+    CommandSpec {
         id: "event.cancelMeeting",
         label: "Cancel meeting",
         group: "Appointment/Actions",
@@ -1405,6 +1414,20 @@ fn message_select(s: &mut Session, p: &Value) -> Result<Value> {
     s.message = Some(id);
     // Selected even when its text cannot be read back; the reply says so.
     let body = s.store.content(id).map(|c| c.body.clone());
+    // Tinta: opening an attendee's answer to a meeting organised here records it on the meeting.
+    let recorded = s
+        .store
+        .content(id)
+        .ok()
+        .and_then(|c| c.invite.clone())
+        .and_then(|text| ibercorreo_ical::invite(&text).ok())
+        .filter(|inv| inv.method == "REPLY")
+        .map(|inv| apply_reply(s, &inv))
+        .transpose()?
+        .unwrap_or(0);
+    if recorded > 0 {
+        s.status = format!("{recorded} answers recorded on the meeting");
+    }
     let m = s.store.message(id)?;
     let mut v = summary(m);
     if let Some(o) = v.as_object_mut() {
@@ -2259,11 +2282,39 @@ fn event_cancel_meeting(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "id": id.0, "message": mid.0 }))
 }
 
-fn invite_apply_reply(s: &mut Session, p: &Value) -> Result<Value> {
-    let (id, _, inv) = message_invite(s, p)?;
-    if inv.method != "REPLY" {
-        return Err(Error::invalid("message", format!("a {} message is not an answer to an invitation", inv.method)));
+fn event_uninvite(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = match u64_param(p, "id")? {
+        Some(id) => EventId(id),
+        None => s.event.ok_or_else(|| Error::invalid("params", "no event is selected; pass id"))?,
+    };
+    let account = s.current_account();
+    let me = the_user(s, account);
+    let who = required_str(p, "attendee")?.trim().to_ascii_lowercase();
+    let e = s.store.event(id)?;
+    if !e.organizer.as_deref().is_some_and(|o| o.eq_ignore_ascii_case(&me.email)) {
+        return Err(Error::invalid("event", "this is not a meeting organised from the open account"));
     }
+    let Some(gone) = e.attendees.iter().find(|a| a.email.eq_ignore_ascii_case(&who)).cloned() else {
+        return Err(Error::invalid("attendee", format!("{who} is not invited to this meeting")));
+    };
+    // The person who goes gets the cancellation; the meeting itself carries on without them.
+    let mut told = e.clone();
+    told.attendees = vec![gone];
+    told.sequence = told.sequence.saturating_add(1);
+    let mid = meeting_message(s, p, &told, "CANCEL", account)?;
+    let e = s.store.event_mut(id)?;
+    e.attendees.retain(|a| !a.email.eq_ignore_ascii_case(&who));
+    if e.attendees.is_empty() {
+        e.organizer = None;
+        e.sequence = 0;
+    }
+    s.status = format!("{who} is told the meeting is cancelled for them at the next sync");
+    Ok(json!({ "id": id.0, "message": mid.0, "attendees": s.store.event(id)?.attendees.len() }))
+}
+
+/// Set the attendees' answers in `inv` (a `REPLY`) on the meetings here that this account
+/// organises. Returns how many answers changed.
+fn apply_reply(s: &mut Session, inv: &ibercorreo_ical::Invite) -> Result<usize> {
     let mut changed = 0usize;
     for ie in &inv.events {
         let target = s.store.events().iter().find(|e| e.uid == ie.uid && e.recurrence_id.is_none() && e.organizer.is_some()).map(|e| e.id);
@@ -2279,6 +2330,15 @@ fn invite_apply_reply(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     }
+    Ok(changed)
+}
+
+fn invite_apply_reply(s: &mut Session, p: &Value) -> Result<Value> {
+    let (id, _, inv) = message_invite(s, p)?;
+    if inv.method != "REPLY" {
+        return Err(Error::invalid("message", format!("a {} message is not an answer to an invitation", inv.method)));
+    }
+    let changed = apply_reply(s, &inv)?;
     s.status = if changed > 0 { format!("{changed} answers recorded on the meeting") } else { "No meeting here is waiting for that answer".into() };
     Ok(json!({ "id": id.0, "changed": changed }))
 }

@@ -77,6 +77,10 @@ struct EventForm {
     reminder: String,
     /// The calendar chosen; `None`: the one used last.
     calendar: Option<u32>,
+    /// Tinta: the people invited, as addresses separated by commas; empty: not a meeting.
+    attendees: String,
+    /// The people already invited when the form opened, with their answers (`event.list`'s words).
+    invited: Vec<(String, String)>,
     /// Tinta: the appointment changed (not a new one): its id, and for a series the day of the
     /// occurrence opened and whether the whole series changes.
     editing: Option<(EventId, Option<Date>, bool)>,
@@ -3834,6 +3838,8 @@ impl App {
             repeat: String::new(),
             reminder,
             calendar: Some(e.calendar),
+            attendees: e.attendees.iter().map(|a| a.email.as_str()).collect::<Vec<_>>().join(", "),
+            invited: e.attendees.iter().map(|a| (a.email.clone(), a.status.clone())).collect(),
             editing: Some((id, day, series.unwrap_or(false))),
         };
     }
@@ -3926,6 +3932,21 @@ impl App {
         self.session.store.calendar(id).ok().and_then(|c| parse_hex_color(&c.color)).unwrap_or(self.tokens.accent)
     }
 
+    /// After the appointment is saved: invite the people newly named in the form and tell the ones
+    /// taken off it (`event.invite`, `event.uninvite`); the event itself is already saved.
+    fn send_invitations(&mut self, id: u64) {
+        let wanted: Vec<String> =
+            self.event_form.attendees.split([',', ';', '\n']).map(str::trim).filter(|a| !a.is_empty()).map(str::to_string).collect();
+        let email = |a: &str| a.rsplit_once('<').map_or(a, |(_, rest)| rest.trim_end_matches('>')).trim().to_ascii_lowercase();
+        let before: Vec<String> = self.event_form.invited.iter().map(|(e, _)| e.to_ascii_lowercase()).collect();
+        for gone in before.iter().filter(|b| !wanted.iter().any(|w| email(w) == **b)) {
+            self.run("event.uninvite", json!({ "id": id, "attendee": gone }));
+        }
+        if wanted.iter().any(|w| !before.contains(&email(w))) {
+            self.run("event.invite", json!({ "id": id, "attendees": wanted.join(", ") }));
+        }
+    }
+
     fn event_window(&mut self, ui: &mut Ui) {
         let t = self.tokens;
         if !self.event_form.open {
@@ -3959,6 +3980,24 @@ impl App {
                 form_row(ui, &t, label, None, |ui| {
                     theme::field(ui, egui::TextEdit::singleline(field).hint_text(tl(hint)).desired_width(f32::INFINITY));
                 });
+            }
+            form_row(ui, &t, "Attendees", None, |ui| {
+                theme::field(
+                    ui,
+                    egui::TextEdit::singleline(&mut f.attendees)
+                        .hint_text(tl("Addresses, separated by commas; empty: no invitation"))
+                        .desired_width(f32::INFINITY),
+                );
+            });
+            // Who answered what, in words (not colour alone).
+            for (email, status) in &f.invited {
+                let answer = match status.as_str() {
+                    "ACCEPTED" => tl("accepted"),
+                    "TENTATIVE" => tl("tentative"),
+                    "DECLINED" => tl("declined"),
+                    _ => tl("no answer yet"),
+                };
+                ui.label(RichText::new(format!("{email}: {answer}")).color(t.text_weak).small());
             }
             form_row(ui, &t, "Reminder", None, |ui| {
                 let shown = tl(REMINDERS.iter().find(|(id, _)| *id == f.reminder.as_str()).map_or("15 minutes", |(_, label)| *label));
@@ -4011,6 +4050,7 @@ impl App {
                 }
             }
             if self.run("event.update", p).is_some() {
+                self.send_invitations(id.0);
                 open = false;
             }
         } else if save {
@@ -4030,8 +4070,11 @@ impl App {
             if let (Some(c), Some(o)) = (calendar, p.as_object_mut()) {
                 o.insert("calendar".into(), json!(c));
             }
-            if self.run("event.add", p).is_some() {
+            if let Some(added) = self.run("event.add", p) {
                 self.last_calendar = calendar;
+                if let Some(id) = added.get("id").and_then(Value::as_u64) {
+                    self.send_invitations(id);
+                }
                 open = false;
             }
         }
@@ -7074,6 +7117,66 @@ mod tests {
         assert_eq!(app.session.store.event(EventId(id)).unwrap().summary, "Weekly review");
         assert_eq!(app.session.store.event(copy.id).unwrap().summary, "Weekly", "the changed occurrence keeps its own");
         assert_eq!(app.session.store.events().len(), 2);
+    }
+
+    /// The appointment form's Attendees field turns the appointment into a meeting on Save and
+    /// takes people off it again.
+    #[test]
+    fn the_form_invites_and_uninvites_attendees() {
+        use egui::{Event, PointerButton, Pos2};
+        let mut s = Session::new(ibercorreo_store::Store::new(), Date::new(2026, 12, 22).unwrap());
+        s.run("calendar.timeZone", &json!({ "zone": "UTC" })).unwrap();
+        s.run("view.calendar", &json!({})).unwrap();
+        let mut app = App::new(s);
+        let ctx = egui::Context::default();
+        let frame = |app: &mut App, events: Vec<Event>| {
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(1360.0, 860.0))), events, ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| app.ui(ui));
+            out.textures_delta.clear();
+            out.shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some((t.galley.job.text.clone(), t.pos)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let press = |pos: Pos2, pressed: bool| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+        let click = |app: &mut App, at: Pos2| {
+            frame(app, vec![Event::PointerMoved(at), press(at, true)]);
+            frame(app, vec![press(at, false)]);
+            frame(app, vec![]);
+        };
+        app.event_form = EventForm {
+            open: true,
+            summary: "Planning".into(),
+            start: "2026-12-28T10:00".into(),
+            attendees: "Bo <bo@example.net>, cy@example.net".into(),
+            ..EventForm::default()
+        };
+        for _ in 0..3 {
+            frame(&mut app, vec![]);
+        }
+        let texts = frame(&mut app, vec![]);
+        assert!(texts.iter().any(|(t, _)| t == "Attendees"), "the form has the field");
+        let save = texts.iter().filter(|(t, _)| t == "Save").map(|(_, p)| *p).max_by(|a, b| a.y.total_cmp(&b.y)).expect("Save");
+        click(&mut app, save + vec2(4.0, 4.0));
+        assert!(!app.event_form.open, "{}", app.session.status);
+        let id = app.session.store.events().iter().find(|e| e.summary == "Planning").map(|e| e.id).expect("saved");
+        assert_eq!(app.session.store.event(id).unwrap().attendees.len(), 2);
+
+        // Open it again, take Bo off, save: Bo alone is told.
+        let shown = app.session.store.event(id).unwrap().when;
+        app.edit_appointment(id, shown, None);
+        assert_eq!(app.event_form.invited.len(), 2, "the form shows who is invited");
+        app.event_form.attendees = "cy@example.net".into();
+        frame(&mut app, vec![]);
+        frame(&mut app, vec![]);
+        let texts = frame(&mut app, vec![]);
+        let save = texts.iter().filter(|(t, _)| t == "Save").map(|(_, p)| *p).max_by(|a, b| a.y.total_cmp(&b.y)).expect("Save");
+        click(&mut app, save + vec2(4.0, 4.0));
+        let left: Vec<String> = app.session.store.event(id).unwrap().attendees.iter().map(|a| a.email.clone()).collect();
+        assert_eq!(left, ["cy@example.net"]);
     }
 
     #[test]

@@ -130,12 +130,14 @@ Status: 2026-11-24 · Pick from the top.
     the same event, and the answer (`METHOD:REPLY`) goes to the organizer, sent now, edited first
     or not at all. A cancellation can be removed, a whole series or one day. Checked end to end:
     an invitation sent through Postfix, accepted into a Radicale calendar, the answer delivered.
-    Organizing: `event.invite` turns an appointment into a meeting and sends a `REQUEST` (asking again
-    adds people and sends an update with a higher `SEQUENCE`), `event.cancelMeeting` sends `CANCEL` and
-    removes it, `invite.applyReply` records an attendee's answer on the list. Commands only: the
-    appointment form has no attendee field yet, answers are not applied on opening a reply, removing a
-    person from a meeting is not done, and it was not tried against a real mail client.
-    Missing: attendees in the appointment form, applying `REPLY`s on opening, showing tentative meetings
+    Organizing: the appointment form has an Attendees field (who answered shows under it in words);
+    saving invites the people newly named and tells the ones taken off. Underneath, `event.invite`
+    turns an appointment into a meeting and sends a `REQUEST` (asking again adds people and sends an
+    update with a higher `SEQUENCE`), `event.uninvite` sends a `CANCEL` to one person,
+    `event.cancelMeeting` sends `CANCEL` to all and removes it, and opening an attendee's `REPLY`
+    records the answer on the list (`invite.applyReply` does it by command). Not tried against a real
+    mail client; the others are not told when someone is added or removed.
+    Missing: showing tentative meetings
     differently, `COUNTER` (propose a new time) and `DELEGATED`, conflicts with the calendar shown
     in the strip, the invitation's attendees and organizer kept on the event (a server calendar gets
     the meeting without them), server-side scheduling (CalDAV `schedule-inbox`, RFC 6638), and
