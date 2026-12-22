@@ -505,3 +505,4 @@
 	Settings saved to {name}. Accounts and passwords are not in it.	Configuración gardada en {name}. As contas e os contrasinais non están incluídos.
 	Settings restored: {n} values.	Configuración restaurada: {n} valores.
 	These settings could not be restored: {why}	Non se puido restaurar a configuración: {why}
+	Commands without a key	Ordes sen tecla

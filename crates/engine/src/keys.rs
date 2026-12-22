@@ -90,7 +90,13 @@ impl Chord {
                 _ => return None,
             }
         }
-        if matches!(key.to_ascii_lowercase().as_str(), "ctrl" | "control" | "cmd" | "command" | "alt" | "option" | "opt" | "shift") {
+        // A modifier alone is not a key: `Ctrl`, but also `ControlLeft`, `ShiftRight`, `MetaLeft` as a window reports them.
+        let lower = key.to_ascii_lowercase();
+        if ["ctrl", "control", "cmd", "command", "alt", "option", "opt", "shift", "meta", "super", "win"]
+            .iter()
+            .any(|m| lower.starts_with(m) && lower.len() >= m.len())
+            && lower.len() > 1
+        {
             return None;
         }
         chord.key = canonical_key(key)?;
@@ -267,6 +273,7 @@ mod tests {
         assert_eq!(a, Chord::parse("Ctrl+Shift+N").unwrap());
         assert_eq!(a.text(), "Ctrl+Shift+N");
         assert_eq!(Chord::parse("Alt+left"), Chord::parse("Alt+ArrowLeft"));
+        assert!(Chord::parse("ControlLeft").is_none() && Chord::parse("Ctrl+ShiftRight").is_none(), "a modifier alone is not a key");
         assert!(Chord::parse("Ctrl+").is_none() && Chord::parse("Hyper+N").is_none() && Chord::parse("").is_none());
     }
 

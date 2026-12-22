@@ -495,3 +495,4 @@
 	Settings saved to {name}. Accounts and passwords are not in it.	Configurações salvas em {name}. Contas e senhas não estão incluídas.
 	Settings restored: {n} values.	Configurações restauradas: {n} valores.
 	These settings could not be restored: {why}	Não foi possível restaurar as configurações: {why}
+	Commands without a key	Comandos sem tecla

@@ -506,3 +506,4 @@
 	Settings saved to {name}. Accounts and passwords are not in it.	Nastavení uloženo do {name}. Účty a hesla v něm nejsou.
 	Settings restored: {n} values.	Nastavení obnoveno: {n} hodnot.
 	These settings could not be restored: {why}	Nastavení se nepodařilo obnovit: {why}
+	Commands without a key	Příkazy bez klávesy

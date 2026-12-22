@@ -505,3 +505,4 @@
 	Settings saved to {name}. Accounts and passwords are not in it.	Configuració guardada en {name}. Els comptes i les contrasenyes no hi són.
 	Settings restored: {n} values.	Configuració restaurada: {n} valors.
 	These settings could not be restored: {why}	No s'ha pogut restaurar la configuració: {why}
+	Commands without a key	Ordres sense tecla

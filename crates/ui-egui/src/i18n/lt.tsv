@@ -506,3 +506,4 @@
 	Settings saved to {name}. Accounts and passwords are not in it.	Nustatymai įrašyti į {name}. Paskyrų ir slaptažodžių jame nėra.
 	Settings restored: {n} values.	Nustatymai atkurti: {n} reikšmių.
 	These settings could not be restored: {why}	Nepavyko atkurti nustatymų: {why}
+	Commands without a key	Komandos be klavišo

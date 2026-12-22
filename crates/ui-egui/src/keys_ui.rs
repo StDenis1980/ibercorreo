@@ -26,6 +26,7 @@ pub(crate) const RESET: &str = "Reset";
 pub(crate) const RESET_ALL: &str = "Reset all";
 pub(crate) const PRESS: &str = "Press the keys… (Esc cancels)";
 pub(crate) const NONE: &str = "None";
+pub(crate) const NO_KEY: &str = "Commands without a key";
 pub(crate) const BUILT_IN: &str = "Built in";
 pub(crate) const TAKE: &str = "Use it here";
 pub(crate) const TAKEN: &str = "{key} is already the key of “{name}”.";
@@ -103,7 +104,8 @@ fn pressed_chord(input: &InputState) -> Option<String> {
     input.events.iter().find_map(|e| match e {
         egui::Event::Key { key, pressed: true, modifiers, repeat: false, .. } => {
             let chord = Chord { ctrl: modifiers.command, alt: modifiers.alt, shift: modifiers.shift, key: key.name().to_string() };
-            Some(chord.text())
+            // A modifier on its own (Control pressed first) is not the key yet.
+            Chord::parse(&chord.text()).map(|c| c.text())
         }
         _ => None,
     })
@@ -179,13 +181,15 @@ impl App {
             self.keys.open = false;
             return;
         }
-        let rows = self
+        let mut rows = self
             .session
             .run("shortcut.list", &json!({}))
             .ok()
             .and_then(|v| v.get("shortcuts").cloned())
             .and_then(|v| v.as_array().cloned())
             .unwrap_or_default();
+        // Commands that have a key first; the rest, which a key can be given to, below.
+        rows.sort_by_key(|r| r.get("key").and_then(Value::as_str).is_none_or(str::is_empty));
         let t = self.tokens;
         let mut open = true;
         let mut change: Option<String> = None;
@@ -213,14 +217,23 @@ impl App {
                     });
                 }
                 ui.add_space(8.0);
+                let mut headed = false;
                 for row in &rows {
                     let id = row.get("command").and_then(Value::as_str).unwrap_or_default();
                     let label = row.get("label").and_then(Value::as_str).unwrap_or(id);
                     let key = row.get("key").and_then(Value::as_str).unwrap_or_default();
                     let fixed = row.get("fixed").and_then(Value::as_bool).unwrap_or(false);
                     let changed = row.get("changed").and_then(Value::as_bool).unwrap_or(false);
+                    if key.is_empty() && !headed {
+                        headed = true;
+                        ui.add_space(10.0);
+                        ui.label(RichText::new(tl(NO_KEY)).strong().color(t.text_weak));
+                        ui.add_space(4.0);
+                    }
                     ui.horizontal(|ui| {
-                        ui.add_sized([250.0, 24.0], egui::Label::new(RichText::new(tl(label)).color(t.text)).truncate());
+                        ui.allocate_ui_with_layout(egui::vec2(250.0, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(egui::Label::new(RichText::new(tl(label)).color(t.text)).truncate());
+                        });
                         let shown = if recording.as_deref() == Some(id) {
                             tl(PRESS).to_string()
                         } else if key.is_empty() {
@@ -228,7 +241,9 @@ impl App {
                         } else {
                             display(key)
                         };
-                        ui.add_sized([150.0, 24.0], egui::Label::new(RichText::new(shown).strong().color(t.accent)));
+                        ui.allocate_ui_with_layout(egui::vec2(150.0, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(egui::Label::new(RichText::new(shown).strong().color(t.accent)));
+                        });
                         if fixed {
                             ui.label(RichText::new(tl(BUILT_IN)).color(t.text_weak));
                         } else {

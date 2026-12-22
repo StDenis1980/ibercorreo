@@ -507,3 +507,4 @@
 	Settings saved to {name}. Accounts and passwords are not in it.	Einstellungen in {name} gespeichert. Konten und Passwörter sind nicht enthalten.
 	Settings restored: {n} values.	Einstellungen wiederhergestellt: {n} Werte.
 	These settings could not be restored: {why}	Die Einstellungen konnten nicht wiederhergestellt werden: {why}
+	Commands without a key	Befehle ohne Taste

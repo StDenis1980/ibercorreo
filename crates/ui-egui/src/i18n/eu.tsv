@@ -505,3 +505,4 @@
 	Settings saved to {name}. Accounts and passwords are not in it.	Ezarpenak {name} fitxategian gorde dira. Kontuak eta pasahitzak ez daude barnean.
 	Settings restored: {n} values.	Ezarpenak berrezarri dira: {n} balio.
 	These settings could not be restored: {why}	Ezin izan dira ezarpenak berrezarri: {why}
+	Commands without a key	Teklarik gabeko aginduak

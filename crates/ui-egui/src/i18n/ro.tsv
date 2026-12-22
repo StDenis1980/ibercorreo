@@ -506,3 +506,4 @@
 	Settings saved to {name}. Accounts and passwords are not in it.	Setările au fost salvate în {name}. Conturile și parolele nu sunt incluse.
 	Settings restored: {n} values.	Setări restaurate: {n} valori.
 	These settings could not be restored: {why}	Setările nu au putut fi restaurate: {why}
+	Commands without a key	Comenzi fără tastă
