@@ -1994,3 +1994,59 @@ fn a_synced_message_moves_as_the_servers_original() {
     s.apply_sync(bo, Batch { uploaded: vec![(id, Ok(()))], ..Batch::default() });
     assert!(s.store.message(id).is_err() && s.transfer_raw.is_empty());
 }
+
+/// Organising a meeting: the invitation goes to the Outbox, answers come back onto the attendee
+/// list, an update has a higher sequence, and cancelling tells everyone and clears the calendar.
+#[test]
+fn a_meeting_is_organised_updated_answered_and_cancelled() {
+    let mut s = session();
+    let account = s.current_account();
+    let ev =
+        s.run("event.add", &json!({"summary": "Planning", "start": "2026-12-28T10:00", "end": "2026-12-28T11:00"})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.run("event.invite", &json!({"id": ev, "attendees": ""})).is_err(), "nobody named");
+    let v = s.run("event.invite", &json!({"id": ev, "attendees": "Bo <bo@example.net>, cy@example.net"})).unwrap();
+    assert_eq!(v["attendees"], 2);
+    let outbox = s.store.folder_by_role(account, FolderRole::Outbox).unwrap();
+    let sent = s.store.messages_in(outbox).len();
+    assert_eq!(sent, 1);
+    let mid = MessageId(v["message"].as_u64().unwrap());
+    let text = s.store.content(mid).unwrap().invite.clone().unwrap();
+    let inv = ibercorreo_ical::invite(&text).unwrap();
+    assert_eq!((inv.method.as_str(), inv.attendees.len(), inv.sequence), ("REQUEST", 2, 0));
+    assert!(s.outbox(account).iter().any(|o| o.id == mid), "it can be sent");
+
+    // An update with one more person has a higher sequence and asks the same two again.
+    let again = s.run("event.invite", &json!({"id": ev, "attendees": "di@example.net, bo@example.net"})).unwrap();
+    assert_eq!((again["added"].as_u64(), again["attendees"].as_u64()), (Some(1), Some(3)));
+    let inv = ibercorreo_ical::invite(&s.store.content(MessageId(again["message"].as_u64().unwrap())).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!(inv.sequence, 1);
+
+    // Bo's answer, as a REPLY message, lands on the list.
+    let uid = s.store.event(EventId(ev)).unwrap().uid.clone();
+    let reply = format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:20261228T100000Z\r\nATTENDEE;PARTSTAT=DECLINED:mailto:bo@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    );
+    let inbox = s.store.folder_by_role(account, FolderRole::Inbox).unwrap();
+    let mut m = Message::new(MessageId(0), inbox);
+    m.set_subject("Declined: Planning");
+    m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), rich: None, invite: Some(reply) }));
+    let rid = s.store.add_message(m).unwrap();
+    let done = s.run("invite.applyReply", &json!({"id": rid.0})).unwrap();
+    assert_eq!(done["changed"], 1);
+    let status = |s: &Session, who: &str| s.store.event(EventId(ev)).unwrap().attendees.iter().find(|a| a.email == who).map(|a| a.status.clone());
+    assert_eq!(status(&s, "bo@example.net").as_deref(), Some("DECLINED"));
+    assert_eq!(status(&s, "cy@example.net").as_deref(), Some("NEEDS-ACTION"), "the others are still waiting");
+    assert_eq!(s.run("invite.applyReply", &json!({"id": rid.0})).unwrap()["changed"], 0, "applying it twice changes nothing more");
+
+    // Cancelling tells all three and takes the meeting out of the calendar.
+    let c = s.run("event.cancelMeeting", &json!({"id": ev})).unwrap();
+    assert!(s.store.event(EventId(ev)).is_err());
+    let cancel = ibercorreo_ical::invite(&s.store.content(MessageId(c["message"].as_u64().unwrap())).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!((cancel.method.as_str(), cancel.attendees.len()), ("CANCEL", 3));
+    s.run("edit.undo", &Value::Null).unwrap();
+    assert!(s.store.event(EventId(ev)).is_ok(), "undo brings the meeting back");
+
+    // An ordinary appointment is no meeting to cancel.
+    let plain = s.run("event.add", &json!({"summary": "Dentist", "start": "2026-12-29T09:00"})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.run("event.cancelMeeting", &json!({"id": plain})).is_err());
+}

@@ -285,6 +285,9 @@ mod calendars_and_contacts {
             recurrence_id: None,
             reminders: Vec::new(),
             remote: None,
+            attendees: Vec::new(),
+            organizer: None,
+            sequence: 0,
         };
         assert_eq!(made_uid(&e), "outlook-334b9254340a3ded", "across versions of the app, so a later import finds the event");
     }

@@ -178,6 +178,9 @@ ATTENDEE;CN=Rui Carvalho;PARTSTAT=ACCEPTED:mailto:rui@example.pt\r\nEND:VEVENT\r
         recurrence_id: None,
         reminders: vec![15],
         remote: None,
+        attendees: Vec::new(),
+        organizer: None,
+        sequence: 0,
     };
     let at = |d: Date, h: u8, m: u8| DateTime::new(d, h, m, 0);
     s.add_event(event("Reunión de presupuesto", "Sala 1", When::timed(at(today, 10, 0)?, at(today, 11, 0)?, false)?))?;

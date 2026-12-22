@@ -49,6 +49,9 @@ impl IcsEvent {
             recurrence_id: self.recurrence_id,
             reminders: self.reminders,
             remote: None,
+            attendees: Vec::new(),
+            organizer: None,
+            sequence: 0,
         }
     }
 }
@@ -538,7 +541,7 @@ fn write_with<'a>(events: impl IntoIterator<Item = &'a Event>, kept: &Kept, now:
         push_folded(&mut out, &format!("UID:{}", e.uid.replace(['\r', '\n'], "")));
         if let Some(now) = now {
             push_folded(&mut out, &format!("DTSTAMP:{}", basic_time(now, true)));
-            push_folded(&mut out, &format!("SEQUENCE:{}", old.map_or(0, |k| k.sequence.saturating_add(1))));
+            push_folded(&mut out, &format!("SEQUENCE:{}", old.map_or(e.sequence, |k| k.sequence.saturating_add(1))));
         }
         let tz = e.tzid.as_deref().map(|t| format!(";TZID={}", t.replace(['"', ':', ';', '\r', '\n'], ""))).unwrap_or_default();
         // EXDATE takes DTSTART's form (RFC 5545 §3.8.5.1): dates for an all-day event, the
@@ -590,6 +593,16 @@ fn write_with<'a>(events: impl IntoIterator<Item = &'a Event>, kept: &Kept, now:
             (None, Some(r)) => push_folded(&mut out, &format!("RECURRENCE-ID;VALUE=DATE:{}", basic_date(r))),
             _ => {}
         }
+        // A meeting organised here: its organiser and invited people. The server's own copies of
+        // those lines give way to these (they are the newer).
+        if let (Some(org), false) = (&e.organizer, e.attendees.is_empty()) {
+            push_folded(&mut out, &format!("ORGANIZER:mailto:{}", clean_address(org)));
+            for a in &e.attendees {
+                let cn = a.name.as_deref().map(|n| format!(";CN={}", param_value(n))).unwrap_or_default();
+                let status: String = a.status.chars().filter(|c| c.is_ascii_alphabetic() || *c == '-').take(16).collect();
+                push_folded(&mut out, &format!("ATTENDEE;PARTSTAT={status};RSVP=TRUE{cn}:mailto:{}", clean_address(&a.email)));
+            }
+        }
         for m in &e.reminders {
             push_folded(&mut out, "BEGIN:VALARM");
             push_folded(&mut out, "ACTION:DISPLAY");
@@ -598,7 +611,12 @@ fn write_with<'a>(events: impl IntoIterator<Item = &'a Event>, kept: &Kept, now:
             push_folded(&mut out, &trigger);
             push_folded(&mut out, "END:VALARM");
         }
+        let ours = e.organizer.is_some() && !e.attendees.is_empty();
         for l in old.map_or(&[][..], |k| k.lines.as_slice()) {
+            let name = l.split([';', ':']).next().unwrap_or("").to_ascii_uppercase();
+            if ours && matches!(name.as_str(), "ORGANIZER" | "ATTENDEE") {
+                continue;
+            }
             push_folded(&mut out, l);
         }
         push_folded(&mut out, "END:VEVENT");
@@ -691,6 +709,30 @@ pub fn invite(text: &str) -> Result<Invite> {
             },
             _ => {}
         }
+    }
+    Ok(out)
+}
+
+/// An address made safe to write after `mailto:`.
+fn clean_address(a: &str) -> String {
+    a.chars().filter(|c| !c.is_control() && !c.is_whitespace() && *c != ',' && *c != ';').collect()
+}
+
+/// `event` as an iTIP message (RFC 5546): `METHOD:REQUEST` to invite or update the attendees, or
+/// `METHOD:CANCEL` (with `STATUS:CANCELLED`) to call the meeting off. `now` is its `DTSTAMP`; the
+/// `SEQUENCE` is the event's. The organiser and attendees come from the event.
+pub fn itip(event: &Event, method: &str, now: DateTime) -> Result<String> {
+    let method = method.to_ascii_uppercase();
+    if !matches!(method.as_str(), "REQUEST" | "CANCEL") {
+        return Err(Error::invalid("method", "REQUEST or CANCEL"));
+    }
+    if event.organizer.is_none() || event.attendees.is_empty() {
+        return Err(Error::invalid("event", "a meeting needs an organiser and at least one attendee"));
+    }
+    let mut out = write_with([event], &Kept::default(), Some(now));
+    out = out.replacen("CALSCALE:GREGORIAN\r\n", &format!("CALSCALE:GREGORIAN\r\nMETHOD:{method}\r\n"), 1);
+    if method == "CANCEL" {
+        out = out.replacen("END:VEVENT\r\n", "STATUS:CANCELLED\r\nEND:VEVENT\r\n", 1);
     }
     Ok(out)
 }
@@ -1014,5 +1056,46 @@ ATTENDEE:mailto:other@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
             let _ = reply(hostile, &me, "DECLINED", "", now);
             let _ = invite(hostile);
         }
+    }
+
+    #[test]
+    fn a_meeting_goes_out_as_a_request_and_comes_back_readable() {
+        let mut e = parse(SAMPLE).unwrap().events.remove(1).into_event(EventId(1), 0);
+        let now = DateTime::new(Date::new(2026, 12, 22).unwrap(), 9, 0, 0).unwrap();
+        assert!(itip(&e, "REQUEST", now).is_err(), "nobody to invite");
+        e.organizer = Some("ana@example.org".into());
+        e.attendees = vec![
+            ibercorreo_core::calendar::Attendee { email: "bo@example.net".into(), name: Some("Bo, the boss".into()), status: "NEEDS-ACTION".into() },
+            ibercorreo_core::calendar::Attendee { email: "cy@example.net".into(), name: None, status: "ACCEPTED".into() },
+        ];
+        e.sequence = 2;
+        let text = itip(&e, "request", now).unwrap();
+        let inv = invite(&text).unwrap();
+        assert_eq!(inv.method, "REQUEST");
+        assert_eq!(inv.organizer.as_ref().map(|o| o.email.as_str()), Some("ana@example.org"));
+        let who: Vec<(&str, Option<&str>)> = inv.attendees.iter().map(|a| (a.email.as_str(), a.status.as_deref())).collect();
+        assert_eq!(who, [("bo@example.net", Some("NEEDS-ACTION")), ("cy@example.net", Some("ACCEPTED"))]);
+        assert_eq!(inv.attendees.first().and_then(|a| a.name.as_deref()), Some("Bo, the boss"), "a name with a comma survives");
+        assert_eq!(inv.sequence, 2);
+        assert_eq!(inv.events.first().map(|x| x.uid.as_str()), Some(e.uid.as_str()));
+
+        let cancel = itip(&e, "CANCEL", now).unwrap();
+        assert_eq!(invite(&cancel).unwrap().method, "CANCEL");
+        assert!(cancel.contains("STATUS:CANCELLED"));
+        assert!(!text.contains("STATUS:CANCELLED"));
+        assert!(itip(&e, "COUNTER", now).is_err());
+    }
+
+    #[test]
+    fn the_servers_attendee_lines_give_way_to_ours_and_otherwise_stay() {
+        let raw = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:m@example.org\r\nDTSTART:20261026T100000Z\r\nDTEND:20261026T110000Z\r\nSUMMARY:x\r\nORGANIZER:mailto:boss@example.org\r\nATTENDEE:mailto:old@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let mut e = parse(raw).unwrap().events.remove(0).into_event(EventId(1), 0);
+        let now = DateTime::new(Date::new(2026, 12, 22).unwrap(), 9, 0, 0).unwrap();
+        let kept = write_resource([&e], raw, now);
+        assert!(kept.contains("old@example.org") && kept.contains("boss@example.org"), "an event with no attendees of ours keeps the server's");
+        e.organizer = Some("ana@example.org".into());
+        e.attendees = vec![ibercorreo_core::calendar::Attendee { email: "bo@example.net".into(), name: None, status: "NEEDS-ACTION".into() }];
+        let ours = write_resource([&e], raw, now);
+        assert!(ours.contains("bo@example.net") && !ours.contains("old@example.org") && !ours.contains("boss@example.org"));
     }
 }

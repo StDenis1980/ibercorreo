@@ -252,6 +252,33 @@ pub struct Event {
     /// The CalDAV resource this event was synced from, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote: Option<EventRemote>,
+    /// Tinta: the people invited to a meeting organised here (`ATTENDEE`), with their answers.
+    /// Empty for an ordinary event and for one whose attendees only the server's copy holds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attendees: Vec<Attendee>,
+    /// Tinta: the organiser's address when this account organises the meeting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organizer: Option<String>,
+    /// Tinta: the `SEQUENCE` of the last invitation sent; an update has a higher one.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub sequence: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// Most people invited to one meeting.
+pub const MAX_ATTENDEES: usize = 200;
+
+/// Someone invited to a meeting and what they answered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Attendee {
+    pub email: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `PARTSTAT`: `NEEDS-ACTION` until they answer, then `ACCEPTED`, `TENTATIVE` or `DECLINED`.
+    pub status: String,
 }
 
 pub const MAX_REMINDERS: usize = 8;
