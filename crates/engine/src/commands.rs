@@ -10,6 +10,7 @@ use ibercorreo_core::{
 };
 use serde_json::{Value, json};
 
+use ibercorreo_store::FavoritePlace;
 use ibercorreo_store::rules::{Rule, RuleAction};
 
 use crate::{CalendarMode, Session, View};
@@ -152,6 +153,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         params: "folder?: number | role — default the open folder\nfavorite?: boolean — default true; false takes it out of Favorites",
         edits: true,
         run: folder_favorite,
+    },
+    CommandSpec {
+        id: "folder.favoriteMove",
+        label: "Move in Favorites",
+        group: "Folder/Favorites",
+        shortcut: None,
+        params: "folder?: number | role — default the open folder; it must be in Favorites\nto: \"up\" | \"down\" | \"first\" | \"last\"",
+        edits: true,
+        run: folder_favorite_move,
     },
     CommandSpec {
         id: "folder.delete",
@@ -1277,6 +1287,20 @@ fn folder_favorite(s: &mut Session, p: &Value) -> Result<Value> {
     let name = s.store.folder(f)?.name.clone();
     s.status = if favorite { format!("{name} added to Favorites") } else { format!("{name} removed from Favorites") };
     Ok(json!({ "folder": f.0, "favorite": favorite }))
+}
+
+fn folder_favorite_move(s: &mut Session, p: &Value) -> Result<Value> {
+    let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
+    let to = match p.get("to").and_then(Value::as_str) {
+        Some("up") => FavoritePlace::Up,
+        Some("down") => FavoritePlace::Down,
+        Some("first") => FavoritePlace::First,
+        Some("last") => FavoritePlace::Last,
+        _ => return Err(Error::invalid("to", "to must be up, down, first or last")),
+    };
+    let moved = s.store.move_favorite(f, to)?;
+    let at = s.store.favorites().iter().position(|x| *x == f).unwrap_or(0);
+    Ok(json!({ "folder": f.0, "moved": moved, "position": at }))
 }
 
 fn folder_delete(s: &mut Session, p: &Value) -> Result<Value> {

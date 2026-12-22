@@ -14,7 +14,7 @@ Status: 2026-11-24 · Pick from the top.
    sync with one account's server at a time. The folder pane has Favorites, folding accounts and
    a tree of subfolders, as Outlook's does, its folds kept after a restart; each account has its own signature, compose has Bcc, and the
    status bar shows sync progress; All Inboxes shows every account's Inbox together (M3.4). Missing: moving mail between
-   accounts, reordering Favorites by dragging, DNS SRV (RFC 6186) and MX lookups (no DNS
+   accounts, reordering Favorites by dragging (the menu moves a favorite up or down, `folder.favoriteMove`), DNS SRV (RFC 6186) and MX lookups (no DNS
    resolver yet), a separate CardDAV/CalDAV address in Find settings, OAuth for Google's
    calendars and contacts, other OAuth providers. Sent copies are saved to the server's Sent
    except on Gmail, which files them itself (Microsoft 365 may too: unchecked, an account setting

@@ -80,6 +80,15 @@ pub const DEFAULT_WORK_DAYS: u8 = 0b001_1111;
 /// The longest period that can be chosen: a day.
 pub const MAX_SYNC_MINUTES: u32 = 24 * 60;
 
+/// Where a favorite folder goes ([`Store::move_favorite`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FavoritePlace {
+    Up,
+    Down,
+    First,
+    Last,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Store {
     pub version: u32,
@@ -488,6 +497,25 @@ impl Store {
             self.favorites.retain(|f| *f != id);
         }
         Ok(was != favorite)
+    }
+
+    /// Tinta: move a favorite one place up or down, or to the first or last place. Returns
+    /// whether its place changed; a folder that is not a favorite is an error.
+    pub fn move_favorite(&mut self, id: FolderId, to: FavoritePlace) -> Result<bool> {
+        let at = self.favorites.iter().position(|f| *f == id).ok_or_else(|| Error::invalid("folder", "the folder is not in Favorites"))?;
+        let last = self.favorites.len().saturating_sub(1);
+        let target = match to {
+            FavoritePlace::Up => at.saturating_sub(1),
+            FavoritePlace::Down => at.saturating_add(1).min(last),
+            FavoritePlace::First => 0,
+            FavoritePlace::Last => last,
+        };
+        if target == at {
+            return Ok(false);
+        }
+        let f = self.favorites.remove(at);
+        self.favorites.insert(target, f);
+        Ok(true)
     }
 
     pub fn folder_mut(&mut self, id: FolderId) -> Result<&mut Folder> {

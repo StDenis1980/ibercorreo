@@ -2637,6 +2637,20 @@ impl App {
                 self.run("folder.favorite", json!({ "folder": id.0, "favorite": !favorite }));
                 ui.close();
             }
+            // Tinta: the order of Favorites, by menu so the keyboard reaches it too.
+            if favorite {
+                let favorites = self.session.store.favorites();
+                let at = favorites.iter().position(|f| *f == id);
+                for (label, to, enabled) in [
+                    ("Move up in Favorites", "up", at.is_some_and(|a| a > 0)),
+                    ("Move down in Favorites", "down", at.is_some_and(|a| a.saturating_add(1) < favorites.len())),
+                ] {
+                    if ui.add_enabled(enabled, egui::Button::new(tl(label))).clicked() {
+                        self.run("folder.favoriteMove", json!({ "folder": id.0, "to": to }));
+                        ui.close();
+                    }
+                }
+            }
             if self.session.store.can_delete_folder(id) && ui.button(tl("Delete folder")).clicked() {
                 self.run("folder.delete", json!({ "folder": id.0 }));
                 ui.close();
