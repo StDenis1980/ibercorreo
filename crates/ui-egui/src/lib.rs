@@ -3984,9 +3984,7 @@ impl App {
             form_row(ui, &t, "Attendees", None, |ui| {
                 theme::field(
                     ui,
-                    egui::TextEdit::singleline(&mut f.attendees)
-                        .hint_text(tl("Addresses, separated by commas"))
-                        .desired_width(f32::INFINITY),
+                    egui::TextEdit::singleline(&mut f.attendees).hint_text(tl("Addresses, separated by commas")).desired_width(f32::INFINITY),
                 );
             });
             // Who answered what, in words (not colour alone).
