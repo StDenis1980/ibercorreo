@@ -506,3 +506,6 @@
 	Settings restored: {n} values.	Ajustes restaurados: {n} valores.
 	These settings could not be restored: {why}	No se pudieron restaurar los ajustes: {why}
 	Commands without a key	Comandos sin tecla
+	Needs a choice of folder: use its button	Necesita elegir una carpeta: use su botón
+	Needs a date: use its button	Necesita una fecha: use su botón
+	Three keys that work together: use the size control	Son tres teclas a la vez: use el control de tamaño

@@ -27,7 +27,6 @@ pub(crate) const RESET_ALL: &str = "Reset all";
 pub(crate) const PRESS: &str = "Press the keys… (Esc cancels)";
 pub(crate) const NONE: &str = "None";
 pub(crate) const NO_KEY: &str = "Commands without a key";
-pub(crate) const BUILT_IN: &str = "Built in";
 pub(crate) const TAKE: &str = "Use it here";
 pub(crate) const TAKEN: &str = "{key} is already the key of “{name}”.";
 pub(crate) const EXPORTED: &str = "Settings saved to {name}. Accounts and passwords are not in it.";
@@ -36,24 +35,8 @@ pub(crate) const IMPORT_FAILED: &str = "These settings could not be restored: {w
 
 /// The strings this module shows, for the translation test.
 #[cfg(test)]
-pub(crate) const STRINGS: &[&str] = &[
-    TITLE,
-    MENU_EXPORT,
-    MENU_IMPORT,
-    MENU_TIP,
-    HELP,
-    CHANGE,
-    RESET,
-    RESET_ALL,
-    PRESS,
-    NONE,
-    BUILT_IN,
-    TAKE,
-    TAKEN,
-    EXPORTED,
-    IMPORTED,
-    IMPORT_FAILED,
-];
+pub(crate) const STRINGS: &[&str] =
+    &[TITLE, MENU_EXPORT, MENU_IMPORT, MENU_TIP, HELP, CHANGE, RESET, RESET_ALL, PRESS, NONE, TAKE, TAKEN, EXPORTED, IMPORTED, IMPORT_FAILED];
 
 /// What the shell is asked to do with a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,6 +55,11 @@ pub(crate) struct State {
     /// A key another command has, and what the person chose: command, key, the other's name.
     taken: Option<(String, String, String)>,
     file: Option<SettingsFile>,
+}
+
+/// The search box, which the key of `search.messages` moves the keyboard to.
+pub(crate) fn search_id() -> egui::Id {
+    egui::Id::new("tinta-search-box")
 }
 
 /// The commands the window runs on a key now, with their keys.
@@ -217,44 +205,49 @@ impl App {
                     });
                 }
                 ui.add_space(8.0);
-                let mut headed = false;
-                for row in &rows {
-                    let id = row.get("command").and_then(Value::as_str).unwrap_or_default();
-                    let label = row.get("label").and_then(Value::as_str).unwrap_or(id);
-                    let key = row.get("key").and_then(Value::as_str).unwrap_or_default();
-                    let fixed = row.get("fixed").and_then(Value::as_bool).unwrap_or(false);
-                    let changed = row.get("changed").and_then(Value::as_bool).unwrap_or(false);
-                    if key.is_empty() && !headed {
-                        headed = true;
-                        ui.add_space(10.0);
-                        ui.label(RichText::new(tl(NO_KEY)).strong().color(t.text_weak));
-                        ui.add_space(4.0);
-                    }
-                    ui.horizontal(|ui| {
-                        ui.allocate_ui_with_layout(egui::vec2(250.0, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            ui.add(egui::Label::new(RichText::new(tl(label)).color(t.text)).truncate());
-                        });
-                        let shown = if recording.as_deref() == Some(id) {
-                            tl(PRESS).to_string()
-                        } else if key.is_empty() {
-                            tl(NONE).to_string()
-                        } else {
-                            display(key)
-                        };
-                        ui.allocate_ui_with_layout(egui::vec2(150.0, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                let mut grid = 0;
+                let mut open_grid = |ui: &mut Ui, rows: &[&Value], grid_id: usize| {
+                    egui::Grid::new(("keys-grid", grid_id)).num_columns(3).spacing([18.0, 8.0]).show(ui, |ui| {
+                        for row in rows {
+                            let id = row.get("command").and_then(Value::as_str).unwrap_or_default();
+                            let label = row.get("label").and_then(Value::as_str).unwrap_or(id);
+                            let key = row.get("key").and_then(Value::as_str).unwrap_or_default();
+                            let why = row.get("why").and_then(Value::as_str).unwrap_or_default();
+                            let changed = row.get("changed").and_then(Value::as_bool).unwrap_or(false);
+                            ui.add(egui::Label::new(RichText::new(tl(label)).color(t.text)).extend());
+                            let shown = if recording.as_deref() == Some(id) {
+                                tl(PRESS).to_string()
+                            } else if key.is_empty() {
+                                tl(NONE).to_string()
+                            } else {
+                                display(key)
+                            };
                             ui.add(egui::Label::new(RichText::new(shown).strong().color(t.accent)));
-                        });
-                        if fixed {
-                            ui.label(RichText::new(tl(BUILT_IN)).color(t.text_weak));
-                        } else {
-                            if chrome::button(ui, &t, Kind::Quiet, None, CHANGE, true).clicked() {
-                                change = Some(id.to_string());
+                            if !why.is_empty() {
+                                ui.add(egui::Label::new(RichText::new(tl(why)).color(t.text_weak)).wrap());
+                            } else {
+                                ui.horizontal(|ui| {
+                                    if chrome::button(ui, &t, Kind::Quiet, None, CHANGE, true).clicked() {
+                                        change = Some(id.to_string());
+                                    }
+                                    if changed && chrome::button(ui, &t, Kind::Quiet, None, RESET, true).clicked() {
+                                        reset = Some(Some(id.to_string()));
+                                    }
+                                });
                             }
-                            if changed && chrome::button(ui, &t, Kind::Quiet, None, RESET, true).clicked() {
-                                reset = Some(Some(id.to_string()));
-                            }
+                            ui.end_row();
                         }
                     });
+                };
+                let with_key: Vec<&Value> = rows.iter().filter(|r| r.get("key").and_then(Value::as_str).is_some_and(|k| !k.is_empty())).collect();
+                let without: Vec<&Value> = rows.iter().filter(|r| r.get("key").and_then(Value::as_str).is_none_or(str::is_empty)).collect();
+                open_grid(ui, &with_key, grid);
+                if !without.is_empty() {
+                    grid += 1;
+                    ui.add_space(12.0);
+                    ui.label(RichText::new(tl(NO_KEY)).strong().color(t.text_weak));
+                    ui.add_space(4.0);
+                    open_grid(ui, &without, grid);
                 }
             }
         });
@@ -307,7 +300,7 @@ mod tests {
             if lang == Language::En {
                 continue;
             }
-            for s in STRINGS {
+            for s in STRINGS.iter().copied().chain(ibercorreo_engine::keys::NEEDS_A_CHOICE.iter().map(|(_, why)| *why)) {
                 assert!(has(lang, s), "{lang:?}: {s}");
             }
         }

@@ -39,6 +39,24 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("edit.undo", "Ctrl+Z"),
     ("edit.redo", "Ctrl+Y"),
     ("message.markRead", "Ctrl+Q"),
+    ("message.flag", "Insert"),
+    ("message.archive", "Backspace"),
+    ("message.forward", "Ctrl+F"),
+    ("message.send", "Ctrl+Enter"),
+    ("search.messages", "Ctrl+E"),
+    ("calendar.nextMonth", "Alt+PageDown"),
+    ("calendar.prevMonth", "Alt+PageUp"),
+    ("event.add", "Ctrl+Shift+A"),
+    ("contact.add", "Ctrl+Shift+C"),
+    ("file.save", "Ctrl+S"),
+];
+
+/// Commands the registry lists a key for that a key cannot run on its own, and why: the key the registry names is
+/// shown, not changed.
+pub const NEEDS_A_CHOICE: &[(&str, &str)] = &[
+    ("message.move", "Needs a choice of folder: use its button"),
+    ("calendar.goto", "Needs a date: use its button"),
+    ("view.zoom", "Three keys that work together: use the size control"),
 ];
 
 /// Key names that are written another way: what is read → what is stored.
@@ -155,13 +173,16 @@ pub fn default(id: &str) -> Option<&'static str> {
     DEFAULTS.iter().find(|(c, _)| *c == id).map(|(_, k)| *k)
 }
 
-/// A key the window handles in another way (a text field, a menu), shown but not changed here: the
-/// shortcut a command lists in the registry when [`DEFAULTS`] has no row for it.
+/// A key shown but not changed here: [`NEEDS_A_CHOICE`]. The key is the one the registry lists (the first of several is
+/// shown as written).
 fn fixed(id: &str) -> Option<&'static str> {
-    if default(id).is_some() {
-        return None;
-    }
-    REGISTRY.iter().find(|c| c.id == id).and_then(|c| c.shortcut).filter(|s| !s.contains(' ') && Chord::parse(s).is_some())
+    NEEDS_A_CHOICE.iter().find(|(c, _)| *c == id)?;
+    REGISTRY.iter().find(|c| c.id == id).and_then(|c| c.shortcut)
+}
+
+/// Why `id`'s key cannot be changed, if it cannot.
+pub fn why_fixed(id: &str) -> Option<&'static str> {
+    NEEDS_A_CHOICE.iter().find(|(c, _)| *c == id).map(|(_, why)| *why)
 }
 
 /// Whether the command can run from a key: it needs no parameter.
@@ -183,6 +204,7 @@ fn rows(store: &Store) -> Vec<Value> {
                 "key": key.unwrap_or_default(),
                 "default": default(c.id).or_else(|| fixed(c.id)).unwrap_or_default(),
                 "fixed": fixed(c.id).is_some(),
+                "why": why_fixed(c.id).unwrap_or_default(),
                 "changed": store.shortcuts.contains_key(c.id),
             })
         })
@@ -207,7 +229,7 @@ pub(crate) fn set(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(Error::not_found("command", id));
     };
     if fixed(id).is_some() {
-        return Err(Error::invalid("command", "this key is built in and cannot be changed"));
+        return Err(Error::invalid("command", why_fixed(id).unwrap_or("this key cannot be changed")));
     }
     if default(id).is_none() && !bindable(spec.params) {
         return Err(Error::invalid("command", "this command needs parameters, so a key cannot run it"));
@@ -225,7 +247,10 @@ pub(crate) fn set(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(Error::invalid("key", "a letter or digit alone is typing, not a shortcut: add Ctrl or Alt"));
         }
         if let Some(other) = conflict(&s.store, id, &chord) {
-            if fixed(other).is_some() || !bool_param(p, "replace")?.unwrap_or(false) {
+            if fixed(other).is_some() {
+                return Err(Error::invalid("key", format!("{} belongs to {other}, which cannot give it up", chord.text())));
+            }
+            if !bool_param(p, "replace")?.unwrap_or(false) {
                 return Err(Error::invalid("key", format!("{} is already the key of {other}", chord.text())));
             }
             s.store.shortcuts.insert(other.to_string(), String::new());
@@ -314,5 +339,19 @@ mod tests {
         s.run("shortcut.reset", &json!({})).unwrap();
         assert_eq!(key(&s, "message.compose").as_deref(), Some("Ctrl+N"));
         assert_eq!(key(&s, "message.reply").as_deref(), Some("Ctrl+R"));
+    }
+
+    /// Only what cannot run from a key alone is shown as fixed; every other command with a key can be changed.
+    #[test]
+    fn only_commands_that_need_a_choice_are_fixed() {
+        let mut s = session();
+        let list = s.run("shortcut.list", &json!({})).unwrap();
+        for row in list["shortcuts"].as_array().unwrap() {
+            let fixed = row["fixed"].as_bool().unwrap();
+            let id = row["command"].as_str().unwrap();
+            assert_eq!(fixed, NEEDS_A_CHOICE.iter().any(|(c, _)| *c == id), "{id}");
+        }
+        s.run("shortcut.set", &json!({"command": "message.flag", "key": "Ctrl+Alt+F"})).unwrap();
+        assert!(s.run("shortcut.set", &json!({"command": "message.move", "key": "Ctrl+Alt+M"})).is_err());
     }
 }

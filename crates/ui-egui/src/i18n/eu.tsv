@@ -506,3 +506,6 @@
 	Settings restored: {n} values.	Ezarpenak berrezarri dira: {n} balio.
 	These settings could not be restored: {why}	Ezin izan dira ezarpenak berrezarri: {why}
 	Commands without a key	Teklarik gabeko aginduak
+	Needs a choice of folder: use its button	Karpeta bat aukeratu behar da: erabili bere botoia
+	Needs a date: use its button	Data bat behar da: erabili bere botoia
+	Three keys that work together: use the size control	Hiru tekla batera: erabili tamaina-kontrola

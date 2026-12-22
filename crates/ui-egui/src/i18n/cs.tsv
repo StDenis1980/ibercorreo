@@ -507,3 +507,6 @@
 	Settings restored: {n} values.	Nastavení obnoveno: {n} hodnot.
 	These settings could not be restored: {why}	Nastavení se nepodařilo obnovit: {why}
 	Commands without a key	Příkazy bez klávesy
+	Needs a choice of folder: use its button	Vyžaduje výběr složky: použijte její tlačítko
+	Needs a date: use its button	Vyžaduje datum: použijte její tlačítko
+	Three keys that work together: use the size control	Tři klávesy dohromady: použijte ovladač velikosti

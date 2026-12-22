@@ -507,3 +507,6 @@
 	Settings restored: {n} values.	Setări restaurate: {n} valori.
 	These settings could not be restored: {why}	Setările nu au putut fi restaurate: {why}
 	Commands without a key	Comenzi fără tastă
+	Needs a choice of folder: use its button	Necesită alegerea unui dosar: folosiți butonul
+	Needs a date: use its button	Necesită o dată: folosiți butonul
+	Three keys that work together: use the size control	Trei taste împreună: folosiți controlul dimensiunii

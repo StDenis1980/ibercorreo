@@ -506,3 +506,6 @@
 	Settings restored: {n} values.	Configuración restaurada: {n} valores.
 	These settings could not be restored: {why}	Non se puido restaurar a configuración: {why}
 	Commands without a key	Ordes sen tecla
+	Needs a choice of folder: use its button	Precisa elixir un cartafol: use o seu botón
+	Needs a date: use its button	Precisa unha data: use o seu botón
+	Three keys that work together: use the size control	Son tres teclas á vez: use o control de tamaño

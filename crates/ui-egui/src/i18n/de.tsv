@@ -508,3 +508,6 @@
 	Settings restored: {n} values.	Einstellungen wiederhergestellt: {n} Werte.
 	These settings could not be restored: {why}	Die Einstellungen konnten nicht wiederhergestellt werden: {why}
 	Commands without a key	Befehle ohne Taste
+	Needs a choice of folder: use its button	Erfordert die Wahl eines Ordners: Schaltfläche verwenden
+	Needs a date: use its button	Erfordert ein Datum: Schaltfläche verwenden
+	Three keys that work together: use the size control	Drei Tasten zusammen: Größenregler verwenden

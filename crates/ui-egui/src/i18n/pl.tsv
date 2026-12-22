@@ -508,3 +508,6 @@
 	Settings restored: {n} values.	Przywrócono ustawienia: {n} wartości.
 	These settings could not be restored: {why}	Nie udało się przywrócić ustawień: {why}
 	Commands without a key	Polecenia bez klawisza
+	Needs a choice of folder: use its button	Wymaga wyboru folderu: użyj jego przycisku
+	Needs a date: use its button	Wymaga daty: użyj jego przycisku
+	Three keys that work together: use the size control	Trzy klawisze razem: użyj suwaka rozmiaru

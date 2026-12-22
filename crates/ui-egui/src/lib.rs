@@ -1809,10 +1809,15 @@ impl App {
 
     fn shortcuts(&mut self, ui: &mut Ui) {
         // Typing in a field must never trigger a mail action; the Keyboard shortcuts window is listening for a key.
-        if ui.ctx().memory(|m| m.focused().is_some()) || self.keys.recording.is_some() {
+        if self.keys.recording.is_some() {
             return;
         }
+        let typing = ui.ctx().memory(|m| m.focused().is_some());
         for (id, chord) in keys_ui::bound(&self.session) {
+            // Sending is the one key that works while the message is being written.
+            if typing && id != "message.send" {
+                continue;
+            }
             if !ui.input(|i| keys_ui::pressed(i, &chord)) {
                 continue;
             }
@@ -1827,6 +1832,26 @@ impl App {
                     if self.confirm_delete.is_none() {
                         self.delete_asking();
                     }
+                }
+                // Tinta: commands whose key opens something in the window rather than running bare.
+                "event.add" => {
+                    self.run("view.calendar", json!({}));
+                    self.new_appointment();
+                }
+                "contact.add" => {
+                    self.run("view.contacts", json!({}));
+                    self.contact_form = ContactForm::new_in(self.default_book());
+                }
+                "message.send" => {
+                    if let Some(id) = self.draft.as_ref().map(|d| d.id) {
+                        self.send_draft(ui.ctx(), id);
+                    }
+                }
+                "search.messages" => {
+                    if self.session.view != View::Mail {
+                        self.run("view.mail", json!({}));
+                    }
+                    ui.ctx().memory_mut(|m| m.request_focus(keys_ui::search_id()));
                 }
                 _ if id.starts_with("calendar.") => {
                     if self.session.view == View::Calendar {
@@ -3130,15 +3155,19 @@ impl App {
             self.paste_wanted = Some(MessageId(id));
         }
         if send {
-            // Tinta: words promising a file with none attached ask first, as in Outlook.
-            let body = self.draft.as_ref().map(|d| d.body.as_str()).unwrap_or_default();
-            if self.session.store.message(MessageId(id)).is_ok_and(|m| ibercorreo_engine::attach_reminder::forgot_attachment(m, body)) {
-                attach_reminder_ui::ask(ui.ctx(), id);
-            } else {
-                self.run("message.send", json!({ "id": id }));
-            }
+            self.send_draft(ui.ctx(), id);
         } else if discard {
             self.run("message.delete", json!({ "id": id }));
+        }
+    }
+
+    /// Send draft `id`; words promising a file with none attached ask first, as in Outlook (Tinta).
+    fn send_draft(&mut self, ctx: &egui::Context, id: u64) {
+        let body = self.draft.as_ref().map(|d| d.body.as_str()).unwrap_or_default();
+        if self.session.store.message(MessageId(id)).is_ok_and(|m| ibercorreo_engine::attach_reminder::forgot_attachment(m, body)) {
+            attach_reminder_ui::ask(ctx, id);
+        } else {
+            self.run("message.send", json!({ "id": id }));
         }
     }
 

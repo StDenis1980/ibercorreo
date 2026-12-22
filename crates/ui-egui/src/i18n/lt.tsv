@@ -507,3 +507,6 @@
 	Settings restored: {n} values.	Nustatymai atkurti: {n} reikšmių.
 	These settings could not be restored: {why}	Nepavyko atkurti nustatymų: {why}
 	Commands without a key	Komandos be klavišo
+	Needs a choice of folder: use its button	Reikia pasirinkti aplanką: naudokite jo mygtuką
+	Needs a date: use its button	Reikia datos: naudokite jo mygtuką
+	Three keys that work together: use the size control	Trys klavišai kartu: naudokite dydžio valdiklį

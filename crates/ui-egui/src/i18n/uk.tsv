@@ -502,3 +502,6 @@
 	Settings restored: {n} values.	Налаштування відновлено: {n} значень.
 	These settings could not be restored: {why}	Не вдалося відновити налаштування: {why}
 	Commands without a key	Команди без клавіші
+	Needs a choice of folder: use its button	Потрібен вибір теки: скористайтеся кнопкою
+	Needs a date: use its button	Потрібна дата: скористайтеся кнопкою
+	Three keys that work together: use the size control	Три клавіші разом: скористайтеся регулятором розміру
