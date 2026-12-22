@@ -619,6 +619,7 @@ fn old_mail_comes_as_its_header_and_its_text_on_request() {
         known: vec![Known { path: "INBOX".into(), uid_validity: 3, uids: [2].into(), ids: BTreeMap::new() }],
         pushes: Vec::new(),
         bodies: vec![("INBOX".into(), 2), ("Elsewhere".into(), 2)],
+        ..State::default()
     };
     let mut c = client(
         "* OK [CAPABILITY IMAP4rev1] hi
@@ -716,4 +717,86 @@ fn a_message_the_server_moved_keeps_its_download() {
     let r = m.remote.unwrap();
     assert_eq!((r.folder, r.uid), (sent_folder, 6));
     assert!(state(&store, A).pushes.is_empty());
+}
+
+/// Two synced accounts, and a message of the first that is to be copied to the second's Inbox.
+fn two_accounts_with_a_transfer() -> (Store, AccountId, AccountId, MessageId, FolderId) {
+    let mut store = Store::new();
+    let account = |email: &str| ibercorreo_core::Account {
+        id: AccountId(0),
+        name: email.into(),
+        address: ibercorreo_core::Address::parse(email).unwrap(),
+        kind: ibercorreo_core::mail::AccountKind::Local,
+        caldav: String::new(),
+        signature: String::new(),
+        goa: String::new(),
+        dav_goa: String::new(),
+    };
+    let a = store.add_account(account("ana@example.org")).unwrap();
+    let b = store.add_account(account("bo@example.net")).unwrap();
+    apply(&mut store, a, first_sync());
+    apply(&mut store, b, first_sync());
+    let one = store.messages_in(store.folder_by_role(a, FolderRole::Inbox).unwrap()).into_iter().find(|m| m.subject == "one").map(|m| m.id).unwrap();
+    let to = store.folder_by_role(b, FolderRole::Inbox).unwrap();
+    store.queue_transfer(one, to).unwrap();
+    (store, a, b, one, to)
+}
+
+fn upload_of(id: MessageId) -> Upload {
+    Upload { message: id, path: "INBOX".into(), seen: true, flagged: false, raw: raw("one") }
+}
+
+#[test]
+fn the_original_stays_until_the_target_server_confirms_the_copy() {
+    let (mut store, a, b, one, _) = two_accounts_with_a_transfer();
+    let state = State { uploads: vec![upload_of(one)], ..State::default() };
+
+    // The server refuses the copy: nothing is lost, and the request stays for the next try.
+    let mut c = client("* OK [CAPABILITY IMAP4rev1 LITERAL+] hi\na1 NO [OVERQUOTA] mailbox is full\na2 OK listed\n");
+    let batch = run_with(&mut c, &state, &Limits::default(), &mut |_| {}).unwrap();
+    assert!(matches!(batch.uploaded.as_slice(), [(id, Err(_))] if *id == one), "{:?}", batch.uploaded);
+    let report = apply(&mut store, b, batch);
+    assert_eq!(report.transferred, 0);
+    assert!(store.message(one).is_ok(), "the original is still there");
+    assert_eq!(store.transfers().len(), 1);
+    assert!(store.tombstones().is_empty(), "so nothing is deleted on its server either");
+    assert!(report.errors.iter().any(|e| e.contains("mailbox is full")), "{:?}", report.errors);
+
+    // The server confirms it: only now the original goes, and its own server is told to delete it.
+    let mut c = client("* OK [CAPABILITY IMAP4rev1 LITERAL+] hi\na1 OK appended\na2 OK listed\n");
+    let batch = run_with(&mut c, &state, &Limits::default(), &mut |_| {}).unwrap();
+    assert!(sent(c).contains("APPEND INBOX (\\Seen)"), "the copy is sent with its flags");
+    let report = apply(&mut store, b, batch);
+    assert_eq!(report.transferred, 1);
+    assert!(store.message(one).is_err());
+    assert!(store.transfers().is_empty());
+    assert_eq!(store.tombstones().len(), 1, "the first server deletes its copy at its next sync");
+    assert!(state_of(&store, a).pushes.iter().any(|p| matches!(p, Push::Expunge { .. })));
+}
+
+fn state_of(store: &Store, account: AccountId) -> State {
+    state(store, account)
+}
+
+#[test]
+fn a_connection_lost_while_copying_keeps_the_original() {
+    let (mut store, _, b, one, _) = two_accounts_with_a_transfer();
+    let state = State { uploads: vec![upload_of(one)], ..State::default() };
+    // The server hangs up before it answers the APPEND.
+    let mut c = client("* OK [CAPABILITY IMAP4rev1 LITERAL+] hi\n");
+    assert!(run_with(&mut c, &state, &Limits::default(), &mut |_| {}).is_err());
+    assert!(store.message(one).is_ok());
+    assert_eq!(store.transfers().len(), 1);
+    let _ = apply(&mut store, b, Batch::default());
+    assert!(store.message(one).is_ok(), "a sync that copied nothing removes nothing");
+}
+
+#[test]
+fn a_copy_of_a_message_already_deleted_is_not_an_error() {
+    let (mut store, _, b, one, _) = two_accounts_with_a_transfer();
+    store.remove_message(one).unwrap();
+    let batch = Batch { uploaded: vec![(one, Ok(()))], ..Batch::default() };
+    let report = apply(&mut store, b, batch);
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert!(store.transfers().is_empty());
 }

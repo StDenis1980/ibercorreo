@@ -213,7 +213,7 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Move",
         group: "Home/Move",
         shortcut: Some("Ctrl+Shift+V"),
-        params: "id?: number\nfolder: number | role",
+        params: "id?: number\nfolder: number | role (a folder of another account: the message is copied there at the next Send/Receive and removed here once the server has the copy)",
         edits: true,
         run: message_move,
     },
@@ -1360,12 +1360,48 @@ fn message_flag(s: &mut Session, p: &Value) -> Result<Value> {
 fn message_move(s: &mut Session, p: &Value) -> Result<Value> {
     let id = target_message(s, p)?;
     let to = folder_param(s, p, "folder")?.ok_or_else(|| Error::invalid("params", "folder is required"))?;
-    if s.store.account_of(to)? != account_of_message(s, id)? {
-        return Err(Error::invalid("folder", "moving mail to another account's folder is not supported yet"));
+    let from = account_of_message(s, id)?;
+    let target = s.store.account_of(to)?;
+    if target != from {
+        return transfer_message(s, id, to, target);
     }
     s.store.move_message(id, to)?;
     s.fix_selection();
     Ok(json!({ "id": id.0, "folder": to.0 }))
+}
+
+/// Tinta: move mail to a folder of another account as copy, confirm, delete. The message stays
+/// where it is, and shows there, until the target's server has taken the copy at the next
+/// Send/Receive; only then is it removed here ([`ibercorreo_store::Store::finish_transfer`]). Only
+/// into a folder linked to a mailbox of an IMAP account: the other accounts have no way to take a
+/// copy yet, and say so instead of losing the mail.
+fn transfer_message(s: &mut Session, id: MessageId, to: FolderId, target: AccountId) -> Result<Value> {
+    let name = s.store.folder(to)?.name.clone();
+    let account = s.store.account(target)?;
+    if account.mail_over_graph() || account.mail_over_ews().is_some() {
+        return Err(Error::invalid(
+            "folder",
+            "copying mail into a Microsoft 365 or Exchange account is not supported yet; the message was not moved",
+        ));
+    }
+    if !matches!(account.kind, ibercorreo_core::mail::AccountKind::Imap { .. }) {
+        return Err(Error::invalid("folder", "that account has no mail server to copy the message to; the message was not moved"));
+    }
+    if s.store.folder(to)?.remote.is_none() {
+        return Err(Error::invalid(
+            "folder",
+            "that folder is not linked to a mailbox on the server yet (run Send/Receive first); the message was not moved",
+        ));
+    }
+    if s.store.folder(s.store.message(id)?.folder)?.role == FolderRole::Outbox {
+        return Err(Error::invalid("message", "mail waiting to be sent cannot be moved to another account"));
+    }
+    // A message that cannot be written out whole (header only, an attachment not kept here) is
+    // refused now, not after the person has waited for a sync.
+    render(s, id).map_err(|e| Error::invalid("message", format!("it cannot be copied to another account: {e}")))?;
+    s.store.queue_transfer(id, to)?;
+    s.status = format!("Will be moved to {name} at the next Send/Receive, once the copy is on the server");
+    Ok(json!({ "id": id.0, "folder": to.0, "transfer": "pending" }))
 }
 
 fn move_to_role(s: &mut Session, p: &Value, role: FolderRole) -> Result<Value> {

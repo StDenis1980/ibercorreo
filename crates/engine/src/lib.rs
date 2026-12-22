@@ -430,6 +430,21 @@ impl Session {
                 state.bodies.push((remote.path.clone(), r.uid));
             }
         }
+        // Tinta: copies to make into this account's mailboxes (moves from another account).
+        for t in self.store.transfers() {
+            let Ok(folder) = self.store.folder(t.to) else { continue };
+            if self.store.account_of(t.to).ok() != Some(account) {
+                continue;
+            }
+            let (Some(remote), Ok(m), Ok(raw)) = (&folder.remote, self.store.message(t.message), commands::render(self, t.message)) else { continue };
+            state.uploads.push(ibercorreo_sync::Upload {
+                message: t.message,
+                path: remote.path.clone(),
+                seen: m.seen,
+                flagged: m.flagged,
+                raw: raw.into_bytes(),
+            });
+        }
         state
     }
 
