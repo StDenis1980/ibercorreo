@@ -35,7 +35,7 @@ impl App {
         }
     }
 
-    fn in_deleted_items(&self, id: MessageId) -> bool {
+    pub(crate) fn in_deleted_items(&self, id: MessageId) -> bool {
         let store = &self.session.store;
         store.message(id).ok().and_then(|m| store.folder(m.folder).ok()).is_some_and(|f| f.role == FolderRole::Trash)
     }

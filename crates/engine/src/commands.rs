@@ -236,6 +236,33 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: message_delete,
     },
     CommandSpec {
+        id: "conversation.delete",
+        label: "Delete conversation",
+        group: "Home/Delete",
+        shortcut: None,
+        params: "id?: number — a message of the conversation; every message of it in the same folder moves to Trash (in Trash, deleted for good); one undo step brings them back",
+        edits: true,
+        run: conversation_delete,
+    },
+    CommandSpec {
+        id: "conversation.archive",
+        label: "Archive conversation",
+        group: "Home/Delete",
+        shortcut: None,
+        params: "id?: number — a message of the conversation; every message of it in the same folder moves to Archive; one undo step",
+        edits: true,
+        run: conversation_archive,
+    },
+    CommandSpec {
+        id: "conversation.move",
+        label: "Move conversation",
+        group: "Home/Move",
+        shortcut: None,
+        params: "id?: number — a message of the conversation\nfolder: number | role — a folder of the same account; every message of the conversation in the message's folder moves there; one undo step",
+        edits: true,
+        run: conversation_move,
+    },
+    CommandSpec {
         id: "message.compose",
         label: "New Email",
         group: "Home/New",
@@ -1532,6 +1559,69 @@ fn message_delete(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         move_to_role(s, p, FolderRole::Trash)
     }
+}
+
+/// Tinta: the ids of the conversation `id` belongs to, limited to its own folder (Sent mail
+/// and other folders stay where they are), newest last. A message with no topic is alone.
+fn conversation_in_folder(s: &Session, id: MessageId) -> Result<Vec<MessageId>> {
+    let m = s.store.message(id)?;
+    let Some(topic) = ibercorreo_core::mail::conversation_topic(&m.subject) else {
+        return Ok(vec![id]);
+    };
+    let folder = m.folder;
+    let mut ids: Vec<(Option<_>, MessageId)> = s
+        .store
+        .all_messages()
+        .filter(|o| o.folder == folder && ibercorreo_core::mail::conversation_topic(&o.subject).as_deref() == Some(topic.as_str()))
+        .map(|o| (o.date, o.id))
+        .collect();
+    ids.sort();
+    Ok(ids.into_iter().map(|(_, i)| i).collect())
+}
+
+fn conversation_move_to(s: &mut Session, id: MessageId, to: FolderId) -> Result<Value> {
+    let account = account_of_message(s, id)?;
+    if s.store.account_of(to)? != account {
+        return Err(Error::invalid("folder", "a conversation moves within its account; move messages to another account one by one"));
+    }
+    let ids = conversation_in_folder(s, id)?;
+    for m in &ids {
+        s.store.move_message(*m, to)?;
+    }
+    s.fix_selection();
+    s.status = format!("{} moved to {}", plural_messages(ids.len()), s.store.folder(to)?.name);
+    Ok(json!({ "folder": to.0, "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>() }))
+}
+
+fn plural_messages(n: usize) -> String {
+    if n == 1 { "1 message".into() } else { format!("{n} messages") }
+}
+
+fn conversation_archive(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = target_message(s, p)?;
+    let to = s.store.folder_by_role(account_of_message(s, id)?, FolderRole::Archive)?;
+    conversation_move_to(s, id, to)
+}
+
+fn conversation_move(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = target_message(s, p)?;
+    let to = folder_param(s, p, "folder")?.ok_or_else(|| Error::invalid("params", "folder is required"))?;
+    conversation_move_to(s, id, to)
+}
+
+fn conversation_delete(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = target_message(s, p)?;
+    let trash = s.store.folder_by_role(account_of_message(s, id)?, FolderRole::Trash)?;
+    if s.store.message(id)?.folder != trash {
+        return conversation_move_to(s, id, trash);
+    }
+    let ids = conversation_in_folder(s, id)?;
+    for m in &ids {
+        s.store.remove_message(*m)?;
+    }
+    s.fix_selection();
+    s.status = format!("{} deleted for good", plural_messages(ids.len()));
+    Ok(json!({ "deleted": true, "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>() }))
 }
 
 /// Who writes from `account`: its address (a store without accounts: a placeholder).

@@ -2096,3 +2096,45 @@ fn opening_an_answer_records_it_and_a_removed_attendee_is_told_alone() {
     s.run("event.uninvite", &json!({"id": ev, "attendee": "cy@example.net"})).unwrap();
     assert!(s.store.event(EventId(ev)).unwrap().organizer.is_none());
 }
+
+#[test]
+fn a_whole_conversation_is_deleted_archived_or_moved_in_one_step_and_one_undo_brings_it_back() {
+    let mut s = session();
+    let inbox = s.store.folder_by_role(s.store.first_account(), FolderRole::Inbox).unwrap();
+    let add = |s: &mut Session, subject: &str| {
+        let mut m = Message::new(MessageId(0), inbox);
+        m.set_subject(subject);
+        m.date = Some(s.now());
+        s.store.add_message(m).unwrap().0
+    };
+    let first = add(&mut s, "Plan de obra");
+    let second = add(&mut s, "Re: Plan de obra");
+    let third = add(&mut s, "RE: Plan de obra");
+    let other = add(&mut s, "Otra cosa");
+    let count = |s: &Session, f: FolderId| s.store.all_messages().filter(|m| m.folder == f).count();
+    let before = count(&s, inbox);
+    let trash = s.store.folder_by_role(s.store.first_account(), FolderRole::Trash).unwrap();
+    let in_trash = count(&s, trash);
+
+    let r = s.run("conversation.delete", &json!({"id": second})).unwrap();
+    assert_eq!(r["ids"].as_array().map(Vec::len), Some(3));
+    assert_eq!(count(&s, inbox), before - 3, "three messages left the Inbox");
+    assert_eq!(count(&s, trash), in_trash + 3);
+    assert_eq!(s.store.message(MessageId(other)).unwrap().folder, inbox, "an unrelated message stays");
+
+    s.run("edit.undo", &Value::Null).unwrap();
+    assert_eq!(count(&s, inbox), before, "one undo brings the whole conversation back");
+    assert_eq!(count(&s, trash), in_trash);
+
+    s.run("conversation.archive", &json!({"id": first})).unwrap();
+    let archive = s.store.folder_by_role(s.store.first_account(), FolderRole::Archive).unwrap();
+    assert_eq!(s.store.message(MessageId(third)).unwrap().folder, archive);
+
+    // In Trash the same command deletes for good.
+    s.run("edit.undo", &Value::Null).unwrap();
+    s.run("conversation.delete", &json!({"id": third})).unwrap();
+    let id = MessageId(first);
+    assert_eq!(s.store.message(id).unwrap().folder, trash);
+    s.run("conversation.delete", &json!({"id": first})).unwrap();
+    assert!(s.store.message(id).is_err(), "removed for good from Trash");
+}

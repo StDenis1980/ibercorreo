@@ -2889,6 +2889,20 @@ impl App {
                     self.run("message.select", json!({ "id": id.0 }));
                 }
                 resp.context_menu(|ui| {
+                    // Tinta: a conversation's head acts on all of its messages in this
+                    // folder at once; one undo brings them back. In Deleted Items the
+                    // single-message delete asks first, so it is not offered here.
+                    if matches!(row.kind, conversations_ui::Kind::Head { .. }) && !self.in_deleted_items(id) {
+                        if ui.button(tl("Delete conversation")).clicked() {
+                            self.run("conversation.delete", json!({ "id": id.0 }));
+                            ui.close();
+                        }
+                        if ui.button(tl("Archive conversation")).clicked() {
+                            self.run("conversation.archive", json!({ "id": id.0 }));
+                            ui.close();
+                        }
+                        ui.separator();
+                    }
                     ui.menu_button(tl(categories_ui::CATEGORIZE), |ui| self.categorize_menu(ui, id));
                     if ui.button(tl("Create rule…")).clicked() {
                         let query = sender.as_deref().map(|e| format!("from:{e}")).unwrap_or_default();
