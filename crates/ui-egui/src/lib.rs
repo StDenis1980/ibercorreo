@@ -1952,7 +1952,7 @@ impl App {
             }
             let categorize = self.tool(ui, Icon::Tag, categories_ui::CATEGORIZE, has_message);
             if let Some(id) = self.session.message.filter(|_| has_message) {
-                egui::Popup::menu(&categorize).show(|ui| self.categorize_menu(ui, id));
+                egui::Popup::menu(&categorize).show(|ui| self.categorize_menu(ui, id, false));
             }
             if self.tool(ui, Icon::Unread, read_label, has_message).clicked() {
                 self.run("message.markRead", json!({ "read": !seen }));
@@ -2903,7 +2903,8 @@ impl App {
                         }
                         ui.separator();
                     }
-                    ui.menu_button(tl(categories_ui::CATEGORIZE), |ui| self.categorize_menu(ui, id));
+                    let whole = matches!(row.kind, conversations_ui::Kind::Head { .. });
+                    ui.menu_button(tl(categories_ui::CATEGORIZE), |ui| self.categorize_menu(ui, id, whole));
                     if ui.button(tl("Create rule…")).clicked() {
                         let query = sender.as_deref().map(|e| format!("from:{e}")).unwrap_or_default();
                         self.rule_form.start(&query);

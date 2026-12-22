@@ -127,7 +127,7 @@ pub(crate) fn dots(painter: &egui::Painter, right: egui::Pos2, colors: &[Color32
 impl App {
     /// The Categorize menu for message `id`: each category, ticked when the message has it, then
     /// the Categories window.
-    pub(crate) fn categorize_menu(&mut self, ui: &mut Ui, id: MessageId) {
+    pub(crate) fn categorize_menu(&mut self, ui: &mut Ui, id: MessageId, whole_conversation: bool) {
         let t = self.tokens;
         let has: Vec<String> = self.session.store.message(id).map(|m| m.categories.clone()).unwrap_or_default();
         let all = self.session.store.categories.clone();
@@ -136,7 +136,8 @@ impl App {
         for c in &all {
             let on = has.iter().any(|h| h.to_lowercase() == c.name.to_lowercase());
             if category_item(ui, &t, &c.name, shade(c.color), on) {
-                self.run("message.categorize", json!({ "id": id.0, "category": c.name, "on": !on }));
+                let command = if whole_conversation { "conversation.categorize" } else { "message.categorize" };
+                self.run(command, json!({ "id": id.0, "category": c.name, "on": !on }));
                 ui.close();
             }
         }

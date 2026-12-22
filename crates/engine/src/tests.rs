@@ -2138,3 +2138,24 @@ fn a_whole_conversation_is_deleted_archived_or_moved_in_one_step_and_one_undo_br
     s.run("conversation.delete", &json!({"id": first})).unwrap();
     assert!(s.store.message(id).is_err(), "removed for good from Trash");
 }
+
+#[test]
+fn a_category_goes_on_a_whole_conversation_and_comes_off_it() {
+    let mut s = session();
+    let inbox = s.store.folder_by_role(s.store.first_account(), FolderRole::Inbox).unwrap();
+    let mut ids = Vec::new();
+    for subject in ["Presupuesto", "Re: Presupuesto", "Aparte"] {
+        let mut m = Message::new(MessageId(0), inbox);
+        m.set_subject(subject);
+        m.date = Some(s.now());
+        ids.push(s.store.add_message(m).unwrap());
+    }
+    s.run("conversation.categorize", &json!({"id": ids[1].0, "category": "Obras"})).unwrap();
+    let has = |s: &Session, i: usize| s.store.message(ids[i]).unwrap().has_category("Obras");
+    assert!(has(&s, 0) && has(&s, 1), "both messages of the conversation");
+    assert!(!has(&s, 2), "another conversation is left alone");
+    s.run("conversation.categorize", &json!({"id": ids[0].0, "category": "obras"})).unwrap();
+    assert!(!has(&s, 0) && !has(&s, 1), "the second run takes it off both");
+    s.run("edit.undo", &Value::Null).unwrap();
+    assert!(has(&s, 0) && has(&s, 1), "one undo restores it");
+}

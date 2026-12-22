@@ -254,6 +254,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: conversation_archive,
     },
     CommandSpec {
+        id: "conversation.categorize",
+        label: "Categorize conversation",
+        group: "Home/Tags",
+        shortcut: None,
+        params: "id?: number — a message of the conversation\ncategory: string — its name; a new name makes a new category\non?: bool — default: the opposite of what the named message has; applies to every message of the conversation in its folder",
+        edits: true,
+        run: categories::categorize_conversation,
+    },
+    CommandSpec {
         id: "conversation.move",
         label: "Move conversation",
         group: "Home/Move",

@@ -212,9 +212,8 @@ Status: 2026-11-24 · Pick from the top.
     `get_conversation`) lists a conversation across the account's folders. Missing: grouping by
     `Message-ID`/`References` (headers not kept yet), the account's Sent mail shown inside a
     folder's conversations and a reading pane that shows the whole conversation. Delete, archive and move
-    act on a whole conversation (`conversation.delete`, `.archive`, `.move`, in its own folder; one
-    undo; right-click the row). Missing: categorize a
-    whole conversation.
+    act on a whole conversation (`conversation.delete`, `.archive`, `.move`, `.categorize`, in its own folder; one
+    undo; right-click the row).
 20. **Mail header first (M6.2h).** Account settings › Download whole messages
     (`account.fullMail`, 0–120 months; 0, the default, downloads all mail whole): mail that
     arrived before then comes as its header (over IMAP `BODY.PEEK[HEADER]`; over Exchange (EWS)
