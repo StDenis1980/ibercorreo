@@ -23,6 +23,7 @@ mod export_ui;
 pub mod i18n;
 pub mod icons;
 mod inline_images;
+mod keys_ui;
 mod link_ui;
 mod partial_ui;
 mod pictures_ui;
@@ -32,6 +33,7 @@ pub mod theme;
 pub mod tinta_feedback;
 mod tinta_reports_ui;
 pub mod tinta_share;
+pub use keys_ui::SettingsFile;
 pub mod tinta_whats_new;
 
 use crate::i18n::{Language, tf, tl};
@@ -585,6 +587,8 @@ pub struct App {
     links: Vec<String>,
     /// Export everything: asked, being written, the last folder written.
     export: export_ui::ExportState,
+    /// Tinta: the Keyboard shortcuts window and the settings file requests.
+    keys: keys_ui::State,
     /// Attachments to open or save, for the shell.
     attachment_requests: Vec<attachments_ui::AttachmentRequest>,
     /// Tinta: the draft the person asked to attach files to (the shell shows the file picker).
@@ -859,6 +863,7 @@ impl App {
             body: body_text::BodyText::default(),
             links: Vec::new(),
             export: export_ui::ExportState::default(),
+            keys: keys_ui::State::default(),
             attachment_requests: Vec::new(),
             attach_wanted: None,
             paste_wanted: None,
@@ -1474,6 +1479,7 @@ impl App {
         self.series_window(ui);
         self.link_window(ui);
         self.attach_reminder_window(ui);
+        self.keys_window(ui.ctx());
         self.categories_window(ui);
         tinta_reports_ui::first_start(self, ui.ctx());
         self.tinta_feedback.show(ui.ctx(), i18n::current().code(), &t);
@@ -1802,55 +1808,35 @@ impl App {
     }
 
     fn shortcuts(&mut self, ui: &mut Ui) {
-        // Typing in a field must never trigger a mail action.
-        if ui.ctx().memory(|m| m.focused().is_some()) {
+        // Typing in a field must never trigger a mail action; the Keyboard shortcuts window is listening for a key.
+        if ui.ctx().memory(|m| m.focused().is_some()) || self.keys.recording.is_some() {
             return;
         }
-        let pressed_alt = |ui: &Ui, cmd: bool, shift: bool, alt: bool, key: Key| {
-            ui.input(|i| i.key_pressed(key) && i.modifiers.command == cmd && i.modifiers.shift == shift && i.modifiers.alt == alt)
-        };
-        let pressed = |ui: &Ui, cmd: bool, shift: bool, key: Key| pressed_alt(ui, cmd, shift, false, key);
-        if pressed(ui, false, false, Key::F9) && !self.syncing {
-            self.run("account.sync", json!({}));
-        }
-        if self.session.view == View::Calendar {
-            let calendar: [(bool, Key, &str); 6] = [
-                (true, Key::Num1, "calendar.viewDay"),
-                (true, Key::Num2, "calendar.viewWorkWeek"),
-                (true, Key::Num3, "calendar.viewWeek"),
-                (true, Key::Num4, "calendar.viewMonth"),
-                (false, Key::ArrowLeft, "calendar.prev"),
-                (false, Key::ArrowRight, "calendar.next"),
-            ];
-            for (cmd, key, id) in calendar {
-                if pressed_alt(ui, cmd, false, true, key) {
-                    self.run(id, json!({}));
-                    self.scroll_to_morning = true;
-                }
+        for (id, chord) in keys_ui::bound(&self.session) {
+            if !ui.input(|i| keys_ui::pressed(i, &chord)) {
+                continue;
             }
-        }
-        let actions: [(bool, bool, Key, &str); 10] = [
-            (true, false, Key::N, "message.compose"),
-            (true, false, Key::R, "message.reply"),
-            (true, true, Key::R, "message.replyAll"),
-            (false, false, Key::Delete, "message.delete"),
-            (true, false, Key::Num1, "view.mail"),
-            (true, false, Key::Num2, "view.calendar"),
-            (true, false, Key::Num3, "view.contacts"),
-            (true, false, Key::Z, "edit.undo"),
-            (true, false, Key::Y, "edit.redo"),
-            (true, false, Key::Q, "message.markRead"),
-        ];
-        for (cmd, shift, key, id) in actions {
-            if pressed(ui, cmd, shift, key) {
-                if id == "message.delete" {
-                    // Tinta: from Deleted Items, the window asks first.
+            match id {
+                "account.sync" => {
+                    if !self.syncing {
+                        self.run("account.sync", json!({}));
+                    }
+                }
+                // Tinta: from Deleted Items, the window asks first.
+                "message.delete" => {
                     if self.confirm_delete.is_none() {
                         self.delete_asking();
                     }
-                    continue;
                 }
-                self.run(id, json!({}));
+                _ if id.starts_with("calendar.") => {
+                    if self.session.view == View::Calendar {
+                        self.run(id, json!({}));
+                        self.scroll_to_morning = true;
+                    }
+                }
+                _ => {
+                    self.run(id, json!({}));
+                }
             }
         }
     }

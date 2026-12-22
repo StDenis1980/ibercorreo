@@ -493,3 +493,17 @@
 	Write to them: a new message with a birthday greeting	Napisz wiadomość z życzeniami
 	Happy birthday!	Wszystkiego najlepszego!
 	+{n} more	jeszcze {n}
+	Keyboard shortcuts	Skróty klawiszowe
+	Export settings…	Eksportuj ustawienia…
+	Import settings…	Importuj ustawienia…
+	Keyboard shortcuts and settings	Skróty klawiszowe i ustawienia
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Wybierz Zmień, a potem naciśnij żądane klawisze. Esc anuluje. Klawisze wpisywane w polu nigdy nie są skrótami.
+	Change	Zmień
+	Reset all	Przywróć wszystko
+	Press the keys… (Esc cancels)	Naciśnij klawisze… (Esc anuluje)
+	Built in	Wbudowany
+	Use it here	Użyj tutaj
+	{key} is already the key of “{name}”.	{key} jest już skrótem polecenia „{name}”.
+	Settings saved to {name}. Accounts and passwords are not in it.	Ustawienia zapisano w {name}. Nie zawierają kont ani haseł.
+	Settings restored: {n} values.	Przywrócono ustawienia: {n} wartości.
+	These settings could not be restored: {why}	Nie udało się przywrócić ustawień: {why}

@@ -493,3 +493,17 @@
 	Write to them: a new message with a birthday greeting	Eine Nachricht mit Glückwünschen schreiben
 	Happy birthday!	Alles Gute zum Geburtstag!
 	+{n} more	{n} weitere
+	Keyboard shortcuts	Tastenkürzel
+	Export settings…	Einstellungen exportieren…
+	Import settings…	Einstellungen importieren…
+	Keyboard shortcuts and settings	Tastenkürzel und Einstellungen
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Wählen Sie „Ändern“ und drücken Sie dann die gewünschten Tasten. Esc bricht ab. Tasten, die in ein Feld getippt werden, sind nie Kürzel.
+	Change	Ändern
+	Reset all	Alle zurücksetzen
+	Press the keys… (Esc cancels)	Tasten drücken… (Esc bricht ab)
+	Built in	Fest eingebaut
+	Use it here	Hier verwenden
+	{key} is already the key of “{name}”.	{key} ist schon die Taste von „{name}“.
+	Settings saved to {name}. Accounts and passwords are not in it.	Einstellungen in {name} gespeichert. Konten und Passwörter sind nicht enthalten.
+	Settings restored: {n} values.	Einstellungen wiederhergestellt: {n} Werte.
+	These settings could not be restored: {why}	Die Einstellungen konnten nicht wiederhergestellt werden: {why}

@@ -545,6 +545,7 @@ impl App {
             }
             self.theme_menu(ui);
             self.language_menu(ui);
+            self.settings_menu(ui);
             crate::tinta_reports_ui::menu(self, ui);
             self.feedback_button(ui);
             self.share_button(ui);

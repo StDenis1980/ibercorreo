@@ -493,3 +493,17 @@
 	Write to them: a new message with a birthday greeting	Scrivi un messaggio di auguri
 	Happy birthday!	Buon compleanno!
 	+{n} more	altri {n}
+	Keyboard shortcuts	Scorciatoie da tastiera
+	Export settings…	Esporta impostazioni…
+	Import settings…	Importa impostazioni…
+	Keyboard shortcuts and settings	Scorciatoie da tastiera e impostazioni
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Scegli Cambia, poi premi i tasti che vuoi. Esc annulla. I tasti digitati in un campo non sono mai scorciatoie.
+	Change	Cambia
+	Reset all	Ripristina tutto
+	Press the keys… (Esc cancels)	Premi i tasti… (Esc annulla)
+	Built in	Predefinito
+	Use it here	Usalo qui
+	{key} is already the key of “{name}”.	{key} è già il tasto di «{name}».
+	Settings saved to {name}. Accounts and passwords are not in it.	Impostazioni salvate in {name}. Account e password non sono inclusi.
+	Settings restored: {n} values.	Impostazioni ripristinate: {n} valori.
+	These settings could not be restored: {why}	Impossibile ripristinare le impostazioni: {why}

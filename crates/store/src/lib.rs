@@ -9,6 +9,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod files;
+pub mod preferences;
 pub mod rules;
 pub mod search;
 pub mod search_file;
@@ -182,6 +183,10 @@ pub struct Store {
     /// Mail rules, in the order they run ([`rules`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     rules: Vec<rules::Rule>,
+    /// Tinta: keys the person changed, command id to key text (`Ctrl+Shift+N`); an empty text is "no key". A
+    /// command not here has its own default key.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub shortcuts: std::collections::BTreeMap<String, String>,
     /// Tinta Office: whether error reports may be sent ([`tinta_reports`]).
     #[serde(default, deserialize_with = "tinta_reports::lenient", skip_serializing_if = "tinta_reports::ErrorReports::is_default")]
     pub error_reports: tinta_reports::ErrorReports,

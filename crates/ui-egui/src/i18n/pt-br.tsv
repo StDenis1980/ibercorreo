@@ -481,3 +481,17 @@
 	Write to them: a new message with a birthday greeting	Escrever-lhe: uma nova mensagem com uma felicitação de aniversário
 	Happy birthday!	Parabéns!
 	+{n} more	+{n} mais
+	Keyboard shortcuts	Atalhos de teclado
+	Export settings…	Exportar configurações…
+	Import settings…	Importar configurações…
+	Keyboard shortcuts and settings	Atalhos de teclado e configurações
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Escolha Alterar e pressione as teclas desejadas. Esc cancela. As teclas digitadas em um campo nunca são atalhos.
+	Change	Alterar
+	Reset all	Redefinir tudo
+	Press the keys… (Esc cancels)	Pressione as teclas… (Esc cancela)
+	Built in	Integrado
+	Use it here	Usar aqui
+	{key} is already the key of “{name}”.	{key} já é a tecla de “{name}”.
+	Settings saved to {name}. Accounts and passwords are not in it.	Configurações salvas em {name}. Contas e senhas não estão incluídas.
+	Settings restored: {n} values.	Configurações restauradas: {n} valores.
+	These settings could not be restored: {why}	Não foi possível restaurar as configurações: {why}

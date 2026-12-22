@@ -491,3 +491,17 @@
 	Write to them: a new message with a birthday greeting	Idatzi zorion-mezu bat
 	Happy birthday!	Zorionak!
 	+{n} more	{n} gehiago
+	Keyboard shortcuts	Teklatuko lasterbideak
+	Export settings…	Esportatu ezarpenak…
+	Import settings…	Inportatu ezarpenak…
+	Keyboard shortcuts and settings	Teklatuko lasterbideak eta ezarpenak
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Sakatu Aldatu eta gero nahi dituzun teklak. Esc-k ezeztatzen du. Eremu batean idazten diren teklak ez dira inoiz lasterbideak.
+	Change	Aldatu
+	Reset all	Berrezarri denak
+	Press the keys… (Esc cancels)	Sakatu teklak… (Esc ezeztatzeko)
+	Built in	Integratua
+	Use it here	Erabili hemen
+	{key} is already the key of “{name}”.	{key} dagoeneko «{name}» komandoaren tekla da.
+	Settings saved to {name}. Accounts and passwords are not in it.	Ezarpenak {name} fitxategian gorde dira. Kontuak eta pasahitzak ez daude barnean.
+	Settings restored: {n} values.	Ezarpenak berrezarri dira: {n} balio.
+	These settings could not be restored: {why}	Ezin izan dira ezarpenak berrezarri: {why}
