@@ -98,6 +98,20 @@ IBERCORREO_PASSWORD=secret $C sync --store $S --ca $D/cert.der --account 1   # a
 $C run --store $S --cmd folder.list   # each Inbox in its own account
 ```
 
+Moving mail between the two accounts (`message.move` into the other account's Inbox) is copy,
+confirm, delete, so it takes one run with both accounts in order, then one more for the first to
+delete its copy (the original fetched from the first server is kept in memory only for the run):
+
+```sh
+$C run --store $S --save --cmd 'message.move={"id":0,"folder":7}'      # folder 7: account 1's Inbox
+IBERCORREO_PASSWORD=secret $C sync --store $S --ca $D/cert.der --account 0 --account 1   # transferred 1
+IBERCORREO_PASSWORD=secret $C sync --store $S --ca $D/cert.der --account 0               # pushed 1: expunged
+```
+
+With `quota_rule=*:storage=1M` on the Dovecot user, the copy is refused ("Quota exceeded") and both
+messages stay where they were; a connection cut during the copy leaves the original, and the retry
+may leave a second copy at the target (never a loss).
+
 Changing account 1's sign-in name (`account.set` with `"id":1`) empties its folders. In memory,
 `crates/store`, `crates/sync`, `crates/engine` and `crates/ui-egui` test the same (folders per
 account, old stores, forgetting, sending from each account's own folders, the servers filled in).

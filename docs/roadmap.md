@@ -120,7 +120,7 @@ Levels: **A** = public beta 4 Feb 2027, at least 90% of the essentials, signed b
 No upstream estimate exists for Correo; the planning estimate for full functionality is 250–450 h.
 
 - **A:** big-mailbox work (150k-message memory probe, header-first fetch, COPYUID, undo snapshot cost); check the #108 fix on a real large Windows mailbox; macOS signing and notarisation; Google verification preparation only (submission is the owner's decision after the beta); Exchange pilot once a real tenant or partner exists; pt-PT/pt-BR review.
-- **B:** meeting invitations; moving mail between accounts; favourites order; DNS SRV and CalDAV address; Google OAuth for calendar and contacts; Graph push and sends over 4 MB; accessibility pass; native review of all translations.
+- **B:** meeting invitations; favourites order (menu; dragging missing); DNS SRV and CalDAV address; Google OAuth for calendar and contacts; Graph push and sends over 4 MB; accessibility pass; native review of all translations.
 - **C:** EWS Kerberos, SyncFolderItems and streaming notifications; PGP and S/MIME (including FNMT); sender fonts; wider calendar and task features; plug-ins; mobile (after 1.0).
 
 - 2026-12-20 — Big-mailbox probe (`cargo run --release -p ibercorreo-store --example memprobe -- 150000 FILE`, synthetic 150,000 messages, one Linux machine): an app start holds about 128 MB (headers only; the text stays on disk), one undo snapshot is a clone in about 2.5 ms, fifty snapshots add no measurable memory, and changing one message with fifty snapshots held takes microseconds. So the undo history costs nothing worth cutting at this size. Not measured: the search index on disk, a real server, Windows.

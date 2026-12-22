@@ -123,6 +123,9 @@ pub struct Session {
     /// Tinta: header-only messages whose text the person asked for (`message.download`), fetched
     /// at the next Send/Receive.
     pub bodies_wanted: std::collections::HashSet<MessageId>,
+    /// Tinta: the original source of messages being moved to another account, fetched from their
+    /// own server and kept here (not saved) until the target's server has taken the copy.
+    pub transfer_raw: std::collections::HashMap<MessageId, Vec<u8>>,
     /// The current time in UTC, set by the front end (the engine never reads the clock, so it runs
     /// the same in tests, scripts and wasm).
     now: DateTime,
@@ -158,6 +161,7 @@ impl Session {
             plain_text: false,
             pictures_shown: std::collections::HashSet::new(),
             bodies_wanted: std::collections::HashSet::new(),
+            transfer_raw: std::collections::HashMap::new(),
             now: DateTime::midnight(today),
             system_zone: Zone::utc(),
             zone: Zone::utc(),
@@ -431,6 +435,40 @@ impl Session {
                 state.bodies.push((remote.path.clone(), r.uid));
             }
         }
+        // Tinta: moves to another account. A synced message goes as the server holds it: the
+        // source account's sync fetches it first, the target's sync then copies it. A message that
+        // exists only here is written out from what is stored.
+        for t in self.store.transfers() {
+            let Ok(m) = self.store.message(t.message) else { continue };
+            if let Some(r) = &m.remote {
+                let Ok(from) = self.store.folder(r.folder) else { continue };
+                if self.store.account_of(r.folder).ok() == Some(account)
+                    && !self.transfer_raw.contains_key(&t.message)
+                    && let Some(remote) = &from.remote
+                {
+                    state.sources.push(ibercorreo_sync::Source {
+                        message: t.message,
+                        path: remote.path.clone(),
+                        uid_validity: remote.uid_validity,
+                        uid: r.uid,
+                    });
+                }
+            }
+            let Ok(folder) = self.store.folder(t.to) else { continue };
+            if self.store.account_of(t.to).ok() != Some(account) {
+                continue;
+            }
+            let raw = match (&m.remote, self.transfer_raw.get(&t.message)) {
+                (Some(_), Some(raw)) => raw.clone(),
+                (Some(_), None) => continue,
+                (None, _) => match commands::render(self, t.message) {
+                    Ok(raw) => raw.into_bytes(),
+                    Err(_) => continue,
+                },
+            };
+            let Some(remote) = &folder.remote else { continue };
+            state.uploads.push(ibercorreo_sync::Upload { message: t.message, path: remote.path.clone(), seen: m.seen, flagged: m.flagged, raw });
+        }
         state
     }
 
@@ -449,8 +487,25 @@ impl Session {
     /// Fold `account`'s sync result into the store. Undo history is cleared: stepping back past a
     /// sync would bring back mail the server has since changed. (Operation-level undo will lift
     /// this; `docs/gaps.md`.)
-    pub fn apply_sync(&mut self, account: AccountId, batch: ibercorreo_sync::Batch) -> ibercorreo_sync::Report {
+    pub fn apply_sync(&mut self, account: AccountId, mut batch: ibercorreo_sync::Batch) -> ibercorreo_sync::Report {
+        // Tinta: originals fetched for a move to another account wait here (not saved) for the
+        // target's sync; one that could not be had cancels the move, and the message stays.
+        let mut refused = Vec::new();
+        for (id, got) in std::mem::take(&mut batch.sources) {
+            match got {
+                Ok(raw) => {
+                    self.transfer_raw.insert(id, raw);
+                }
+                Err(e) => {
+                    self.store.cancel_transfer(id);
+                    refused.push(format!("message {} was not moved to the other account: {e}", id.0));
+                }
+            }
+        }
+        batch.errors.extend(refused);
         let report = ibercorreo_sync::apply(&mut self.store, account, batch);
+        let store = &self.store;
+        self.transfer_raw.retain(|id, _| store.transfers().iter().any(|t| t.message == *id));
         let store = &self.store;
         self.bodies_wanted.retain(|id| store.message(*id).is_ok_and(|m| m.partial));
         let rules = self.store.run_rules(&report.arrived, None);

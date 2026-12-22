@@ -1889,3 +1889,108 @@ fn an_all_day_series_or_one_of_its_days_moves_by_whole_days() {
         "a date for an all-day series"
     );
 }
+
+/// Moving mail to another account copies first and removes the original only when the target's
+/// server has confirmed the copy.
+#[test]
+fn mail_moved_to_another_account_leaves_only_after_the_copy_is_confirmed() {
+    use ibercorreo_sync::{Batch, FolderSync};
+    let mut s = session();
+    let v = s
+        .run("account.add", &json!({"email": "ana@example.org", "name": "Ana", "imapHost": "imap.example.org", "smtpHost": "smtp.example.org"}))
+        .unwrap();
+    let ana = AccountId(u32::try_from(v["id"].as_u64().unwrap()).unwrap());
+    let inbox = s.store.folder_by_role(ana, FolderRole::Inbox).unwrap();
+    let mine = s.store.folder_by_role(AccountId(0), FolderRole::Inbox).unwrap();
+    let plain = |s: &Session| s.store.messages_in(mine).iter().find(|m| m.attachments.is_empty()).map(|m| m.id).unwrap();
+    let id = plain(&s);
+
+    // Not linked to a mailbox yet: refused, and the message stays put.
+    assert!(s.run("message.move", &json!({"id": id.0, "folder": inbox.0})).is_err());
+    assert_eq!(s.store.message(id).unwrap().folder, mine);
+    assert!(s.store.transfers().is_empty());
+
+    let linked = Batch {
+        mailboxes: vec![ibercorreo_imap::Mailbox { raw: "INBOX".into(), name: "INBOX".into(), delimiter: Some('/'), attributes: Vec::new() }],
+        folders: vec![FolderSync { path: "INBOX".into(), uid_validity: 1, ..FolderSync::default() }],
+        ..Batch::default()
+    };
+    s.apply_sync(ana, linked);
+    // A message whose attachment is not kept here cannot be written out, so it is refused now.
+    let heavy = s.store.messages_in(mine).iter().find(|m| !m.attachments.is_empty()).map(|m| m.id).unwrap();
+    assert!(s.run("message.move", &json!({"id": heavy.0, "folder": inbox.0})).is_err());
+    assert!(s.store.transfers().is_empty());
+    let moved = s.run("message.move", &json!({"id": id.0, "folder": inbox.0})).unwrap();
+    assert_eq!(moved["transfer"], "pending");
+    assert_eq!(s.store.message(id).unwrap().folder, mine, "the message is still where it was");
+    assert!(s.sync_state(AccountId(0)).uploads.is_empty(), "the copy is made on the target's server");
+    let uploads = s.sync_state(ana).uploads;
+    assert_eq!(uploads.len(), 1);
+    assert!(uploads.iter().all(|u| u.message == id && u.path == "INBOX" && u.raw.windows(7).any(|w| w == b"Subject")));
+
+    // The server refuses: nothing is lost.
+    let refused = Batch { uploaded: vec![(id, Err("over quota".into()))], ..Batch::default() };
+    s.apply_sync(ana, refused);
+    assert!(s.store.message(id).is_ok());
+    assert_eq!(s.sync_state(ana).uploads.len(), 1, "it is tried again at the next Send/Receive");
+
+    // The server confirms: now the original goes.
+    s.apply_sync(ana, Batch { uploaded: vec![(id, Ok(()))], ..Batch::default() });
+    assert!(s.store.message(id).is_err());
+    assert!(s.sync_state(ana).uploads.is_empty());
+
+    // Undo of the request itself, before any sync, takes it back.
+    let other = plain(&s);
+    s.run("message.move", &json!({"id": other.0, "folder": inbox.0})).unwrap();
+    s.run("edit.undo", &Value::Null).unwrap();
+    assert!(s.sync_state(ana).uploads.is_empty());
+}
+
+/// A synced message goes to the other account as its server holds it, not rebuilt from the parsed copy.
+#[test]
+fn a_synced_message_moves_as_the_servers_original() {
+    use ibercorreo_sync::{Batch, FolderSync, NewMessage};
+    let mut s = session();
+    let add = |s: &mut Session, email: &str| {
+        let v = s.run("account.add", &json!({"email": email, "name": "x", "imapHost": "imap.example.org", "smtpHost": "smtp.example.org"})).unwrap();
+        AccountId(u32::try_from(v["id"].as_u64().unwrap()).unwrap())
+    };
+    let (ana, bo) = (add(&mut s, "ana@example.org"), add(&mut s, "bo@example.net"));
+    let original = b"Received: from relay.example.org\r\nFrom: Ana <ana@example.org>\r\nSubject: signed\r\nDate: Thu, 22 Oct 2026 09:00:00 +0000\r\n\r\nbody\r\n".to_vec();
+    let mailboxes = vec![ibercorreo_imap::Mailbox { raw: "INBOX".into(), name: "INBOX".into(), delimiter: Some('/'), attributes: Vec::new() }];
+    let first = Batch {
+        mailboxes: mailboxes.clone(),
+        folders: vec![FolderSync {
+            path: "INBOX".into(),
+            uid_validity: 1,
+            new: vec![NewMessage { uid: 4, flags: Vec::new(), raw: original.clone(), id: None, arrived: false, partial: false }],
+            ..FolderSync::default()
+        }],
+        ..Batch::default()
+    };
+    s.apply_sync(ana, first);
+    s.apply_sync(
+        bo,
+        Batch { mailboxes, folders: vec![FolderSync { path: "INBOX".into(), uid_validity: 1, ..FolderSync::default() }], ..Batch::default() },
+    );
+    let from = s.store.folder_by_role(ana, FolderRole::Inbox).unwrap();
+    let to = s.store.folder_by_role(bo, FolderRole::Inbox).unwrap();
+    let id = s.store.messages_in(from).first().map(|m| m.id).unwrap();
+    s.run("message.move", &json!({"id": id.0, "folder": to.0})).unwrap();
+
+    // Its own server is asked for the source first; nothing can be copied before it arrives.
+    assert_eq!(s.sync_state(ana).sources.len(), 1);
+    assert!(s.sync_state(bo).uploads.is_empty());
+
+    // The source cannot be had: the move is cancelled and the message stays.
+    s.apply_sync(ana, Batch { sources: vec![(id, Err("gone".into()))], ..Batch::default() });
+    assert!(s.store.transfers().is_empty() && s.store.message(id).is_ok());
+
+    s.run("message.move", &json!({"id": id.0, "folder": to.0})).unwrap();
+    s.apply_sync(ana, Batch { sources: vec![(id, Ok(original.clone()))], ..Batch::default() });
+    assert!(s.sync_state(ana).sources.is_empty());
+    let uploads = s.sync_state(bo).uploads;
+    assert_eq!(uploads.first().map(|u| u.raw.clone()), Some(original), "byte for byte, with its transport headers");
+    s.apply_sync(bo, Batch { uploaded: vec![(id, Ok(()))], ..Batch::default() });
+    assert!(s.store.message(id).is_err() && s.transfer_raw.is_empty());
+}

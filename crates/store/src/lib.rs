@@ -110,6 +110,10 @@ pub struct Store {
     /// Synced messages deleted here for good, still to be deleted on the server.
     #[serde(default)]
     tombstones: Vec<RemoteRef>,
+    /// Tinta: messages to copy to a folder of another account. The message stays where it is until
+    /// the server has the copy; only then is it removed ([`Store::finish_transfer`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    transfers: Vec<Transfer>,
     /// The zone the calendar is shown in, chosen by the person; `None` follows the computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_zone: Option<String>,
@@ -246,6 +250,13 @@ pub struct RemoteDeletion {
     pub calendar: String,
     pub href: String,
     pub etag: String,
+}
+
+/// A message to copy to a folder of another account ([`Store::queue_transfer`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Transfer {
+    pub message: MessageId,
+    pub to: FolderId,
 }
 
 /// A reminder the person dealt with: the occurrence (event UID and start in UTC), and until when
@@ -855,6 +866,37 @@ impl Store {
         let from = m.folder;
         m.folder = to;
         Ok(from)
+    }
+
+    /// Tinta: ask for `id` to be copied to `to`, a folder of another account, and removed from here
+    /// once the copy is confirmed. Asking again replaces the earlier target.
+    pub fn queue_transfer(&mut self, id: MessageId, to: FolderId) -> Result<()> {
+        self.folder(to)?;
+        self.message(id)?;
+        self.transfers.retain(|t| t.message != id);
+        self.transfers.push(Transfer { message: id, to });
+        Ok(())
+    }
+
+    /// The copies still to be made.
+    pub fn transfers(&self) -> &[Transfer] {
+        &self.transfers
+    }
+
+    /// Drop a request without touching the message (the copy failed for good, or was undone).
+    pub fn cancel_transfer(&mut self, id: MessageId) {
+        self.transfers.retain(|t| t.message != id);
+    }
+
+    /// The server confirmed the copy of `id`: now, and only now, remove the original (a synced one
+    /// leaves a tombstone, so the next sync deletes it on its own server). A message that is
+    /// already gone is fine.
+    pub fn finish_transfer(&mut self, id: MessageId) -> Result<()> {
+        self.cancel_transfer(id);
+        match self.remove_message(id) {
+            Ok(_) | Err(Error::NotFound { .. }) => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     /// Remove a message for good, returning it (for undo). A synced message leaves a tombstone so
