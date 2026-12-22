@@ -108,6 +108,18 @@ pub struct State {
     /// Tinta: messages of other accounts (or this one) to copy into a mailbox of this server.
     /// Filled by the session, which renders them ([`Upload`]).
     pub uploads: Vec<Upload>,
+    /// Tinta: messages whose original source is to be fetched, to be copied to another account
+    /// exactly as the server holds them ([`Source`]).
+    pub sources: Vec<Source>,
+}
+
+/// One message of this server whose whole original (RFC 5322 source) is wanted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Source {
+    pub message: ibercorreo_core::MessageId,
+    pub path: String,
+    pub uid_validity: u32,
+    pub uid: u32,
 }
 
 /// One message to copy into a mailbox with `APPEND`.
@@ -159,7 +171,7 @@ pub fn state(store: &Store, account: AccountId) -> State {
             }
         }
     }
-    State { known: known.into_values().collect(), pushes, bodies: Vec::new(), uploads: Vec::new() }
+    State { known: known.into_values().collect(), pushes, bodies: Vec::new(), uploads: Vec::new(), sources: Vec::new() }
 }
 
 /// A message seen for the first time.
@@ -219,6 +231,8 @@ pub struct Batch {
     /// Tinta: each [`Upload`] and whether the server confirmed the copy (the tagged `OK` of
     /// `APPEND`). Only a confirmed one lets [`apply`] remove the original.
     pub uploaded: Vec<(ibercorreo_core::MessageId, std::result::Result<(), String>)>,
+    /// Tinta: the original source of each [`Source`], or why it could not be had.
+    pub sources: Vec<(ibercorreo_core::MessageId, std::result::Result<Vec<u8>, String>)>,
     /// Mailboxes that could not be synced, and why; the others still were.
     pub errors: Vec<String>,
     /// `mailboxes` is the server's whole list, not cut at [`Limits::folders`]: a linked folder
@@ -265,6 +279,7 @@ pub fn run_with<S: Read + Write>(client: &mut Client<S>, state: &State, limits: 
     let mut batch = Batch::default();
     push(client, state, &mut batch)?;
     upload(client, state, &mut batch)?;
+    fetch_sources(client, state, &mut batch)?;
 
     let mut mailboxes = client.list()?;
     batch.listed_all = mailboxes.len() <= limits.folders;
@@ -296,6 +311,29 @@ pub fn run_with<S: Read + Write>(client: &mut Client<S>, state: &State, limits: 
     }
     batch.mailboxes = mailboxes;
     Ok(batch)
+}
+
+/// Fetch the original of each [`Source`], untouched (`BODY.PEEK[]`, so nothing is marked read).
+fn fetch_sources<S: Read + Write>(client: &mut Client<S>, state: &State, batch: &mut Batch) -> Result<()> {
+    for src in &state.sources {
+        let got = client.select(&src.path, true).and_then(|sel| {
+            if sel.uid_validity != Some(src.uid_validity) {
+                return Ok(Err("the mailbox was renumbered by the server".to_string()));
+            }
+            let found = client.uid_fetch(&src.uid.to_string(), Items::Full)?;
+            Ok(found
+                .into_iter()
+                .find(|f| f.uid == Some(src.uid))
+                .and_then(|f| f.body)
+                .ok_or_else(|| "the message is no longer on the server".to_string()))
+        });
+        match got {
+            Ok(r) => batch.sources.push((src.message, r)),
+            Err(e @ (Error::Io(_) | Error::Timeout | Error::Closed | Error::Bye(_))) => return Err(e),
+            Err(e) => batch.sources.push((src.message, Err(e.to_string()))),
+        }
+    }
+    Ok(())
 }
 
 /// Copy each [`Upload`] into its mailbox. A failure of one message leaves it for the next try;

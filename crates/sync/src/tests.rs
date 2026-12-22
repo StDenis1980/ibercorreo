@@ -800,3 +800,33 @@ fn a_copy_of_a_message_already_deleted_is_not_an_error() {
     assert!(report.errors.is_empty(), "{:?}", report.errors);
     assert!(store.transfers().is_empty());
 }
+
+#[test]
+fn the_original_is_fetched_untouched_and_a_renumbered_mailbox_is_refused() {
+    let state = State {
+        sources: vec![
+            Source { message: MessageId(1), path: "INBOX".into(), uid_validity: 7, uid: 2 },
+            Source { message: MessageId(2), path: "INBOX".into(), uid_validity: 99, uid: 2 },
+        ],
+        ..State::default()
+    };
+    let mut c = client(
+        "* OK [CAPABILITY IMAP4rev1] hi
+* 3 EXISTS
+* OK [UIDVALIDITY 7] ok
+a1 OK [READ-ONLY] examined
+* 1 FETCH (UID 2 FLAGS () BODY[] {4}
+here)
+a2 OK fetched
+* 3 EXISTS
+* OK [UIDVALIDITY 7] ok
+a3 OK [READ-ONLY] examined
+a4 OK listed
+",
+    );
+    let batch = run_with(&mut c, &state, &Limits::default(), &mut |_| {}).unwrap();
+    let text = sent(c);
+    assert!(text.contains("BODY.PEEK[]"), "nothing is marked read on the source: {text}");
+    assert!(matches!(batch.sources.first(), Some((MessageId(1), Ok(raw))) if !raw.is_empty()), "{:?}", batch.sources);
+    assert!(matches!(batch.sources.get(1), Some((MessageId(2), Err(_)))), "a different UIDVALIDITY is not the same message");
+}

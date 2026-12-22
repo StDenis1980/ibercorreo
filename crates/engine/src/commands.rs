@@ -1370,7 +1370,7 @@ fn message_move(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "id": id.0, "folder": to.0 }))
 }
 
-/// Tinta: move mail to a folder of another account as copy, confirm, delete. The message stays
+/// Tinta: move mail to a folder of another account as copy, confirm, delete. The copy is the server's own original. The message stays
 /// where it is, and shows there, until the target's server has taken the copy at the next
 /// Send/Receive; only then is it removed here ([`ibercorreo_store::Store::finish_transfer`]). Only
 /// into a folder linked to a mailbox of an IMAP account: the other accounts have no way to take a
@@ -1396,9 +1396,20 @@ fn transfer_message(s: &mut Session, id: MessageId, to: FolderId, target: Accoun
     if s.store.folder(s.store.message(id)?.folder)?.role == FolderRole::Outbox {
         return Err(Error::invalid("message", "mail waiting to be sent cannot be moved to another account"));
     }
-    // A message that cannot be written out whole (header only, an attachment not kept here) is
-    // refused now, not after the person has waited for a sync.
-    render(s, id).map_err(|e| Error::invalid("message", format!("it cannot be copied to another account: {e}")))?;
+    // The copy is the message as its server holds it, headers and signatures untouched: fetched
+    // from the server first. Only a message that exists only here is written out from what is
+    // stored, and one that cannot be (an attachment not kept here) is refused now, not after a sync.
+    if s.store.message(id)?.remote.is_some() {
+        let from = s.store.account(account_of_message(s, id)?)?;
+        if from.mail_over_graph() || from.mail_over_ews().is_some() {
+            return Err(Error::invalid(
+                "message",
+                "its original cannot be fetched from a Microsoft 365 or Exchange account yet; the message was not moved",
+            ));
+        }
+    } else {
+        render(s, id).map_err(|e| Error::invalid("message", format!("it cannot be copied to another account: {e}")))?;
+    }
     s.store.queue_transfer(id, to)?;
     s.status = format!("Will be moved to {name} at the next Send/Receive, once the copy is on the server");
     Ok(json!({ "id": id.0, "folder": to.0, "transfer": "pending" }))
