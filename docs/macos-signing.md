@@ -60,9 +60,30 @@ packaging/macos/package.sh --arch universal
 Підпис змінює ідентичність застосунку, тому після першого оновлення з ad-hoc на Developer ID macOS
 один раз знову спитає дозвіл на доступ до зв'язки ключів: це очікувано.
 
-## Що ще не перевірено
+## Що звірено з документацією Apple (22.12.2026)
 
-Нотаризацію, stapling і `spctl` можна перевірити лише з акаунтом і на Mac. Вимоги Apple наведено з пам'яті
-(hardened runtime, мітка часу, підпис Developer ID, без `get-task-allow`): сторінку Apple зараз
-отримати не вдалося, звірте на
-<https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution>.
+Підтверджено сторінками Apple
+[Notarizing macOS software before distribution](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution),
+[Customizing the notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+і [Membership details](https://developer.apple.com/programs/whats-included/):
+
+- вимоги до нотаризації: підпис сертифікатом **Developer ID** (не Apple Development, не ad-hoc), hardened runtime,
+  захищена мітка часу, без `com.apple.security.get-task-allow`, SDK macOS 10.9+; те саме робить `package.sh`
+  (`--options runtime`, `--timestamp`);
+- підписувати Developer ID має власник акаунта (Account Holder);
+- нотарна служба приймає zip, DMG і підписані pkg; stapling працює для `.app` і DMG, але не для zip і голого
+  виконуваного файлу (тому CLI-zip лише нотаризується, Gatekeeper знаходить квиток онлайн);
+- потрібен `notarytool` з Xcode 14 або новішого (`altool` не працює з 1 листопада 2023);
+- `notarytool` приймає Apple ID з паролем застосунку (двофакторна автентифікація обов'язкова) або профіль зі
+  зв'язки ключів, створений `xcrun notarytool store-credentials`; ліміт: 75 нотаризацій на добу;
+- `stapler` завантажує квиток через CloudKit, тож потрібен інтернет (скрипт повторює спробу);
+- членство коштує 99 USD на рік.
+
+**Не підтверджено сторінками Apple, це висновок із коду й загальних знань:**
+
+- рядок про створення сертифіката через CSR у Keychain Access: порядок кроків на developer.apple.com міг змінитися,
+  йдіть за підказками сторінки Certificates;
+- що Keychain (крейт `keyring`) і мережа не потребують entitlements поза sandbox, і що Developer ID-підпис
+  змінює запит на доступ до зв'язки ключів: Apple цього не описує, перевірте на першій підписаній збірці;
+
+Справжню нотаризацію, stapling і `spctl` перевірити можна лише з акаунтом на Mac.
