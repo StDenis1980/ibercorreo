@@ -1802,6 +1802,10 @@ impl App {
     }
 
     fn shortcuts(&mut self, ui: &mut Ui) {
+        // Under a modal window (the first-start question, a confirmation) the mouse is blocked, and so is the keyboard.
+        if !ui.ctx().memory(|m| m.is_above_modal_layer(egui::LayerId::background())) {
+            return;
+        }
         // Typing in a field must never trigger a mail action.
         if ui.ctx().memory(|m| m.focused().is_some()) {
             return;

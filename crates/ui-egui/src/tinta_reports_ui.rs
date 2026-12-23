@@ -116,6 +116,33 @@ mod tests {
         assert!(a.session.dirty, "the answer is saved with the mailbox");
     }
 
+    fn frame(app: &mut App, ctx: &egui::Context, events: Vec<egui::Event>) {
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1360.0, 860.0)));
+        let input = egui::RawInput { screen_rect, events, ..Default::default() };
+        ctx.run_ui(input, |ui| app.ui(ui)).textures_delta.clear();
+    }
+
+    /// While the question is up, shortcuts must not reach the mailbox under it: the mouse is blocked by
+    /// the modal, and the keyboard has to be as well.
+    #[test]
+    fn keys_under_the_question_do_not_switch_the_view() {
+        use crate::View;
+        let ctx = egui::Context::default();
+        let mut a = app(None);
+        frame(&mut a, &ctx, vec![]);
+        frame(&mut a, &ctx, vec![egui::Event::ModifiersChanged(egui::Modifiers::COMMAND)]);
+        let ctrl_2 =
+            || vec![egui::Event::Key { key: egui::Key::Num2, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND }];
+        frame(&mut a, &ctx, ctrl_2());
+        assert!(a.session.view == View::Calendar, "the key switches the view when nothing is open");
+        a.session.view = View::Mail;
+        a.error_reports_dir = Some(std::env::temp_dir().join("tinta-reports-test"));
+        frame(&mut a, &ctx, vec![]);
+        assert!(asks(&a));
+        frame(&mut a, &ctx, ctrl_2());
+        assert!(a.session.view == View::Mail, "a key switched the view under the question");
+    }
+
     /// The question and the menu draw without a panic, in a frame with no window.
     #[test]
     fn the_question_and_the_menu_draw() {
