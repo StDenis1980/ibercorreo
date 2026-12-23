@@ -206,14 +206,18 @@ Status: 2026-11-24 · Pick from the top.
     categories from `.pst` and `.msg`, a rule action that categorizes, a quick-click category,
     and categories on appointments and contacts.
 19. **Conversations (M6.2g).** View › Conversations (the button beside the folder's name,
-    `view.conversations`) groups a folder's mail by subject once `Re:`, `Fwd:` and their
-    translations are taken off, as Outlook does: one row per conversation with its newest
-    message and a count, opened with its arrow or a click; `message.conversation` (MCP
-    `get_conversation`) lists a conversation across the account's folders. Missing: grouping by
-    `Message-ID`/`References` (headers not kept yet), the account's Sent mail shown inside a
-    folder's conversations and a reading pane that shows the whole conversation. Delete, archive and move
-    act on a whole conversation (`conversation.delete`, `.archive`, `.move`, `.categorize`, in its own folder; one
-    undo; right-click the row).
+    `view.conversations`) groups a folder's mail one row per conversation with its newest message
+    and a count, opened with its arrow or a click. Mail is linked by `Message-ID`, `In-Reply-To` and
+    `References` (read when mail arrives; a reply written here names what it answers), so unrelated
+    mail with the same subject stays apart. Mail kept before those headers were read still groups by
+    subject (`Re:`, `Fwd:` and their translations taken off) and is never joined to mail that has
+    them. `message.conversation` (MCP `get_conversation`) lists a conversation across the account's
+    folders. Delete, archive, move and categorize act on a whole conversation
+    (`conversation.delete`, `.archive`, `.move`, `.categorize`, in its own folder; one undo;
+    right-click the row); deleting for good needs the message count confirmed. Missing: the headers
+    from Graph and EWS mail (their own conversation ids would do), reading old mail's headers again
+    (they arrive with the next download of a message), the account's Sent mail shown inside a
+    folder's conversations and a reading pane that shows the whole conversation.
 20. **Mail header first (M6.2h).** Account settings › Download whole messages
     (`account.fullMail`, 0–120 months; 0, the default, downloads all mail whole): mail that
     arrived before then comes as its header (over IMAP `BODY.PEEK[HEADER]`; over Exchange (EWS)
