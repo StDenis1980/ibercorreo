@@ -1952,7 +1952,7 @@ impl App {
             }
             let categorize = self.tool(ui, Icon::Tag, categories_ui::CATEGORIZE, has_message);
             if let Some(id) = self.session.message.filter(|_| has_message) {
-                egui::Popup::menu(&categorize).show(|ui| self.categorize_menu(ui, id));
+                egui::Popup::menu(&categorize).show(|ui| self.categorize_menu(ui, id, false));
             }
             if self.tool(ui, Icon::Unread, read_label, has_message).clicked() {
                 self.run("message.markRead", json!({ "read": !seen }));
@@ -2889,7 +2889,22 @@ impl App {
                     self.run("message.select", json!({ "id": id.0 }));
                 }
                 resp.context_menu(|ui| {
-                    ui.menu_button(tl(categories_ui::CATEGORIZE), |ui| self.categorize_menu(ui, id));
+                    // Tinta: a conversation's head acts on all of its messages in this
+                    // folder at once; one undo brings them back. In Deleted Items the
+                    // single-message delete asks first, so it is not offered here.
+                    if matches!(row.kind, conversations_ui::Kind::Head { .. }) && !self.in_deleted_items(id) {
+                        if ui.button(tl("Delete conversation")).clicked() {
+                            self.run("conversation.delete", json!({ "id": id.0 }));
+                            ui.close();
+                        }
+                        if ui.button(tl("Archive conversation")).clicked() {
+                            self.run("conversation.archive", json!({ "id": id.0 }));
+                            ui.close();
+                        }
+                        ui.separator();
+                    }
+                    let whole = matches!(row.kind, conversations_ui::Kind::Head { .. });
+                    ui.menu_button(tl(categories_ui::CATEGORIZE), |ui| self.categorize_menu(ui, id, whole));
                     if ui.button(tl("Create rule…")).clicked() {
                         let query = sender.as_deref().map(|e| format!("from:{e}")).unwrap_or_default();
                         self.rule_form.start(&query);

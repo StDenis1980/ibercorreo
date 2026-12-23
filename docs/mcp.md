@@ -131,6 +131,7 @@ with `"partial": true` and has no text yet; `message.download` asks for it at th
 | `list_categories`, `categorize_message` (`id`, `category`, `on?`) | `category.list`, `message.categorize` | yes, no |
 | `archive_message` (`id`), `move_message` (`id`, `folder`) | `message.archive`, `message.move` | no |
 | `delete_message` (`id`) | `message.delete` (Trash; in Trash, for good) | no (destructive) |
+| (by `--allow-commands`) `conversation.delete`, `.archive`, `.move`, `.categorize` | a conversation is told by its subject alone, so it can hold unrelated people's mail; in Trash `.delete` needs `confirm` = the number of messages | no (destructive) |
 | `list_calendars`, `list_events` (`date?` or `from`+`to`) | `calendar.list`, `event.list` | yes |
 | `add_event` (`summary`, `start`, …), `delete_event` (`id`, `occurrence?`) | `event.add`, `event.delete` | no |
 | `move_event` (`id`, `start`, `end?`: keeps the length without one; dates for an all-day event; `occurrence` for a repeating one, `series?`) | `event.move` | no |

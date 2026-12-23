@@ -150,6 +150,30 @@ pub(super) fn categorize(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "id": id.0, "category": name, "on": on, "categories": categories }))
 }
 
+/// Tinta: give every message of a conversation (in the message's own folder) a category or take
+/// it away. `on` defaults to the opposite of what the named message has, as `message.categorize`.
+/// A message that already has the most categories is skipped and counted.
+pub(super) fn categorize_conversation(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = target_message(s, p)?;
+    let name = name_param(p, "category")?;
+    let on = bool_param(p, "on")?.unwrap_or(!s.store.message(id)?.has_category(&name));
+    let ids = super::conversation_in_folder(s, id)?;
+    let (mut changed, mut skipped) = (0usize, 0usize);
+    for m in ids.iter().copied() {
+        let has = s.store.message(m)?.has_category(&name);
+        if has == on {
+            continue;
+        }
+        if on && s.store.message(m)?.categories.len() >= MAX_MESSAGE_CATEGORIES {
+            skipped += 1;
+            continue;
+        }
+        categorize(s, &json!({ "id": m.0, "category": name, "on": on }))?;
+        changed += 1;
+    }
+    Ok(json!({ "category": name, "on": on, "changed": changed, "skipped": skipped, "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>() }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

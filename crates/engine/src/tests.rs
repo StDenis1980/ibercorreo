@@ -2096,3 +2096,71 @@ fn opening_an_answer_records_it_and_a_removed_attendee_is_told_alone() {
     s.run("event.uninvite", &json!({"id": ev, "attendee": "cy@example.net"})).unwrap();
     assert!(s.store.event(EventId(ev)).unwrap().organizer.is_none());
 }
+
+#[test]
+fn a_whole_conversation_is_deleted_archived_or_moved_in_one_step_and_one_undo_brings_it_back() {
+    let mut s = session();
+    let inbox = s.store.folder_by_role(s.store.first_account(), FolderRole::Inbox).unwrap();
+    let add = |s: &mut Session, subject: &str| {
+        let mut m = Message::new(MessageId(0), inbox);
+        m.set_subject(subject);
+        m.date = Some(s.now());
+        s.store.add_message(m).unwrap().0
+    };
+    let first = add(&mut s, "Plan de obra");
+    let second = add(&mut s, "Re: Plan de obra");
+    let third = add(&mut s, "RE: Plan de obra");
+    let other = add(&mut s, "Otra cosa");
+    let count = |s: &Session, f: FolderId| s.store.all_messages().filter(|m| m.folder == f).count();
+    let before = count(&s, inbox);
+    let trash = s.store.folder_by_role(s.store.first_account(), FolderRole::Trash).unwrap();
+    let in_trash = count(&s, trash);
+
+    let r = s.run("conversation.delete", &json!({"id": second})).unwrap();
+    assert_eq!(r["ids"].as_array().map(Vec::len), Some(3));
+    assert_eq!(count(&s, inbox), before - 3, "three messages left the Inbox");
+    assert_eq!(count(&s, trash), in_trash + 3);
+    assert_eq!(s.store.message(MessageId(other)).unwrap().folder, inbox, "an unrelated message stays");
+
+    s.run("edit.undo", &Value::Null).unwrap();
+    assert_eq!(count(&s, inbox), before, "one undo brings the whole conversation back");
+    assert_eq!(count(&s, trash), in_trash);
+
+    s.run("conversation.archive", &json!({"id": first})).unwrap();
+    let archive = s.store.folder_by_role(s.store.first_account(), FolderRole::Archive).unwrap();
+    assert_eq!(s.store.message(MessageId(third)).unwrap().folder, archive);
+
+    // In Trash the same command deletes for good.
+    s.run("edit.undo", &Value::Null).unwrap();
+    s.run("conversation.delete", &json!({"id": third})).unwrap();
+    let id = MessageId(first);
+    assert_eq!(s.store.message(id).unwrap().folder, trash);
+    // For good only with the count confirmed: without it, or with a wrong one, nothing goes.
+    let err = s.run("conversation.delete", &json!({"id": first})).unwrap_err().to_string();
+    assert!(err.contains("3 messages"), "{err}");
+    s.run("conversation.delete", &json!({"id": first, "confirm": 2})).unwrap_err();
+    assert!(s.store.message(id).is_ok(), "still there");
+    s.run("conversation.delete", &json!({"id": first, "confirm": 3})).unwrap();
+    assert!(s.store.message(id).is_err(), "removed for good from Trash");
+}
+
+#[test]
+fn a_category_goes_on_a_whole_conversation_and_comes_off_it() {
+    let mut s = session();
+    let inbox = s.store.folder_by_role(s.store.first_account(), FolderRole::Inbox).unwrap();
+    let mut ids = Vec::new();
+    for subject in ["Presupuesto", "Re: Presupuesto", "Aparte"] {
+        let mut m = Message::new(MessageId(0), inbox);
+        m.set_subject(subject);
+        m.date = Some(s.now());
+        ids.push(s.store.add_message(m).unwrap());
+    }
+    s.run("conversation.categorize", &json!({"id": ids[1].0, "category": "Obras"})).unwrap();
+    let has = |s: &Session, i: usize| s.store.message(ids[i]).unwrap().has_category("Obras");
+    assert!(has(&s, 0) && has(&s, 1), "both messages of the conversation");
+    assert!(!has(&s, 2), "another conversation is left alone");
+    s.run("conversation.categorize", &json!({"id": ids[0].0, "category": "obras"})).unwrap();
+    assert!(!has(&s, 0) && !has(&s, 1), "the second run takes it off both");
+    s.run("edit.undo", &Value::Null).unwrap();
+    assert!(has(&s, 0) && has(&s, 1), "one undo restores it");
+}
