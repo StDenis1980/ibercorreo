@@ -1415,6 +1415,7 @@ fn message_select(s: &mut Session, p: &Value) -> Result<Value> {
     // Selected even when its text cannot be read back; the reply says so.
     let body = s.store.content(id).map(|c| c.body.clone());
     // Tinta: opening an attendee's answer to a meeting organised here records it on the meeting.
+    let sender = s.store.message(id)?.from.as_ref().map(|a| a.email.clone());
     let recorded = s
         .store
         .content(id)
@@ -1422,7 +1423,7 @@ fn message_select(s: &mut Session, p: &Value) -> Result<Value> {
         .and_then(|c| c.invite.clone())
         .and_then(|text| ibercorreo_ical::invite(&text).ok())
         .filter(|inv| inv.method == "REPLY")
-        .map(|inv| apply_reply(s, &inv))
+        .map(|inv| apply_reply(s, &inv, sender.as_deref()))
         .transpose()?
         .unwrap_or(0);
     if recorded > 0 {
@@ -2313,14 +2314,17 @@ fn event_uninvite(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Set the attendees' answers in `inv` (a `REPLY`) on the meetings here that this account
-/// organises. Returns how many answers changed.
-fn apply_reply(s: &mut Session, inv: &ibercorreo_ical::Invite) -> Result<usize> {
+/// organises. Only the answer of the person who sent the message counts: the ATTENDEE line in
+/// the text is not proof of who wrote it (RFC 6047 §3), so a reply for anyone else is ignored.
+/// Returns how many answers changed.
+fn apply_reply(s: &mut Session, inv: &ibercorreo_ical::Invite, sender: Option<&str>) -> Result<usize> {
+    let Some(sender) = sender else { return Ok(0) };
     let mut changed = 0usize;
     for ie in &inv.events {
         let target = s.store.events().iter().find(|e| e.uid == ie.uid && e.recurrence_id.is_none() && e.organizer.is_some()).map(|e| e.id);
         let Some(target) = target else { continue };
         let e = s.store.event_mut(target)?;
-        for who in &inv.attendees {
+        for who in inv.attendees.iter().filter(|a| a.email.eq_ignore_ascii_case(sender)) {
             let Some(status) = who.status.as_deref().filter(|st| matches!(*st, "ACCEPTED" | "TENTATIVE" | "DECLINED")) else { continue };
             if let Some(a) = e.attendees.iter_mut().find(|a| a.email.eq_ignore_ascii_case(&who.email))
                 && a.status != status
@@ -2338,8 +2342,13 @@ fn invite_apply_reply(s: &mut Session, p: &Value) -> Result<Value> {
     if inv.method != "REPLY" {
         return Err(Error::invalid("message", format!("a {} message is not an answer to an invitation", inv.method)));
     }
-    let changed = apply_reply(s, &inv)?;
-    s.status = if changed > 0 { format!("{changed} answers recorded on the meeting") } else { "No meeting here is waiting for that answer".into() };
+    let sender = s.store.message(id)?.from.as_ref().map(|a| a.email.clone());
+    let changed = apply_reply(s, &inv, sender.as_deref())?;
+    s.status = if changed > 0 {
+        format!("{changed} answers recorded on the meeting")
+    } else {
+        "No meeting here is waiting for an answer from that sender".into()
+    };
     Ok(json!({ "id": id.0, "changed": changed }))
 }
 

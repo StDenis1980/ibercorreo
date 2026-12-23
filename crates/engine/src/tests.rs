@@ -2029,8 +2029,18 @@ fn a_meeting_is_organised_updated_answered_and_cancelled() {
     let inbox = s.store.folder_by_role(account, FolderRole::Inbox).unwrap();
     let mut m = Message::new(MessageId(0), inbox);
     m.set_subject("Declined: Planning");
+    m.from = Some(ibercorreo_core::Address::new(None, "bo@example.net").unwrap());
     m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), rich: None, invite: Some(reply) }));
     let rid = s.store.add_message(m).unwrap();
+    // The same text sent by someone else answers for nobody: the ATTENDEE line proves nothing.
+    let mut forged = Message::new(MessageId(0), inbox);
+    forged.set_subject("Declined: Planning");
+    forged.from = Some(ibercorreo_core::Address::new(None, "mallory@example.org").unwrap());
+    forged.set_content(s.store.content(rid).unwrap());
+    let fid = s.store.add_message(forged).unwrap();
+    assert_eq!(s.run("invite.applyReply", &json!({"id": fid.0})).unwrap()["changed"], 0);
+    s.run("message.select", &json!({"id": fid.0})).unwrap();
+    assert_eq!(s.store.event(EventId(ev)).unwrap().attendees.iter().filter(|a| a.status == "DECLINED").count(), 0, "nothing was recorded");
     let done = s.run("invite.applyReply", &json!({"id": rid.0})).unwrap();
     assert_eq!(done["changed"], 1);
     let status = |s: &Session, who: &str| s.store.event(EventId(ev)).unwrap().attendees.iter().find(|a| a.email == who).map(|a| a.status.clone());
@@ -2043,8 +2053,11 @@ fn a_meeting_is_organised_updated_answered_and_cancelled() {
     assert!(s.store.event(EventId(ev)).is_err());
     let cancel = ibercorreo_ical::invite(&s.store.content(MessageId(c["message"].as_u64().unwrap())).unwrap().invite.clone().unwrap()).unwrap();
     assert_eq!((cancel.method.as_str(), cancel.attendees.len()), ("CANCEL", 3));
+    let cancel_id = MessageId(c["message"].as_u64().unwrap());
     s.run("edit.undo", &Value::Null).unwrap();
     assert!(s.store.event(EventId(ev)).is_ok(), "undo brings the meeting back");
+    assert!(s.store.message(cancel_id).is_err(), "and the cancellation is gone from the Outbox with it");
+    assert!(s.outbox(account).iter().all(|o| o.id != cancel_id), "so it cannot be sent");
 
     // An ordinary appointment is no meeting to cancel.
     let plain = s.run("event.add", &json!({"summary": "Dentist", "start": "2026-12-29T09:00"})).unwrap()["id"].as_u64().unwrap();
@@ -2065,6 +2078,7 @@ fn opening_an_answer_records_it_and_a_removed_attendee_is_told_alone() {
     let inbox = s.store.folder_by_role(account, FolderRole::Inbox).unwrap();
     let mut m = Message::new(MessageId(0), inbox);
     m.set_subject("Accepted: Review");
+    m.from = Some(ibercorreo_core::Address::new(None, "cy@example.net").unwrap());
     m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), rich: None, invite: Some(reply) }));
     let rid = s.store.add_message(m).unwrap();
     s.run("message.select", &json!({"id": rid.0})).unwrap();
