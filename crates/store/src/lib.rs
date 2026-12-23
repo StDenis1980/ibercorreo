@@ -9,6 +9,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod files;
+pub mod preferences;
 pub mod rules;
 pub mod search;
 pub mod search_file;
@@ -80,6 +81,15 @@ pub const DEFAULT_WORK_DAYS: u8 = 0b001_1111;
 /// The longest period that can be chosen: a day.
 pub const MAX_SYNC_MINUTES: u32 = 24 * 60;
 
+/// Where a favorite folder goes ([`Store::move_favorite`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FavoritePlace {
+    Up,
+    Down,
+    First,
+    Last,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Store {
     pub version: u32,
@@ -100,6 +110,10 @@ pub struct Store {
     /// Synced messages deleted here for good, still to be deleted on the server.
     #[serde(default)]
     tombstones: Vec<RemoteRef>,
+    /// Tinta: messages to copy to a folder of another account. The message stays where it is until
+    /// the server has the copy; only then is it removed ([`Store::finish_transfer`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    transfers: Vec<Transfer>,
     /// The zone the calendar is shown in, chosen by the person; `None` follows the computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_zone: Option<String>,
@@ -182,6 +196,10 @@ pub struct Store {
     /// Mail rules, in the order they run ([`rules`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     rules: Vec<rules::Rule>,
+    /// Tinta: keys the person changed, command id to key text (`Ctrl+Shift+N`); an empty text is "no key". A
+    /// command not here has its own default key.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub shortcuts: std::collections::BTreeMap<String, String>,
     /// Tinta Office: whether error reports may be sent ([`tinta_reports`]).
     #[serde(default, deserialize_with = "tinta_reports::lenient", skip_serializing_if = "tinta_reports::ErrorReports::is_default")]
     pub error_reports: tinta_reports::ErrorReports,
@@ -232,6 +250,13 @@ pub struct RemoteDeletion {
     pub calendar: String,
     pub href: String,
     pub etag: String,
+}
+
+/// A message to copy to a folder of another account ([`Store::queue_transfer`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Transfer {
+    pub message: MessageId,
+    pub to: FolderId,
 }
 
 /// A reminder the person dealt with: the occurrence (event UID and start in UTC), and until when
@@ -488,6 +513,25 @@ impl Store {
             self.favorites.retain(|f| *f != id);
         }
         Ok(was != favorite)
+    }
+
+    /// Tinta: move a favorite one place up or down, or to the first or last place. Returns
+    /// whether its place changed; a folder that is not a favorite is an error.
+    pub fn move_favorite(&mut self, id: FolderId, to: FavoritePlace) -> Result<bool> {
+        let at = self.favorites.iter().position(|f| *f == id).ok_or_else(|| Error::invalid("folder", "the folder is not in Favorites"))?;
+        let last = self.favorites.len().saturating_sub(1);
+        let target = match to {
+            FavoritePlace::Up => at.saturating_sub(1),
+            FavoritePlace::Down => at.saturating_add(1).min(last),
+            FavoritePlace::First => 0,
+            FavoritePlace::Last => last,
+        };
+        if target == at {
+            return Ok(false);
+        }
+        let f = self.favorites.remove(at);
+        self.favorites.insert(target, f);
+        Ok(true)
     }
 
     pub fn folder_mut(&mut self, id: FolderId) -> Result<&mut Folder> {
@@ -822,6 +866,37 @@ impl Store {
         let from = m.folder;
         m.folder = to;
         Ok(from)
+    }
+
+    /// Tinta: ask for `id` to be copied to `to`, a folder of another account, and removed from here
+    /// once the copy is confirmed. Asking again replaces the earlier target.
+    pub fn queue_transfer(&mut self, id: MessageId, to: FolderId) -> Result<()> {
+        self.folder(to)?;
+        self.message(id)?;
+        self.transfers.retain(|t| t.message != id);
+        self.transfers.push(Transfer { message: id, to });
+        Ok(())
+    }
+
+    /// The copies still to be made.
+    pub fn transfers(&self) -> &[Transfer] {
+        &self.transfers
+    }
+
+    /// Drop a request without touching the message (the copy failed for good, or was undone).
+    pub fn cancel_transfer(&mut self, id: MessageId) {
+        self.transfers.retain(|t| t.message != id);
+    }
+
+    /// The server confirmed the copy of `id`: now, and only now, remove the original (a synced one
+    /// leaves a tombstone, so the next sync deletes it on its own server). A message that is
+    /// already gone is fine.
+    pub fn finish_transfer(&mut self, id: MessageId) -> Result<()> {
+        self.cancel_transfer(id);
+        match self.remove_message(id) {
+            Ok(_) | Err(Error::NotFound { .. }) => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     /// Remove a message for good, returning it (for undo). A synced message leaves a tombstone so

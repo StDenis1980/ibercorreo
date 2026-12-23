@@ -105,6 +105,32 @@ pub struct State {
     /// Tinta: held messages that came as their header only and whose text is wanted now, by
     /// mailbox and UID.
     pub bodies: Vec<(String, u32)>,
+    /// Tinta: messages of other accounts (or this one) to copy into a mailbox of this server.
+    /// Filled by the session, which renders them ([`Upload`]).
+    pub uploads: Vec<Upload>,
+    /// Tinta: messages whose original source is to be fetched, to be copied to another account
+    /// exactly as the server holds them ([`Source`]).
+    pub sources: Vec<Source>,
+}
+
+/// One message of this server whose whole original (RFC 5322 source) is wanted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Source {
+    pub message: ibercorreo_core::MessageId,
+    pub path: String,
+    pub uid_validity: u32,
+    pub uid: u32,
+}
+
+/// One message to copy into a mailbox with `APPEND`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Upload {
+    /// The local message the copy is made from; it is removed only once the server took the copy.
+    pub message: ibercorreo_core::MessageId,
+    pub path: String,
+    pub seen: bool,
+    pub flagged: bool,
+    pub raw: Vec<u8>,
 }
 
 /// Read what the store knows of `account`'s server and which local changes it has not seen.
@@ -145,7 +171,7 @@ pub fn state(store: &Store, account: AccountId) -> State {
             }
         }
     }
-    State { known: known.into_values().collect(), pushes, bodies: Vec::new() }
+    State { known: known.into_values().collect(), pushes, bodies: Vec::new(), uploads: Vec::new(), sources: Vec::new() }
 }
 
 /// A message seen for the first time.
@@ -161,6 +187,16 @@ pub struct NewMessage {
     pub arrived: bool,
     /// Tinta: `raw` is the header only ([`Limits::full_since`]).
     pub partial: bool,
+}
+
+/// One message the server moved, as `COPYUID` reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MovedTo {
+    pub from_path: String,
+    pub from_uid: u32,
+    pub to_path: String,
+    pub to_validity: u32,
+    pub to_uid: u32,
 }
 
 /// What [`run`] found in one mailbox.
@@ -188,6 +224,15 @@ pub struct Batch {
     pub folders: Vec<FolderSync>,
     /// Each local change and whether the server took it.
     pub pushed: Vec<(Push, std::result::Result<(), String>)>,
+    /// Tinta: where the server put each message it moved (`COPYUID`): the old mailbox and UID, the
+    /// new mailbox and its `UIDVALIDITY`, and the new UID. Lets the moved message keep its
+    /// download instead of coming again as new mail.
+    pub moved: Vec<MovedTo>,
+    /// Tinta: each [`Upload`] and whether the server confirmed the copy (the tagged `OK` of
+    /// `APPEND`). Only a confirmed one lets [`apply`] remove the original.
+    pub uploaded: Vec<(ibercorreo_core::MessageId, std::result::Result<(), String>)>,
+    /// Tinta: the original source of each [`Source`], or why it could not be had.
+    pub sources: Vec<(ibercorreo_core::MessageId, std::result::Result<Vec<u8>, String>)>,
     /// Mailboxes that could not be synced, and why; the others still were.
     pub errors: Vec<String>,
     /// `mailboxes` is the server's whole list, not cut at [`Limits::folders`]: a linked folder
@@ -233,6 +278,8 @@ pub fn run<S: Read + Write>(client: &mut Client<S>, state: &State, limits: &Limi
 pub fn run_with<S: Read + Write>(client: &mut Client<S>, state: &State, limits: &Limits, progress: &mut dyn FnMut(&Progress)) -> Result<Batch> {
     let mut batch = Batch::default();
     push(client, state, &mut batch)?;
+    upload(client, state, &mut batch)?;
+    fetch_sources(client, state, &mut batch)?;
 
     let mut mailboxes = client.list()?;
     batch.listed_all = mailboxes.len() <= limits.folders;
@@ -256,7 +303,7 @@ pub fn run_with<S: Read + Write>(client: &mut Client<S>, state: &State, limits: 
             at.to_fetch = to_fetch;
             progress(&at);
         };
-        match folder(client, mailbox, state, limits, &mut step) {
+        match folder(client, mailbox, state, limits, &batch.moved, &mut step) {
             Ok(f) => batch.folders.push(f),
             Err(e @ (Error::Io(_) | Error::Timeout | Error::Closed | Error::Bye(_))) => return Err(e),
             Err(e) => batch.errors.push(format!("{}: {e}", mailbox.name)),
@@ -264,6 +311,49 @@ pub fn run_with<S: Read + Write>(client: &mut Client<S>, state: &State, limits: 
     }
     batch.mailboxes = mailboxes;
     Ok(batch)
+}
+
+/// Fetch the original of each [`Source`], untouched (`BODY.PEEK[]`, so nothing is marked read).
+fn fetch_sources<S: Read + Write>(client: &mut Client<S>, state: &State, batch: &mut Batch) -> Result<()> {
+    for src in &state.sources {
+        let got = client.select(&src.path, true).and_then(|sel| {
+            if sel.uid_validity != Some(src.uid_validity) {
+                return Ok(Err("the mailbox was renumbered by the server".to_string()));
+            }
+            let found = client.uid_fetch(&src.uid.to_string(), Items::Full)?;
+            Ok(found
+                .into_iter()
+                .find(|f| f.uid == Some(src.uid))
+                .and_then(|f| f.body)
+                .ok_or_else(|| "the message is no longer on the server".to_string()))
+        });
+        match got {
+            Ok(r) => batch.sources.push((src.message, r)),
+            Err(e @ (Error::Io(_) | Error::Timeout | Error::Closed | Error::Bye(_))) => return Err(e),
+            Err(e) => batch.sources.push((src.message, Err(e.to_string()))),
+        }
+    }
+    Ok(())
+}
+
+/// Copy each [`Upload`] into its mailbox. A failure of one message leaves it for the next try;
+/// a connection that is gone ends the run.
+fn upload<S: Read + Write>(client: &mut Client<S>, state: &State, batch: &mut Batch) -> Result<()> {
+    for u in &state.uploads {
+        let mut flags = Vec::new();
+        if u.seen {
+            flags.push("\\Seen");
+        }
+        if u.flagged {
+            flags.push("\\Flagged");
+        }
+        match client.append(&u.path, &flags, &u.raw) {
+            Ok(()) => batch.uploaded.push((u.message, Ok(()))),
+            Err(e @ (Error::Io(_) | Error::Timeout | Error::Closed | Error::Bye(_))) => return Err(e),
+            Err(e) => batch.uploaded.push((u.message, Err(e.to_string()))),
+        }
+    }
+    Ok(())
 }
 
 fn push<S: Read + Write>(client: &mut Client<S>, state: &State, batch: &mut Batch) -> Result<()> {
@@ -293,7 +383,12 @@ fn push<S: Read + Write>(client: &mut Client<S>, state: &State, batch: &mut Batc
                     let r = if add.is_empty() { Ok(()) } else { client.uid_store(&set, true, &add) };
                     r.and_then(|()| if remove.is_empty() { Ok(()) } else { client.uid_store(&set, false, &remove) })
                 }
-                Push::Move { uid, to, .. } => client.uid_move(&uid.to_string(), to),
+                Push::Move { path, uid, to } => client.uid_move_mapped(&uid.to_string(), to).map(|m| {
+                    for (from_uid, to_uid) in m.iter().flat_map(|m| m.uids.iter().map(|&(a, b)| (a, b))) {
+                        let to_validity = m.as_ref().map_or(0, |m| m.uid_validity);
+                        batch.moved.push(MovedTo { from_path: path.clone(), from_uid, to_path: to.clone(), to_validity, to_uid });
+                    }
+                }),
                 Push::Expunge { uid, .. } => {
                     let set = uid.to_string();
                     client.uid_store(&set, true, &["\\Deleted"]).and_then(|()| client.uid_expunge(&set))
@@ -313,6 +408,7 @@ fn folder<S: Read + Write>(
     mailbox: &Mailbox,
     state: &State,
     limits: &Limits,
+    moved: &[MovedTo],
     step: &mut dyn FnMut(usize, usize),
 ) -> Result<FolderSync> {
     let selected = client.select(&mailbox.raw, true)?;
@@ -321,10 +417,14 @@ fn folder<S: Read + Write>(
     let uid_validity = selected.uid_validity.unwrap_or(0);
     let known = state.known.iter().find(|k| k.path == mailbox.raw);
     let reset = known.is_some_and(|k| k.uid_validity != uid_validity);
-    let held: BTreeSet<u32> = match known {
+    let mut held: BTreeSet<u32> = match known {
         Some(k) if !reset => k.uids.clone(),
         _ => BTreeSet::new(),
     };
+    // Tinta: messages moved here in this sync are held already (see [`apply`]).
+    if !reset {
+        held.extend(moved.iter().filter(|m| m.to_path == mailbox.raw && Some(m.to_validity) == known.map(|k| k.uid_validity)).map(|m| m.to_uid));
+    }
     let on_server: BTreeSet<u32> = if selected.exists == 0 { BTreeSet::new() } else { client.uid_search("1:*")?.into_iter().collect() };
 
     let mut f = FolderSync { path: mailbox.raw.clone(), uid_validity, reset, ..FolderSync::default() };
@@ -390,6 +490,8 @@ pub struct Report {
     pub updated: usize,
     pub removed: usize,
     pub pushed: usize,
+    /// Tinta: messages copied to another account's server and removed from here.
+    pub transferred: usize,
     /// Folders unlinked because the server no longer lists their mailbox.
     pub folders_unlinked: usize,
     /// Messages on the server still to download.
@@ -490,6 +592,36 @@ pub fn apply(store: &mut Store, account: AccountId, batch: Batch) -> Report {
         {
             r.seen = *seen;
             r.flagged = *flagged;
+        }
+    }
+
+    // Tinta: a copy the server confirmed lets the original go; one it refused stays, with the reason.
+    for (id, outcome) in &batch.uploaded {
+        match outcome {
+            Ok(()) => {
+                if store.finish_transfer(*id).is_ok() {
+                    report.transferred = report.transferred.saturating_add(1);
+                }
+            }
+            Err(e) => report.errors.push(format!("copy of message {} to another account: {e}", id.0)),
+        }
+    }
+
+    // Tinta: a message the server moved keeps its download: it is now the message at its new UID.
+    for m in &batch.moved {
+        let (Some(from), Some(to)) = (store.folder_by_path(account, &m.from_path), store.folder_by_path(account, &m.to_path)) else { continue };
+        if store.folder(to).ok().and_then(|f| f.remote.as_ref().map(|r| r.uid_validity)) != Some(m.to_validity)
+            || store.find_remote(to, m.to_uid).is_some()
+        {
+            continue;
+        }
+        let Some(id) = store.find_remote(from, m.from_uid) else { continue };
+        if let Ok(msg) = store.message_mut(id)
+            && msg.folder == to
+            && let Some(r) = msg.remote.as_mut()
+        {
+            r.folder = to;
+            r.uid = m.to_uid;
         }
     }
 

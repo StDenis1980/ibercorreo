@@ -34,6 +34,13 @@ pub enum Code {
     UidNext(u32),
     Capability(Vec<String>),
     PermanentFlags(Vec<String>),
+    /// `COPYUID` (RFC 4315): the destination's `UIDVALIDITY` and the UIDs the copied messages
+    /// got, source set and destination set as written (`4390:4391`), in the same order.
+    CopyUid {
+        validity: u32,
+        from: String,
+        to: String,
+    },
     /// `READ-ONLY` / `READ-WRITE`, `ALERT`, `AUTHENTICATIONFAILED` and the rest, upper-cased with any argument.
     Other(String),
 }
@@ -192,6 +199,13 @@ fn parse_code(inner: &str) -> Code {
         "UIDNEXT" => arg.trim().parse().map_or_else(|_| Code::Other(name.clone()), Code::UidNext),
         "CAPABILITY" => Code::Capability(words(arg)),
         "PERMANENTFLAGS" => Code::PermanentFlags(list(arg)),
+        "COPYUID" => {
+            let w = words(arg);
+            match (w.first().and_then(|v| v.parse().ok()), w.get(1), w.get(2), w.len()) {
+                (Some(validity), Some(from), Some(to), 3) => Code::CopyUid { validity, from: from.clone(), to: to.clone() },
+                _ => Code::Other(name),
+            }
+        }
         _ if arg.is_empty() => Code::Other(name),
         _ => Code::Other(format!("{name} {arg}")),
     }

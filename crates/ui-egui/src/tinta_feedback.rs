@@ -929,6 +929,34 @@ const TRANSLATIONS: &[(&str, [&str; 23])] = &[
             "Não foi possível enviar a sua opinião. Tente novamente mais tarde ou escreva para hola@tintaoffice.com.",
         ],
     ),
+    (
+        "pt-br",
+        [
+            "Enviar feedback",
+            "Enviar feedback…",
+            "Enviar feedback para a Tinta Office",
+            "Gosto de algo",
+            "Algo não funciona bem",
+            "Tenho uma sugestão",
+            "Do que você gosta? Conte para nós, para mantermos.",
+            "O que deu errado? Conte o que você fez, o que esperava e o que aconteceu.",
+            "O que você gostaria que o aplicativo fizesse?",
+            "Incluir uma captura de tela da janela",
+            "Nenhuma captura de tela disponível",
+            "Incluir dados técnicos (versão, sistema e as últimas linhas do registro técnico, sem nomes de arquivos nem texto de documentos)",
+            "E-mail (opcional, só para podermos responder)",
+            "Isto não parece um endereço de e-mail.",
+            "Seu feedback vai para a Tinta Office (report.tintaoffice.com, armazenado na UE) e é excluído após 12 meses. Não inclua senhas nem outros dados pessoais. Detalhes: tintaoffice.com/aviso-legal",
+            "Enviar",
+            "Cancelar",
+            "Fechar",
+            "Enviando…",
+            "Obrigado! Recebemos o seu feedback.",
+            "Referência: {id}",
+            "No momento não há conexão. Seu feedback foi salvo e será enviado automaticamente quando o aplicativo estiver conectado à internet.",
+            "Não foi possível enviar o seu feedback. Tente novamente mais tarde ou escreva para hola@tintaoffice.com.",
+        ],
+    ),
 ];
 
 #[cfg(test)]
@@ -1100,7 +1128,8 @@ mod tests {
             }
         }
         assert_eq!(tr("ca-valencia", SEND), "Envia");
-        assert_eq!(tr("pt-BR", SEND), "Send");
+        assert_eq!(tr("pt_BR", SEND), "Enviar");
+        assert_ne!(tr("pt-BR", TITLE), tr("pt-PT", TITLE), "Brazilian has its own wording");
         assert_eq!(tr("UK", TITLE), "Надіслати відгук у Tinta Office");
     }
 }

@@ -511,6 +511,7 @@ impl App {
                     let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
                     icons::paint(ui.painter(), r, Icon::Search, t.accent);
                     let edit = egui::TextEdit::singleline(&mut self.search)
+                        .id(crate::keys_ui::search_id())
                         .hint_text(tl("Search mail"))
                         .frame(Frame::NONE)
                         .desired_width(ui.available_width());
@@ -545,6 +546,7 @@ impl App {
             }
             self.theme_menu(ui);
             self.language_menu(ui);
+            self.settings_menu(ui);
             crate::tinta_reports_ui::menu(self, ui);
             self.feedback_button(ui);
             self.share_button(ui);

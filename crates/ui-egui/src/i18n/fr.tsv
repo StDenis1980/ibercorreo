@@ -493,3 +493,21 @@
 	Write to them: a new message with a birthday greeting	Écrire un message de vœux
 	Happy birthday!	Joyeux anniversaire !
 	+{n} more	{n} de plus
+	Keyboard shortcuts	Raccourcis clavier
+	Export settings…	Exporter les réglages…
+	Import settings…	Importer les réglages…
+	Keyboard shortcuts and settings	Raccourcis clavier et réglages
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Choisissez Modifier, puis appuyez sur les touches voulues. Échap annule. Les touches tapées dans un champ ne sont jamais des raccourcis.
+	Change	Modifier
+	Reset all	Tout réinitialiser
+	Press the keys… (Esc cancels)	Appuyez sur les touches… (Échap annule)
+	Built in	Intégré
+	Use it here	L'utiliser ici
+	{key} is already the key of “{name}”.	{key} est déjà la touche de « {name} ».
+	Settings saved to {name}. Accounts and passwords are not in it.	Réglages enregistrés dans {name}. Les comptes et les mots de passe n'y figurent pas.
+	Settings restored: {n} values.	Réglages restaurés : {n} valeurs.
+	These settings could not be restored: {why}	Impossible de restaurer les réglages : {why}
+	Commands without a key	Commandes sans touche
+	Needs a choice of folder: use its button	Demande de choisir un dossier : utilisez son bouton
+	Needs a date: use its button	Demande une date : utilisez son bouton
+	Three keys that work together: use the size control	Trois touches ensemble : utilisez le réglage de taille

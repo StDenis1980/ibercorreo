@@ -491,3 +491,21 @@
 	Write to them: a new message with a birthday greeting	Escribir un mensaje de felicitación
 	Happy birthday!	¡Feliz cumpleaños!
 	+{n} more	{n} más
+	Keyboard shortcuts	Atajos de teclado
+	Export settings…	Exportar ajustes…
+	Import settings…	Importar ajustes…
+	Keyboard shortcuts and settings	Atajos de teclado y ajustes
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Pulse Cambiar y después las teclas que quiera. Esc cancela. Las teclas que se escriben en un campo nunca son atajos.
+	Change	Cambiar
+	Reset all	Restablecer todo
+	Press the keys… (Esc cancels)	Pulse las teclas… (Esc cancela)
+	Built in	Integrada
+	Use it here	Usarla aquí
+	{key} is already the key of “{name}”.	{key} ya es la tecla de «{name}».
+	Settings saved to {name}. Accounts and passwords are not in it.	Ajustes guardados en {name}. Las cuentas y las contraseñas no están incluidas.
+	Settings restored: {n} values.	Ajustes restaurados: {n} valores.
+	These settings could not be restored: {why}	No se pudieron restaurar los ajustes: {why}
+	Commands without a key	Comandos sin tecla
+	Needs a choice of folder: use its button	Necesita elegir una carpeta: use su botón
+	Needs a date: use its button	Necesita una fecha: use su botón
+	Three keys that work together: use the size control	Son tres teclas a la vez: use el control de tamaño

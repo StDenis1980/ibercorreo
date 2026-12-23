@@ -23,6 +23,7 @@ mod export_ui;
 pub mod i18n;
 pub mod icons;
 mod inline_images;
+mod keys_ui;
 mod link_ui;
 mod partial_ui;
 mod pictures_ui;
@@ -32,6 +33,7 @@ pub mod theme;
 pub mod tinta_feedback;
 mod tinta_reports_ui;
 pub mod tinta_share;
+pub use keys_ui::SettingsFile;
 pub mod tinta_whats_new;
 
 use crate::i18n::{Language, tf, tl};
@@ -585,6 +587,8 @@ pub struct App {
     links: Vec<String>,
     /// Export everything: asked, being written, the last folder written.
     export: export_ui::ExportState,
+    /// Tinta: the Keyboard shortcuts window and the settings file requests.
+    keys: keys_ui::State,
     /// Attachments to open or save, for the shell.
     attachment_requests: Vec<attachments_ui::AttachmentRequest>,
     /// Tinta: the draft the person asked to attach files to (the shell shows the file picker).
@@ -859,6 +863,7 @@ impl App {
             body: body_text::BodyText::default(),
             links: Vec::new(),
             export: export_ui::ExportState::default(),
+            keys: keys_ui::State::default(),
             attachment_requests: Vec::new(),
             attach_wanted: None,
             paste_wanted: None,
@@ -1474,6 +1479,7 @@ impl App {
         self.series_window(ui);
         self.link_window(ui);
         self.attach_reminder_window(ui);
+        self.keys_window(ui.ctx());
         self.categories_window(ui);
         tinta_reports_ui::first_start(self, ui.ctx());
         self.tinta_feedback.show(ui.ctx(), i18n::current().code(), &t);
@@ -1806,55 +1812,60 @@ impl App {
         if !ui.ctx().memory(|m| m.is_above_modal_layer(egui::LayerId::background())) {
             return;
         }
-        // Typing in a field must never trigger a mail action.
-        if ui.ctx().memory(|m| m.focused().is_some()) {
+        // Typing in a field must never trigger a mail action; the Keyboard shortcuts window is listening for a key.
+        if self.keys.recording.is_some() {
             return;
         }
-        let pressed_alt = |ui: &Ui, cmd: bool, shift: bool, alt: bool, key: Key| {
-            ui.input(|i| i.key_pressed(key) && i.modifiers.command == cmd && i.modifiers.shift == shift && i.modifiers.alt == alt)
-        };
-        let pressed = |ui: &Ui, cmd: bool, shift: bool, key: Key| pressed_alt(ui, cmd, shift, false, key);
-        if pressed(ui, false, false, Key::F9) && !self.syncing {
-            self.run("account.sync", json!({}));
-        }
-        if self.session.view == View::Calendar {
-            let calendar: [(bool, Key, &str); 6] = [
-                (true, Key::Num1, "calendar.viewDay"),
-                (true, Key::Num2, "calendar.viewWorkWeek"),
-                (true, Key::Num3, "calendar.viewWeek"),
-                (true, Key::Num4, "calendar.viewMonth"),
-                (false, Key::ArrowLeft, "calendar.prev"),
-                (false, Key::ArrowRight, "calendar.next"),
-            ];
-            for (cmd, key, id) in calendar {
-                if pressed_alt(ui, cmd, false, true, key) {
-                    self.run(id, json!({}));
-                    self.scroll_to_morning = true;
-                }
+        let typing = ui.ctx().memory(|m| m.focused().is_some());
+        for (id, chord) in keys_ui::bound(&self.session) {
+            // Sending is the one key that works while the message is being written.
+            if typing && id != "message.send" {
+                continue;
             }
-        }
-        let actions: [(bool, bool, Key, &str); 10] = [
-            (true, false, Key::N, "message.compose"),
-            (true, false, Key::R, "message.reply"),
-            (true, true, Key::R, "message.replyAll"),
-            (false, false, Key::Delete, "message.delete"),
-            (true, false, Key::Num1, "view.mail"),
-            (true, false, Key::Num2, "view.calendar"),
-            (true, false, Key::Num3, "view.contacts"),
-            (true, false, Key::Z, "edit.undo"),
-            (true, false, Key::Y, "edit.redo"),
-            (true, false, Key::Q, "message.markRead"),
-        ];
-        for (cmd, shift, key, id) in actions {
-            if pressed(ui, cmd, shift, key) {
-                if id == "message.delete" {
-                    // Tinta: from Deleted Items, the window asks first.
+            if !ui.input(|i| keys_ui::pressed(i, &chord)) {
+                continue;
+            }
+            match id {
+                "account.sync" => {
+                    if !self.syncing {
+                        self.run("account.sync", json!({}));
+                    }
+                }
+                // Tinta: from Deleted Items, the window asks first.
+                "message.delete" => {
                     if self.confirm_delete.is_none() {
                         self.delete_asking();
                     }
-                    continue;
                 }
-                self.run(id, json!({}));
+                // Tinta: commands whose key opens something in the window rather than running bare.
+                "event.add" => {
+                    self.run("view.calendar", json!({}));
+                    self.new_appointment();
+                }
+                "contact.add" => {
+                    self.run("view.contacts", json!({}));
+                    self.contact_form = ContactForm::new_in(self.default_book());
+                }
+                "message.send" => {
+                    if let Some(id) = self.draft.as_ref().map(|d| d.id) {
+                        self.send_draft(ui.ctx(), id);
+                    }
+                }
+                "search.messages" => {
+                    if self.session.view != View::Mail {
+                        self.run("view.mail", json!({}));
+                    }
+                    ui.ctx().memory_mut(|m| m.request_focus(keys_ui::search_id()));
+                }
+                _ if id.starts_with("calendar.") => {
+                    if self.session.view == View::Calendar {
+                        self.run(id, json!({}));
+                        self.scroll_to_morning = true;
+                    }
+                }
+                _ => {
+                    self.run(id, json!({}));
+                }
             }
         }
     }
@@ -2641,6 +2652,20 @@ impl App {
                 self.run("folder.favorite", json!({ "folder": id.0, "favorite": !favorite }));
                 ui.close();
             }
+            // Tinta: the order of Favorites, by menu so the keyboard reaches it too.
+            if favorite {
+                let favorites = self.session.store.favorites();
+                let at = favorites.iter().position(|f| *f == id);
+                for (label, to, enabled) in [
+                    ("Move up in Favorites", "up", at.is_some_and(|a| a > 0)),
+                    ("Move down in Favorites", "down", at.is_some_and(|a| a.saturating_add(1) < favorites.len())),
+                ] {
+                    if ui.add_enabled(enabled, egui::Button::new(tl(label))).clicked() {
+                        self.run("folder.favoriteMove", json!({ "folder": id.0, "to": to }));
+                        ui.close();
+                    }
+                }
+            }
             if self.session.store.can_delete_folder(id) && ui.button(tl("Delete folder")).clicked() {
                 self.run("folder.delete", json!({ "folder": id.0 }));
                 ui.close();
@@ -3148,15 +3173,19 @@ impl App {
             self.paste_wanted = Some(MessageId(id));
         }
         if send {
-            // Tinta: words promising a file with none attached ask first, as in Outlook.
-            let body = self.draft.as_ref().map(|d| d.body.as_str()).unwrap_or_default();
-            if self.session.store.message(MessageId(id)).is_ok_and(|m| ibercorreo_engine::attach_reminder::forgot_attachment(m, body)) {
-                attach_reminder_ui::ask(ui.ctx(), id);
-            } else {
-                self.run("message.send", json!({ "id": id }));
-            }
+            self.send_draft(ui.ctx(), id);
         } else if discard {
             self.run("message.delete", json!({ "id": id }));
+        }
+    }
+
+    /// Send draft `id`; words promising a file with none attached ask first, as in Outlook (Tinta).
+    fn send_draft(&mut self, ctx: &egui::Context, id: u64) {
+        let body = self.draft.as_ref().map(|d| d.body.as_str()).unwrap_or_default();
+        if self.session.store.message(MessageId(id)).is_ok_and(|m| ibercorreo_engine::attach_reminder::forgot_attachment(m, body)) {
+            attach_reminder_ui::ask(ctx, id);
+        } else {
+            self.run("message.send", json!({ "id": id }));
         }
     }
 
@@ -4412,7 +4441,7 @@ fn month_abbr(m: u8) -> &'static str {
         Language::Uk => MONTHS_ABBR_UK,
         Language::Es => MONTHS_ABBR_ES,
         Language::Ca | Language::Va => MONTHS_ABBR_CA,
-        Language::Pt => MONTHS_ABBR_PT,
+        Language::Pt | Language::Br => MONTHS_ABBR_PT,
         Language::Gl => MONTHS_ABBR_GL,
         Language::Eu => MONTHS_ABBR_EU,
         Language::It => ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
@@ -4506,7 +4535,7 @@ fn month_name(d: Date) -> &'static str {
         Language::Uk => MONTHS_GENITIVE_UK,
         Language::Es => MONTHS_AFTER_DAY_ES,
         Language::Ca | Language::Va => MONTHS_AFTER_DAY_CA,
-        Language::Pt => MONTHS_AFTER_DAY_PT,
+        Language::Pt | Language::Br => MONTHS_AFTER_DAY_PT,
         Language::Gl => MONTHS_AFTER_DAY_GL,
         Language::Eu => MONTHS_GENITIVE_EU,
         Language::It => MONTHS_AFTER_DAY_IT,
@@ -4649,7 +4678,7 @@ fn month_title(d: Date) -> String {
         Language::Uk => (MONTHS_UK, ""),
         Language::Es => (MONTHS_ES, "de "),
         Language::Ca | Language::Va => (MONTHS_CA, "de "),
-        Language::Pt => (MONTHS_PT, "de "),
+        Language::Pt | Language::Br => (MONTHS_PT, "de "),
         Language::Gl => (MONTHS_GL, "de "),
         Language::It => (MONTHS_IT, ""),
         Language::Fr => (MONTHS_FR, ""),
@@ -4664,7 +4693,8 @@ fn month_title(d: Date) -> String {
 
 /// The month and year after a day number: `22 October 2026`, `22 жовтня 2026`, `22 de octubre de 2026`.
 fn month_year(d: Date) -> String {
-    let of = if matches!(i18n::current(), Language::Es | Language::Ca | Language::Va | Language::Gl | Language::Pt) { "de " } else { "" };
+    let of =
+        if matches!(i18n::current(), Language::Es | Language::Ca | Language::Va | Language::Gl | Language::Pt | Language::Br) { "de " } else { "" };
     format!("{} {of}{}", month_name(d), d.year())
 }
 
@@ -4685,7 +4715,7 @@ fn long_date(d: Date) -> String {
         Language::Uk => ["понеділок", "вівторок", "середа", "четвер", "пʼятниця", "субота", "неділя"],
         Language::Es => ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
         Language::Ca | Language::Va => ["dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge"],
-        Language::Pt => ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"],
+        Language::Pt | Language::Br => ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"],
         Language::Gl => ["luns", "martes", "mércores", "xoves", "venres", "sábado", "domingo"],
         Language::It => ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"],
         Language::Fr => ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
@@ -4932,7 +4962,7 @@ fn describe_rule(r: &ibercorreo_core::recur::Rule) -> String {
         Language::Ca => return describe_rule_ca(r),
         // Valencian writes the ordinals with an acute accent: `el 5é dl.`.
         Language::Va => return describe_rule_ca(r).replace("è ", "é "),
-        Language::Pt => return describe_rule_with(r, &RULE_PT),
+        Language::Pt | Language::Br => return describe_rule_with(r, &RULE_PT),
         Language::Gl => return describe_rule_gl(r),
         Language::Eu => return describe_rule_eu(r),
         Language::It => return describe_rule_with(r, &RULE_IT),
@@ -5571,6 +5601,10 @@ mod tests {
         assert_eq!(long_date(d), "dilluns, 26 d'octubre de 2026");
         assert_eq!(describe_rule(&rule), "Cada 2 setmanes: dl., dj., 5 vegades");
         i18n::set_current(Language::Pt);
+        assert_eq!(long_date(d), "segunda-feira, 26 de outubro de 2026");
+        assert_eq!(month_title(d), "Outubro de 2026");
+        assert_eq!(describe_rule(&rule), "A cada 2 semanas: Seg, Qui, 5 vezes");
+        i18n::set_current(Language::Br);
         assert_eq!(long_date(d), "segunda-feira, 26 de outubro de 2026");
         assert_eq!(month_title(d), "Outubro de 2026");
         assert_eq!(describe_rule(&rule), "A cada 2 semanas: Seg, Qui, 5 vezes");

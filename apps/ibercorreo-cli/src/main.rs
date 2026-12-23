@@ -13,7 +13,7 @@
 //! ibercorreo-cli export --store FILE DIR           everything into a new folder in DIR: each mail
 //!                                                 folder as .mbox, each calendar as .ics, each
 //!                                                 address book as .vcf
-//! ibercorreo-cli sync --store FILE [--account ID] [--ca CERT.der]
+//! ibercorreo-cli sync --store FILE [--account ID]... [--ca CERT.der]
 //!                                                 Send/Receive for one of the store's accounts
 //!                                                 (the first, or ID from account.list; set it
 //!                                                 with `run --cmd account.set=...`): send the
@@ -83,7 +83,7 @@ fn print(v: &Value) {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: ibercorreo-cli --version | commands | run [--store FILE | --sample] [--save] --cmd 'id={{json}}'... | eml FILE | msg FILE | pst FILE [--store FILE] [--account ID] | ics FILE | export --store FILE DIR | sync --store FILE [--account ID] [--ca CERT.der] | autoconfig EMAIL [--ca CERT.der] | oauth google|microsoft [EMAIL] [--ca CERT.der] | graph --store FILE [--account ID] [--ca CERT.der] [PATH] | mcp [--store FILE | --sample] [--allow-send] [--allow-commands LIST|@FILE] [--max-messages N] [--automation-write-root DIR]..."
+        "usage: ibercorreo-cli --version | commands | run [--store FILE | --sample] [--save] --cmd 'id={{json}}'... | eml FILE | msg FILE | pst FILE [--store FILE] [--account ID] | ics FILE | export --store FILE DIR | sync --store FILE [--account ID]... [--ca CERT.der] | autoconfig EMAIL [--ca CERT.der] | oauth google|microsoft [EMAIL] [--ca CERT.der] | graph --store FILE [--account ID] [--ca CERT.der] [PATH] | mcp [--store FILE | --sample] [--allow-send] [--allow-commands LIST|@FILE] [--max-messages N] [--automation-write-root DIR]..."
     );
     ExitCode::from(2)
 }
@@ -328,14 +328,16 @@ fn sync(args: &[String]) -> Result<(), String> {
     use ibercorreo_net::Tls;
     let mut store_path: Option<PathBuf> = None;
     let mut ca = None;
-    let mut account_id: Option<u32> = None;
+    // Several `--account`s run in this order in one run, so mail moved between accounts is
+    // fetched from one server and copied to the other in the same process.
+    let mut account_ids: Vec<u32> = Vec::new();
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = || it.next().ok_or(format!("{a} needs a value"));
         match a.as_str() {
             "--store" => store_path = Some(PathBuf::from(value()?)),
             "--ca" => ca = Some(value()?.clone()),
-            "--account" => account_id = Some(value()?.parse::<u32>().map_err(|e| format!("--account: {e}"))?),
+            "--account" => account_ids.push(value()?.parse::<u32>().map_err(|e| format!("--account: {e}"))?),
             other => return Err(format!("unknown argument {other:?}")),
         }
     }
@@ -352,6 +354,22 @@ fn sync(args: &[String]) -> Result<(), String> {
     let mut s = Session::new(store, now().date);
     s.set_now(now());
     s.path = Some(store_path);
+    let mut outs = Vec::new();
+    let wanted: Vec<Option<u32>> = if account_ids.is_empty() { vec![None] } else { account_ids.into_iter().map(Some).collect() };
+    for account_id in wanted {
+        outs.push(sync_account(&mut s, &tls, account_id)?);
+    }
+    if outs.len() == 1 {
+        print(&outs.remove(0));
+    } else {
+        print(&Value::Array(outs));
+    }
+    Ok(())
+}
+
+/// One account's Send/Receive in `s`, saved; what [`sync`] prints for it.
+fn sync_account(s: &mut Session, tls: &ibercorreo_net::Tls, account_id: Option<u32>) -> Result<Value, String> {
+    let tls = tls.clone();
     let account = match account_id {
         Some(id) => s.store.account(ibercorreo_core::AccountId(id)).cloned().map_err(|e| e.to_string())?,
         None => s.store.accounts.first().cloned().ok_or("no account: run --cmd 'account.set={...}' first")?,
@@ -400,8 +418,7 @@ fn sync(args: &[String]) -> Result<(), String> {
             obj.insert("newRefreshToken".into(), json!(token));
         }
     }
-    print(&out);
-    Ok(())
+    Ok(out)
 }
 
 fn graph(args: &[String]) -> Result<(), String> {

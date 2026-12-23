@@ -1,6 +1,6 @@
 # Tinta Correo — milestones
 
-Status: 2026-11-24 · Current focus: M5 (Outlook migration); M6.1 MCP server and M6.2 new look landed early
+Status: 2026-12-21 · Current focus: M5 (Outlook migration); M6.1 MCP server and M6.2 new look landed early
 
 | Milestone | Scope | State |
 |---|---|---|
@@ -112,3 +112,18 @@ Then M4 (Exchange) and M5 (Outlook migration) in stage 2 of the suite plan (Dece
 - 2026-11-24 — work hours in the calendar.
 - 2026-11-24 — working days and the first day of the week.
 - 2026-11-24 — dragging all-day events and appointments in the month.
+
+## Road to 100% (2026-12-16, levels approved by the owner)
+
+Levels: **A** = public beta 4 Feb 2027, at least 90% of the essentials, signed builds. **B** = version 1.0, end of 2027, at least 90% of mainstream features. **C** = full parity, 2028 and later, mostly through upstream sync. Hours are upstream agent-hour estimates from `docs/gaps.md` where given. Task IDs match the owner's task board.
+
+No upstream estimate exists for Correo; the planning estimate for full functionality is 250–450 h.
+
+- **A:** big-mailbox work (150k-message memory probe, header-first fetch, COPYUID, undo snapshot cost); check the #108 fix on a real large Windows mailbox; macOS signing and notarisation; Google verification preparation only (submission is the owner's decision after the beta); Exchange pilot once a real tenant or partner exists; pt-PT/pt-BR review.
+- **B:** meeting invitations; favourites order (menu; dragging missing); DNS SRV and CalDAV address; Google OAuth for calendar and contacts; Graph push and sends over 4 MB; accessibility pass; native review of all translations.
+- **C:** EWS Kerberos, SyncFolderItems and streaming notifications; PGP and S/MIME (including FNMT); sender fonts; wider calendar and task features; plug-ins; mobile (after 1.0).
+
+- 2026-12-20 — Big-mailbox probe (`cargo run --release -p ibercorreo-store --example memprobe -- 150000 FILE`, synthetic 150,000 messages, one Linux machine): an app start holds about 128 MB (headers only; the text stays on disk), one undo snapshot is a clone in about 2.5 ms, fifty snapshots add no measurable memory, and changing one message with fifty snapshots held takes microseconds. So the undo history costs nothing worth cutting at this size. Not measured: the search index on disk, a real server, Windows.
+
+- 2026-12-21 — Status after Preview 5 (merged pull requests, not in a published build yet): `ibercorreo --version` prints the version (#124); a message moved with `UID MOVE` or `UID COPY` keeps its text and identity through `COPYUID` (#122, COR-A1); Google OAuth verification preparation in `docs/google-verification.md` and a "Tinta Correo and Google user data" section on the legal page (#122, tintaoffice-web#65, COR-A4; nothing submitted, CASA price unknown); 150,000-message probe (#123); `packaging/windows/bigmailbox-check.ps1` and `docs/graph-pilot.md` (#125, COR-A2 and COR-A5 step 1: the script has since been run on Windows, see the next entry; the checklist is no substitute for a pilot on a real work tenant); pt-BR interface separate from pt-PT (#120). Still open at level A: the #108 fix on a real large Windows mailbox, macOS notarisation, an Exchange pilot.
+- 2026-12-21 — Windows check (iapc): the probe above ran with the same shape (150,000 synthetic messages save in 4.9 s, load in 0.33 s, one undo snapshot 1.3 ms). The owner's real large mailbox in the window: scrolling during Send/Receive did not freeze it; `ibercorreo.exe` held 312 MB in Task Manager (the owner did not say whether at start or after the sync).

@@ -152,6 +152,8 @@ struct Shell {
     picking: Option<Receiver<Picked>>,
     /// Tinta: the system's Save dialog, open for Save as…: the attachment, and the file chosen.
     saving_as: Option<Receiver<SaveAsChosen>>,
+    /// Tinta: the file dialog open for Export settings / Import settings, and the file chosen.
+    settings_dialog: Option<Receiver<(ibercorreo_ui_egui::SettingsFile, Option<PathBuf>)>>,
     /// Tinta: a paste key (V, Insert, Paste) was seen going down as an ordinary key press. egui
     /// swallows the press of a paste shortcut, so a release without one is a Ctrl+V.
     paste_key_typed: bool,
@@ -986,6 +988,72 @@ impl Shell {
         }
     }
 
+    /// Tinta: Export settings and Import settings show the system's file dialog on another thread, then
+    /// write the settings file or read one. A settings file is small: a larger one is refused.
+    fn settings_files(&mut self) {
+        use ibercorreo_ui_egui::SettingsFile;
+        if self.settings_dialog.is_none() {
+            let Some(kind) = self.app.take_settings_request() else { return };
+            let (tx, rx) = mpsc::channel();
+            let ctx = self.ctx.clone();
+            let title = ibercorreo_ui_egui::i18n::tl(match kind {
+                SettingsFile::Export => "Export settings…",
+                SettingsFile::Import => "Import settings…",
+            })
+            .trim_end_matches('…')
+            .to_string();
+            let spawned = std::thread::Builder::new().name("settings dialog".into()).spawn(move || {
+                let dialog = rfd::AsyncFileDialog::new().set_title(title).add_filter("Tinta Correo", &["json"]);
+                let chosen = match kind {
+                    SettingsFile::Export => pollster::block_on(dialog.set_file_name("tinta-correo-settings.json").save_file()),
+                    SettingsFile::Import => pollster::block_on(dialog.pick_file()),
+                }
+                .map(|f| f.path().to_path_buf());
+                let _ = tx.send((kind, chosen));
+                if let Some(c) = &ctx {
+                    c.request_repaint();
+                }
+            });
+            if spawned.is_ok() {
+                self.settings_dialog = Some(rx);
+            }
+            return;
+        }
+        let Some(rx) = &self.settings_dialog else { return };
+        let (kind, chosen) = match rx.try_recv() {
+            Ok(answer) => answer,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => {
+                self.settings_dialog = None;
+                return;
+            }
+        };
+        self.settings_dialog = None;
+        let Some(path) = chosen else { return };
+        match kind {
+            SettingsFile::Export => match self.app.settings_text().map(|text| std::fs::write(&path, text)) {
+                Some(Ok(())) => {
+                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.app.settings_saved(&name);
+                }
+                Some(Err(e)) => self.app.session.status = e.to_string(),
+                None => {}
+            },
+            SettingsFile::Import => {
+                let text = std::fs::metadata(&path)
+                    .map_err(|e| e.to_string())
+                    .and_then(
+                        |m| if m.len() > ibercorreo_engine::keys::MAX_SETTINGS_BYTES as u64 { Err("file too large".to_string()) } else { Ok(()) },
+                    )
+                    .and_then(|()| std::fs::read_to_string(&path).map_err(|e| e.to_string()));
+                match text {
+                    Ok(text) => self.app.import_settings_text(&text),
+                    Err(e) => self.app.session.status = e,
+                }
+            }
+        }
+    }
+
     /// Tinta: Save as… shows the system's Save dialog on another thread (the window keeps
     /// drawing), starting in the Downloads folder with the attachment's name.
     fn ask_where_to_save(&mut self, message: ibercorreo_core::MessageId, index: usize, name: &str) {
@@ -1353,6 +1421,7 @@ impl eframe::App for Shell {
         self.pst_import();
         tinta_report::phase("export_all");
         self.export_all();
+        self.settings_files();
         tinta_report::phase("finish_save");
         self.finish_save(false);
         tinta_report::phase("finish_sync");
@@ -1519,6 +1588,12 @@ fn main() -> eframe::Result {
             Some("--store") => store_path = args.next().map(PathBuf::from),
             // Opens on a view (mail, calendar, contacts): for screenshots and launchers.
             Some("--view") => view = args.next().and_then(|v| v.into_string().ok()),
+            // Like the other four apps: print the version and end, never open a window (a start
+            // from a script or a smoke test used to open the mailbox and wait).
+            Some("--version" | "-V") => {
+                println!("{NAME} {}", env!("CARGO_PKG_VERSION"));
+                return Ok(());
+            }
             Some("--help" | "-h") => {
                 println!(
                     "{NAME}\n\nibercorreo [--sample] [--store FILE] [--view mail|calendar|contacts|day|workweek|week|month] [FILE.eml | FILE.msg | FILE.pst | FILE.ics | FILE.vcf | mailto:…]..."
@@ -1677,6 +1752,7 @@ fn main() -> eframe::Result {
                 warming,
                 picking: None,
                 saving_as: None,
+                settings_dialog: None,
                 paste_key_typed: false,
             }))
         }),

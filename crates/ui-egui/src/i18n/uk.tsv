@@ -487,3 +487,21 @@
 	Write to them: a new message with a birthday greeting	Написати листа з привітанням
 	Happy birthday!	З днем народження!
 	+{n} more	ще {n}
+	Keyboard shortcuts	Клавіші швидкого доступу
+	Export settings…	Зберегти налаштування…
+	Import settings…	Відновити налаштування…
+	Keyboard shortcuts and settings	Клавіші та налаштування
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Натисніть «Змінити», потім потрібні клавіші. Esc скасовує. Клавіші, які ви набираєте в полі, ніколи не є скороченнями.
+	Change	Змінити
+	Reset all	Скинути всі
+	Press the keys… (Esc cancels)	Натисніть клавіші… (Esc — скасувати)
+	Built in	Вбудована
+	Use it here	Призначити сюди
+	{key} is already the key of “{name}”.	{key} уже призначена для «{name}».
+	Settings saved to {name}. Accounts and passwords are not in it.	Налаштування збережено в {name}. Облікових записів і паролів у файлі немає.
+	Settings restored: {n} values.	Налаштування відновлено: {n} значень.
+	These settings could not be restored: {why}	Не вдалося відновити налаштування: {why}
+	Commands without a key	Команди без клавіші
+	Needs a choice of folder: use its button	Потрібен вибір теки: скористайтеся кнопкою
+	Needs a date: use its button	Потрібна дата: скористайтеся кнопкою
+	Three keys that work together: use the size control	Три клавіші разом: скористайтеся регулятором розміру

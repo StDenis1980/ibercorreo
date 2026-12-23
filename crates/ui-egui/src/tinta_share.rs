@@ -69,6 +69,7 @@ const TRANSLATIONS: &[(&str, [&str; 2])] = &[
     ("cs", ["Sdílet Tinta Office", "Odkaz na Tinta Office byl zkopírován. Vložte ho do zprávy nebo e-mailu a sdílejte ho."]),
     ("lt", ["Bendrinti Tinta Office", "Nuoroda į Tinta Office nukopijuota. Įklijuokite ją į žinutę ar el. laišką ir pasidalykite."]),
     ("pt-pt", ["Partilhar o Tinta Office", "Ligação para o Tinta Office copiada. Cole-a numa mensagem ou num e-mail para a partilhar."]),
+    ("pt-br", ["Compartilhar o Tinta Office", "Link do Tinta Office copiado. Cole-o em uma mensagem ou em um e-mail para compartilhar."]),
     ("ca-valencia", ["Compartix Tinta Office", "S'ha copiat l'enllaç a Tinta Office. Enganxa'l en un missatge o en un correu per a compartir-lo."]),
 ];
 
@@ -108,7 +109,8 @@ mod tests {
                 assert!(tr.contains("Tinta Office"), "{lang}: the brand stays as it is: {tr}");
             }
         }
-        assert_eq!(tr("pt-BR", MENU), MENU);
+        assert_ne!(tr("pt-BR", MENU), MENU);
+        assert_ne!(tr("pt-BR", MENU), tr("pt-PT", MENU), "Brazilian has its own wording");
         assert_eq!(tr("ca-ES", MENU), tr("ca", MENU));
         assert_ne!(tr("ca-valencia", MENU), tr("ca", MENU), "Valencian has its own wording");
         assert_ne!(tr("pt_PT", MENU), MENU);

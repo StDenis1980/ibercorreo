@@ -10,6 +10,7 @@ use ibercorreo_core::{
 };
 use serde_json::{Value, json};
 
+use ibercorreo_store::FavoritePlace;
 use ibercorreo_store::rules::{Rule, RuleAction};
 
 use crate::{CalendarMode, Session, View};
@@ -154,6 +155,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: folder_favorite,
     },
     CommandSpec {
+        id: "folder.favoriteMove",
+        label: "Move in Favorites",
+        group: "Folder/Favorites",
+        shortcut: None,
+        params: "folder?: number | role — default the open folder; it must be in Favorites\nto: \"up\" | \"down\" | \"first\" | \"last\"",
+        edits: true,
+        run: folder_favorite_move,
+    },
+    CommandSpec {
         id: "folder.delete",
         label: "Delete folder",
         group: "Folder/Actions",
@@ -203,7 +213,7 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Move",
         group: "Home/Move",
         shortcut: Some("Ctrl+Shift+V"),
-        params: "id?: number\nfolder: number | role",
+        params: "id?: number\nfolder: number | role (a folder of another account: the message is copied there at the next Send/Receive and removed here once the server has the copy)",
         edits: true,
         run: message_move,
     },
@@ -485,6 +495,51 @@ pub static REGISTRY: &[CommandSpec] = &[
         params: "language?: a language code (uk, es, ca, gl, eu, it, fr, de, pl, en, es-ES) or \"auto\" to follow the computer — default: just say which is chosen",
         edits: true,
         run: language,
+    },
+    CommandSpec {
+        id: "shortcut.list",
+        label: "Keyboard shortcuts",
+        group: "File/Options",
+        shortcut: None,
+        params: "",
+        edits: false,
+        run: crate::keys::list,
+    },
+    CommandSpec {
+        id: "shortcut.set",
+        label: "Change a shortcut",
+        group: "File/Options",
+        shortcut: None,
+        params: "command: a command id\nkey?: such as Ctrl+Shift+N; empty takes the key away\nreplace?: true to take the key from the command that has it — default: refuse",
+        edits: false,
+        run: crate::keys::set,
+    },
+    CommandSpec {
+        id: "shortcut.reset",
+        label: "Reset shortcuts",
+        group: "File/Options",
+        shortcut: None,
+        params: "command?: one command — default: all",
+        edits: false,
+        run: crate::keys::reset,
+    },
+    CommandSpec {
+        id: "settings.export",
+        label: "Export settings",
+        group: "File/Options",
+        shortcut: None,
+        params: "",
+        edits: false,
+        run: crate::keys::export_settings,
+    },
+    CommandSpec {
+        id: "settings.import",
+        label: "Import settings",
+        group: "File/Options",
+        shortcut: None,
+        params: "text: the contents of a settings file",
+        edits: false,
+        run: crate::keys::import_settings,
     },
     CommandSpec {
         id: "view.theme",
@@ -1071,7 +1126,7 @@ pub(crate) fn rules_status(r: &ibercorreo_store::rules::RulesReport) -> String {
 
 // ---- parameters ----
 
-fn str_param<'a>(p: &'a Value, key: &str) -> Result<Option<&'a str>> {
+pub(crate) fn str_param<'a>(p: &'a Value, key: &str) -> Result<Option<&'a str>> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Ok(Some(s)),
@@ -1079,7 +1134,7 @@ fn str_param<'a>(p: &'a Value, key: &str) -> Result<Option<&'a str>> {
     }
 }
 
-fn required_str<'a>(p: &'a Value, key: &str) -> Result<&'a str> {
+pub(crate) fn required_str<'a>(p: &'a Value, key: &str) -> Result<&'a str> {
     str_param(p, key)?.ok_or_else(|| Error::invalid("params", format!("{key} is required")))
 }
 
@@ -1105,7 +1160,7 @@ fn reminder_param(p: &Value) -> Result<Option<Vec<i32>>> {
     })
 }
 
-fn bool_param(p: &Value, key: &str) -> Result<Option<bool>> {
+pub(crate) fn bool_param(p: &Value, key: &str) -> Result<Option<bool>> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Bool(b)) => Ok(Some(*b)),
@@ -1279,6 +1334,20 @@ fn folder_favorite(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "folder": f.0, "favorite": favorite }))
 }
 
+fn folder_favorite_move(s: &mut Session, p: &Value) -> Result<Value> {
+    let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
+    let to = match p.get("to").and_then(Value::as_str) {
+        Some("up") => FavoritePlace::Up,
+        Some("down") => FavoritePlace::Down,
+        Some("first") => FavoritePlace::First,
+        Some("last") => FavoritePlace::Last,
+        _ => return Err(Error::invalid("to", "to must be up, down, first or last")),
+    };
+    let moved = s.store.move_favorite(f, to)?;
+    let at = s.store.favorites().iter().position(|x| *x == f).unwrap_or(0);
+    Ok(json!({ "folder": f.0, "moved": moved, "position": at }))
+}
+
 fn folder_delete(s: &mut Session, p: &Value) -> Result<Value> {
     let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
     let name = s.store.folder(f)?.name.clone();
@@ -1336,12 +1405,59 @@ fn message_flag(s: &mut Session, p: &Value) -> Result<Value> {
 fn message_move(s: &mut Session, p: &Value) -> Result<Value> {
     let id = target_message(s, p)?;
     let to = folder_param(s, p, "folder")?.ok_or_else(|| Error::invalid("params", "folder is required"))?;
-    if s.store.account_of(to)? != account_of_message(s, id)? {
-        return Err(Error::invalid("folder", "moving mail to another account's folder is not supported yet"));
+    let from = account_of_message(s, id)?;
+    let target = s.store.account_of(to)?;
+    if target != from {
+        return transfer_message(s, id, to, target);
     }
     s.store.move_message(id, to)?;
     s.fix_selection();
     Ok(json!({ "id": id.0, "folder": to.0 }))
+}
+
+/// Tinta: move mail to a folder of another account as copy, confirm, delete. The copy is the server's own original. The message stays
+/// where it is, and shows there, until the target's server has taken the copy at the next
+/// Send/Receive; only then is it removed here ([`ibercorreo_store::Store::finish_transfer`]). Only
+/// into a folder linked to a mailbox of an IMAP account: the other accounts have no way to take a
+/// copy yet, and say so instead of losing the mail.
+fn transfer_message(s: &mut Session, id: MessageId, to: FolderId, target: AccountId) -> Result<Value> {
+    let name = s.store.folder(to)?.name.clone();
+    let account = s.store.account(target)?;
+    if account.mail_over_graph() || account.mail_over_ews().is_some() {
+        return Err(Error::invalid(
+            "folder",
+            "copying mail into a Microsoft 365 or Exchange account is not supported yet; the message was not moved",
+        ));
+    }
+    if !matches!(account.kind, ibercorreo_core::mail::AccountKind::Imap { .. }) {
+        return Err(Error::invalid("folder", "that account has no mail server to copy the message to; the message was not moved"));
+    }
+    if s.store.folder(to)?.remote.is_none() {
+        return Err(Error::invalid(
+            "folder",
+            "that folder is not linked to a mailbox on the server yet (run Send/Receive first); the message was not moved",
+        ));
+    }
+    if s.store.folder(s.store.message(id)?.folder)?.role == FolderRole::Outbox {
+        return Err(Error::invalid("message", "mail waiting to be sent cannot be moved to another account"));
+    }
+    // The copy is the message as its server holds it, headers and signatures untouched: fetched
+    // from the server first. Only a message that exists only here is written out from what is
+    // stored, and one that cannot be (an attachment not kept here) is refused now, not after a sync.
+    if s.store.message(id)?.remote.is_some() {
+        let from = s.store.account(account_of_message(s, id)?)?;
+        if from.mail_over_graph() || from.mail_over_ews().is_some() {
+            return Err(Error::invalid(
+                "message",
+                "its original cannot be fetched from a Microsoft 365 or Exchange account yet; the message was not moved",
+            ));
+        }
+    } else {
+        render(s, id).map_err(|e| Error::invalid("message", format!("it cannot be copied to another account: {e}")))?;
+    }
+    s.store.queue_transfer(id, to)?;
+    s.status = format!("Will be moved to {name} at the next Send/Receive, once the copy is on the server");
+    Ok(json!({ "id": id.0, "folder": to.0, "transfer": "pending" }))
 }
 
 fn move_to_role(s: &mut Session, p: &Value, role: FolderRole) -> Result<Value> {

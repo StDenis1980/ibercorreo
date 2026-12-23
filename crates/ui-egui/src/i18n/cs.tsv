@@ -492,3 +492,21 @@
 	Write to them: a new message with a birthday greeting	Napsat zprávu s přáním
 	Happy birthday!	Všechno nejlepší k narozeninám!
 	+{n} more	a dalších {n}
+	Keyboard shortcuts	Klávesové zkratky
+	Export settings…	Exportovat nastavení…
+	Import settings…	Importovat nastavení…
+	Keyboard shortcuts and settings	Klávesové zkratky a nastavení
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Zvolte Změnit a stiskněte požadované klávesy. Esc zruší. Klávesy psané do pole nejsou nikdy zkratky.
+	Change	Změnit
+	Reset all	Obnovit vše
+	Press the keys… (Esc cancels)	Stiskněte klávesy… (Esc zruší)
+	Built in	Vestavěná
+	Use it here	Použít zde
+	{key} is already the key of “{name}”.	{key} je už zkratka příkazu „{name}“.
+	Settings saved to {name}. Accounts and passwords are not in it.	Nastavení uloženo do {name}. Účty a hesla v něm nejsou.
+	Settings restored: {n} values.	Nastavení obnoveno: {n} hodnot.
+	These settings could not be restored: {why}	Nastavení se nepodařilo obnovit: {why}
+	Commands without a key	Příkazy bez klávesy
+	Needs a choice of folder: use its button	Vyžaduje výběr složky: použijte její tlačítko
+	Needs a date: use its button	Vyžaduje datum: použijte její tlačítko
+	Three keys that work together: use the size control	Tři klávesy dohromady: použijte ovladač velikosti

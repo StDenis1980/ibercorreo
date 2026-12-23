@@ -492,3 +492,21 @@
 	Write to them: a new message with a birthday greeting	Parašyti sveikinimo laišką
 	Happy birthday!	Su gimtadieniu!
 	+{n} more	dar {n}
+	Keyboard shortcuts	Spartieji klavišai
+	Export settings…	Eksportuoti nustatymus…
+	Import settings…	Importuoti nustatymus…
+	Keyboard shortcuts and settings	Spartieji klavišai ir nustatymai
+	Choose Change, then press the keys you want. Escape cancels. Keys typed in a field are never shortcuts.	Pasirinkite Keisti, tada paspauskite norimus klavišus. Esc atšaukia. Į lauką įvedami klavišai niekada nėra spartieji.
+	Change	Keisti
+	Reset all	Atkurti viską
+	Press the keys… (Esc cancels)	Paspauskite klavišus… (Esc atšaukia)
+	Built in	Įtaisytas
+	Use it here	Naudoti čia
+	{key} is already the key of “{name}”.	{key} jau yra komandos „{name}“ klavišas.
+	Settings saved to {name}. Accounts and passwords are not in it.	Nustatymai įrašyti į {name}. Paskyrų ir slaptažodžių jame nėra.
+	Settings restored: {n} values.	Nustatymai atkurti: {n} reikšmių.
+	These settings could not be restored: {why}	Nepavyko atkurti nustatymų: {why}
+	Commands without a key	Komandos be klavišo
+	Needs a choice of folder: use its button	Reikia pasirinkti aplanką: naudokite jo mygtuką
+	Needs a date: use its button	Reikia datos: naudokite jo mygtuką
+	Three keys that work together: use the size control	Trys klavišai kartu: naudokite dydžio valdiklį
