@@ -2135,7 +2135,12 @@ fn a_whole_conversation_is_deleted_archived_or_moved_in_one_step_and_one_undo_br
     s.run("conversation.delete", &json!({"id": third})).unwrap();
     let id = MessageId(first);
     assert_eq!(s.store.message(id).unwrap().folder, trash);
-    s.run("conversation.delete", &json!({"id": first})).unwrap();
+    // For good only with the count confirmed: without it, or with a wrong one, nothing goes.
+    let err = s.run("conversation.delete", &json!({"id": first})).unwrap_err().to_string();
+    assert!(err.contains("3 messages"), "{err}");
+    s.run("conversation.delete", &json!({"id": first, "confirm": 2})).unwrap_err();
+    assert!(s.store.message(id).is_ok(), "still there");
+    s.run("conversation.delete", &json!({"id": first, "confirm": 3})).unwrap();
     assert!(s.store.message(id).is_err(), "removed for good from Trash");
 }
 

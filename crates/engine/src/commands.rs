@@ -240,7 +240,7 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Delete conversation",
         group: "Home/Delete",
         shortcut: None,
-        params: "id?: number — a message of the conversation; every message of it in the same folder moves to Trash (in Trash, deleted for good); one undo step brings them back",
+        params: "id?: number — a message of the conversation; every message of it (told by subject) in the same folder moves to Trash; one undo step brings them back. In Trash it deletes for good and needs confirm: the number of messages it would delete (the error says it)\nconfirm?: number",
         edits: true,
         run: conversation_delete,
     },
@@ -1625,6 +1625,14 @@ fn conversation_delete(s: &mut Session, p: &Value) -> Result<Value> {
         return conversation_move_to(s, id, trash);
     }
     let ids = conversation_in_folder(s, id)?;
+    // A conversation is told by its subject alone, so it may hold mail of unrelated people: deleting
+    // it for good needs the number of messages back, which a script has to read first.
+    if u64_param(p, "confirm")? != Some(ids.len() as u64) {
+        return Err(Error::invalid(
+            "confirm",
+            format!("this deletes {} messages for good; pass confirm: {} to do it, or move them to Trash first", ids.len(), ids.len()),
+        ));
+    }
     for m in &ids {
         s.store.remove_message(*m)?;
     }
