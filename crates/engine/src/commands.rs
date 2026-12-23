@@ -661,6 +661,42 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: event_add,
     },
     CommandSpec {
+        id: "event.invite",
+        label: "Invite attendees",
+        group: "Appointment/Actions",
+        shortcut: None,
+        params: "id?: number — default: the selected event\nattendees: string — addresses, comma separated (added to those already invited)\nsend?: send | edit — put the invitation in the Outbox (default) or in Drafts to edit first\naccount?: number — the account it is sent from, default the open one\n(Tinta: turns the appointment into a meeting; asking again sends an update with a higher sequence)",
+        edits: true,
+        run: event_invite,
+    },
+    CommandSpec {
+        id: "event.uninvite",
+        label: "Remove attendee",
+        group: "Appointment/Actions",
+        shortcut: None,
+        params: "id?: number — default: the selected event\nattendee: string — the address to take off the meeting\nsend?: send | edit — as event.invite\n(Tinta: tells that person the meeting is cancelled for them; the others are not contacted)",
+        edits: true,
+        run: event_uninvite,
+    },
+    CommandSpec {
+        id: "event.cancelMeeting",
+        label: "Cancel meeting",
+        group: "Appointment/Actions",
+        shortcut: None,
+        params: "id?: number — default: the selected event\nsend?: send | edit — as event.invite\n(Tinta: tells the attendees the meeting is cancelled and removes it from the calendar)",
+        edits: true,
+        run: event_cancel_meeting,
+    },
+    CommandSpec {
+        id: "invite.applyReply",
+        label: "Record answer",
+        group: "Message/Actions",
+        shortcut: None,
+        params: "id?: number — the message holding an attendee's answer (METHOD:REPLY); default the selected message\n(Tinta: sets that attendee's answer on the meeting)",
+        edits: true,
+        run: invite_apply_reply,
+    },
+    CommandSpec {
         id: "event.delete",
         label: "Delete appointment",
         group: "Calendar/Actions",
@@ -1278,6 +1314,7 @@ fn event_json(e: &Event, when: When) -> Value {
         "calendar": e.calendar, "repeat": e.rrule, "repeatUnderstood": e.rrule.is_none() || e.rule().is_some(),
         "timeZone": e.tzid, "timeZoneUnderstood": e.tzid.is_none() || e.zone().is_some(), "reminders": e.reminders,
         "occurrenceOf": e.recurrence_id.map(|d| d.to_string()),
+        "organizer": e.organizer, "attendees": e.attendees.iter().map(|a| json!({"email": a.email, "name": a.name, "status": a.status})).collect::<Vec<_>>(),
     })
 }
 
@@ -1377,6 +1414,21 @@ fn message_select(s: &mut Session, p: &Value) -> Result<Value> {
     s.message = Some(id);
     // Selected even when its text cannot be read back; the reply says so.
     let body = s.store.content(id).map(|c| c.body.clone());
+    // Tinta: opening an attendee's answer to a meeting organised here records it on the meeting.
+    let sender = s.store.message(id)?.from.as_ref().map(|a| a.email.clone());
+    let recorded = s
+        .store
+        .content(id)
+        .ok()
+        .and_then(|c| c.invite.clone())
+        .and_then(|text| ibercorreo_ical::invite(&text).ok())
+        .filter(|inv| inv.method == "REPLY")
+        .map(|inv| apply_reply(s, &inv, sender.as_deref()))
+        .transpose()?
+        .unwrap_or(0);
+    if recorded > 0 {
+        s.status = format!("{recorded} answers recorded on the meeting");
+    }
     let m = s.store.message(id)?;
     let mut v = summary(m);
     if let Some(o) = v.as_object_mut() {
@@ -2119,6 +2171,187 @@ fn remove_meeting(s: &mut Session, inv: &ibercorreo_ical::Invite) -> Result<usiz
     Ok(removed)
 }
 
+/// Write an iTIP message about `event` to its attendees: into the Outbox (`send`) or Drafts (`edit`).
+fn meeting_message(s: &mut Session, p: &Value, event: &Event, method: &str, account: AccountId) -> Result<MessageId> {
+    let mode = match str_param(p, "send")?.map(|r| r.trim().to_ascii_lowercase()) {
+        None => "send".to_string(),
+        Some(r) if matches!(r.as_str(), "send" | "edit") => r,
+        Some(r) => return Err(Error::invalid("send", format!("{r:?}: use send or edit"))),
+    };
+    let me = the_user(s, account);
+    let mut m = Message::new(MessageId(0), s.store.folder_by_role(account, if mode == "send" { FolderRole::Outbox } else { FolderRole::Drafts })?);
+    m.from = Some(me.clone());
+    m.to = event.attendees.iter().map(|a| Address::new(a.name.as_deref(), &a.email)).collect::<Result<Vec<_>>>()?;
+    let prefix = if method == "CANCEL" {
+        "Cancelled"
+    } else if event.sequence > 0 {
+        "Updated invitation"
+    } else {
+        "Invitation"
+    };
+    m.set_subject(&format!("{prefix}: {}", event.summary));
+    let when = event.when.in_zone(event.zone().as_ref(), s.zone());
+    let (start, end) = match when {
+        When::AllDay { start, end } => (start.to_string(), end.to_string()),
+        When::Timed { start, end, .. } => (start.to_string(), end.to_string()),
+    };
+    let mut body = format!("{}\n{start} – {end}\n", event.summary);
+    if !event.location.is_empty() {
+        body.push_str(&format!("{}\n", event.location));
+    }
+    let invite = Some(ibercorreo_ical::itip(event, method, s.now())?);
+    m.set_content(Arc::new(Content { body, rich: None, invite }));
+    m.seen = true;
+    m.date = Some(s.now());
+    let mid = s.store.add_message(m)?;
+    // Proves it can be written before it waits in the Outbox.
+    render(s, mid)?;
+    if mode == "edit" {
+        s.folder = s.store.message(mid)?.folder;
+        s.message = Some(mid);
+        s.view = View::Mail;
+    }
+    Ok(mid)
+}
+
+fn event_invite(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = match u64_param(p, "id")? {
+        Some(id) => EventId(id),
+        None => s.event.ok_or_else(|| Error::invalid("params", "no event is selected; pass id"))?,
+    };
+    let account = match u32_param(p, "account")? {
+        Some(a) => s.store.account(AccountId(a))?.id,
+        None => s.current_account(),
+    };
+    let me = the_user(s, account);
+    let wanted = Address::parse_list(required_str(p, "attendees")?)?;
+    let e = s.store.event(id)?;
+    if e.recurrence_id.is_some() {
+        return Err(Error::invalid("event", "invite to the whole series, not to one changed occurrence"));
+    }
+    if e.organizer.as_deref().is_some_and(|o| !o.eq_ignore_ascii_case(&me.email)) {
+        return Err(Error::invalid("event", "this meeting is organised from another address; send the invitation from that account"));
+    }
+    if e.remote.is_some() && e.organizer.is_none() {
+        return Err(Error::invalid(
+            "event",
+            "this appointment came from a server calendar and may already have attendees there; create the meeting here instead",
+        ));
+    }
+    let mut attendees = e.attendees.clone();
+    let mut added = 0usize;
+    for a in wanted {
+        if a.email.eq_ignore_ascii_case(&me.email) || attendees.iter().any(|x| x.email.eq_ignore_ascii_case(&a.email)) {
+            continue;
+        }
+        attendees.push(ibercorreo_core::calendar::Attendee { email: a.email.clone(), name: a.name.clone(), status: "NEEDS-ACTION".into() });
+        added = added.saturating_add(1);
+    }
+    if attendees.is_empty() {
+        return Err(Error::invalid("attendees", "name at least one address other than your own"));
+    }
+    if attendees.len() > ibercorreo_core::calendar::MAX_ATTENDEES {
+        return Err(Error::invalid("attendees", format!("at most {} people", ibercorreo_core::calendar::MAX_ATTENDEES)));
+    }
+    let resend = !e.attendees.is_empty();
+    let mut meeting = e.clone();
+    meeting.attendees = attendees;
+    meeting.organizer = Some(me.email.clone());
+    meeting.sequence = if resend { meeting.sequence.saturating_add(1) } else { 0 };
+    let mid = meeting_message(s, p, &meeting, "REQUEST", account)?;
+    *s.store.event_mut(id)? = meeting;
+    s.status = format!("Invitation to {} people: sent at the next sync", s.store.event(id)?.attendees.len());
+    Ok(json!({ "id": id.0, "message": mid.0, "added": added, "attendees": s.store.event(id)?.attendees.len() }))
+}
+
+fn event_cancel_meeting(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = match u64_param(p, "id")? {
+        Some(id) => EventId(id),
+        None => s.event.ok_or_else(|| Error::invalid("params", "no event is selected; pass id"))?,
+    };
+    let account = s.current_account();
+    let mut meeting = s.store.event(id)?.clone();
+    let me = the_user(s, account);
+    if meeting.attendees.is_empty() || !meeting.organizer.as_deref().is_some_and(|o| o.eq_ignore_ascii_case(&me.email)) {
+        return Err(Error::invalid("event", "this is not a meeting organised from the open account; use event.delete"));
+    }
+    meeting.sequence = meeting.sequence.saturating_add(1);
+    let mid = meeting_message(s, p, &meeting, "CANCEL", account)?;
+    s.store.remove_event(id)?;
+    s.fix_selection();
+    s.status = "Meeting cancelled: the attendees are told at the next sync".into();
+    Ok(json!({ "id": id.0, "message": mid.0 }))
+}
+
+fn event_uninvite(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = match u64_param(p, "id")? {
+        Some(id) => EventId(id),
+        None => s.event.ok_or_else(|| Error::invalid("params", "no event is selected; pass id"))?,
+    };
+    let account = s.current_account();
+    let me = the_user(s, account);
+    let who = required_str(p, "attendee")?.trim().to_ascii_lowercase();
+    let e = s.store.event(id)?;
+    if !e.organizer.as_deref().is_some_and(|o| o.eq_ignore_ascii_case(&me.email)) {
+        return Err(Error::invalid("event", "this is not a meeting organised from the open account"));
+    }
+    let Some(gone) = e.attendees.iter().find(|a| a.email.eq_ignore_ascii_case(&who)).cloned() else {
+        return Err(Error::invalid("attendee", format!("{who} is not invited to this meeting")));
+    };
+    // The person who goes gets the cancellation; the meeting itself carries on without them.
+    let mut told = e.clone();
+    told.attendees = vec![gone];
+    told.sequence = told.sequence.saturating_add(1);
+    let mid = meeting_message(s, p, &told, "CANCEL", account)?;
+    let e = s.store.event_mut(id)?;
+    e.attendees.retain(|a| !a.email.eq_ignore_ascii_case(&who));
+    if e.attendees.is_empty() {
+        e.organizer = None;
+        e.sequence = 0;
+    }
+    s.status = format!("{who} is told the meeting is cancelled for them at the next sync");
+    Ok(json!({ "id": id.0, "message": mid.0, "attendees": s.store.event(id)?.attendees.len() }))
+}
+
+/// Set the attendees' answers in `inv` (a `REPLY`) on the meetings here that this account
+/// organises. Only the answer of the person who sent the message counts: the ATTENDEE line in
+/// the text is not proof of who wrote it (RFC 6047 §3), so a reply for anyone else is ignored.
+/// Returns how many answers changed.
+fn apply_reply(s: &mut Session, inv: &ibercorreo_ical::Invite, sender: Option<&str>) -> Result<usize> {
+    let Some(sender) = sender else { return Ok(0) };
+    let mut changed = 0usize;
+    for ie in &inv.events {
+        let target = s.store.events().iter().find(|e| e.uid == ie.uid && e.recurrence_id.is_none() && e.organizer.is_some()).map(|e| e.id);
+        let Some(target) = target else { continue };
+        let e = s.store.event_mut(target)?;
+        for who in inv.attendees.iter().filter(|a| a.email.eq_ignore_ascii_case(sender)) {
+            let Some(status) = who.status.as_deref().filter(|st| matches!(*st, "ACCEPTED" | "TENTATIVE" | "DECLINED")) else { continue };
+            if let Some(a) = e.attendees.iter_mut().find(|a| a.email.eq_ignore_ascii_case(&who.email))
+                && a.status != status
+            {
+                a.status = status.to_string();
+                changed = changed.saturating_add(1);
+            }
+        }
+    }
+    Ok(changed)
+}
+
+fn invite_apply_reply(s: &mut Session, p: &Value) -> Result<Value> {
+    let (id, _, inv) = message_invite(s, p)?;
+    if inv.method != "REPLY" {
+        return Err(Error::invalid("message", format!("a {} message is not an answer to an invitation", inv.method)));
+    }
+    let sender = s.store.message(id)?.from.as_ref().map(|a| a.email.clone());
+    let changed = apply_reply(s, &inv, sender.as_deref())?;
+    s.status = if changed > 0 {
+        format!("{changed} answers recorded on the meeting")
+    } else {
+        "No meeting here is waiting for an answer from that sender".into()
+    };
+    Ok(json!({ "id": id.0, "changed": changed }))
+}
+
 fn invite_respond(s: &mut Session, p: &Value) -> Result<Value> {
     let (id, text, inv) = message_invite(s, p)?;
     let (status, verb) = match required_str(p, "response")?.trim().to_ascii_lowercase().as_str() {
@@ -2636,6 +2869,9 @@ fn event_add(s: &mut Session, p: &Value) -> Result<Value> {
             None => Vec::new(),
         },
         remote: None,
+        attendees: Vec::new(),
+        organizer: None,
+        sequence: 0,
     };
     let id = s.store.add_event(e)?;
     s.event = Some(id);

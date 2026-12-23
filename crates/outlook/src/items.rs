@@ -178,6 +178,9 @@ fn event(bag: &Bag, names: &NameMap, zone: Option<&Zone>, key: Option<&str>, bas
         recurrence_id: None,
         reminders,
         remote: None,
+        attendees: Vec::new(),
+        organizer: None,
+        sequence: 0,
     })
 }
 

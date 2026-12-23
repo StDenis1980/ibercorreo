@@ -1994,3 +1994,105 @@ fn a_synced_message_moves_as_the_servers_original() {
     s.apply_sync(bo, Batch { uploaded: vec![(id, Ok(()))], ..Batch::default() });
     assert!(s.store.message(id).is_err() && s.transfer_raw.is_empty());
 }
+
+/// Organising a meeting: the invitation goes to the Outbox, answers come back onto the attendee
+/// list, an update has a higher sequence, and cancelling tells everyone and clears the calendar.
+#[test]
+fn a_meeting_is_organised_updated_answered_and_cancelled() {
+    let mut s = session();
+    let account = s.current_account();
+    let ev =
+        s.run("event.add", &json!({"summary": "Planning", "start": "2026-12-28T10:00", "end": "2026-12-28T11:00"})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.run("event.invite", &json!({"id": ev, "attendees": ""})).is_err(), "nobody named");
+    let v = s.run("event.invite", &json!({"id": ev, "attendees": "Bo <bo@example.net>, cy@example.net"})).unwrap();
+    assert_eq!(v["attendees"], 2);
+    let outbox = s.store.folder_by_role(account, FolderRole::Outbox).unwrap();
+    let sent = s.store.messages_in(outbox).len();
+    assert_eq!(sent, 1);
+    let mid = MessageId(v["message"].as_u64().unwrap());
+    let text = s.store.content(mid).unwrap().invite.clone().unwrap();
+    let inv = ibercorreo_ical::invite(&text).unwrap();
+    assert_eq!((inv.method.as_str(), inv.attendees.len(), inv.sequence), ("REQUEST", 2, 0));
+    assert!(s.outbox(account).iter().any(|o| o.id == mid), "it can be sent");
+
+    // An update with one more person has a higher sequence and asks the same two again.
+    let again = s.run("event.invite", &json!({"id": ev, "attendees": "di@example.net, bo@example.net"})).unwrap();
+    assert_eq!((again["added"].as_u64(), again["attendees"].as_u64()), (Some(1), Some(3)));
+    let inv = ibercorreo_ical::invite(&s.store.content(MessageId(again["message"].as_u64().unwrap())).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!(inv.sequence, 1);
+
+    // Bo's answer, as a REPLY message, lands on the list.
+    let uid = s.store.event(EventId(ev)).unwrap().uid.clone();
+    let reply = format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:20261228T100000Z\r\nATTENDEE;PARTSTAT=DECLINED:mailto:bo@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    );
+    let inbox = s.store.folder_by_role(account, FolderRole::Inbox).unwrap();
+    let mut m = Message::new(MessageId(0), inbox);
+    m.set_subject("Declined: Planning");
+    m.from = Some(ibercorreo_core::Address::new(None, "bo@example.net").unwrap());
+    m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), rich: None, invite: Some(reply) }));
+    let rid = s.store.add_message(m).unwrap();
+    // The same text sent by someone else answers for nobody: the ATTENDEE line proves nothing.
+    let mut forged = Message::new(MessageId(0), inbox);
+    forged.set_subject("Declined: Planning");
+    forged.from = Some(ibercorreo_core::Address::new(None, "mallory@example.org").unwrap());
+    forged.set_content(s.store.content(rid).unwrap());
+    let fid = s.store.add_message(forged).unwrap();
+    assert_eq!(s.run("invite.applyReply", &json!({"id": fid.0})).unwrap()["changed"], 0);
+    s.run("message.select", &json!({"id": fid.0})).unwrap();
+    assert_eq!(s.store.event(EventId(ev)).unwrap().attendees.iter().filter(|a| a.status == "DECLINED").count(), 0, "nothing was recorded");
+    let done = s.run("invite.applyReply", &json!({"id": rid.0})).unwrap();
+    assert_eq!(done["changed"], 1);
+    let status = |s: &Session, who: &str| s.store.event(EventId(ev)).unwrap().attendees.iter().find(|a| a.email == who).map(|a| a.status.clone());
+    assert_eq!(status(&s, "bo@example.net").as_deref(), Some("DECLINED"));
+    assert_eq!(status(&s, "cy@example.net").as_deref(), Some("NEEDS-ACTION"), "the others are still waiting");
+    assert_eq!(s.run("invite.applyReply", &json!({"id": rid.0})).unwrap()["changed"], 0, "applying it twice changes nothing more");
+
+    // Cancelling tells all three and takes the meeting out of the calendar.
+    let c = s.run("event.cancelMeeting", &json!({"id": ev})).unwrap();
+    assert!(s.store.event(EventId(ev)).is_err());
+    let cancel = ibercorreo_ical::invite(&s.store.content(MessageId(c["message"].as_u64().unwrap())).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!((cancel.method.as_str(), cancel.attendees.len()), ("CANCEL", 3));
+    let cancel_id = MessageId(c["message"].as_u64().unwrap());
+    s.run("edit.undo", &Value::Null).unwrap();
+    assert!(s.store.event(EventId(ev)).is_ok(), "undo brings the meeting back");
+    assert!(s.store.message(cancel_id).is_err(), "and the cancellation is gone from the Outbox with it");
+    assert!(s.outbox(account).iter().all(|o| o.id != cancel_id), "so it cannot be sent");
+
+    // An ordinary appointment is no meeting to cancel.
+    let plain = s.run("event.add", &json!({"summary": "Dentist", "start": "2026-12-29T09:00"})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.run("event.cancelMeeting", &json!({"id": plain})).is_err());
+}
+
+/// Opening an attendee's answer records it, and taking someone off a meeting tells only them.
+#[test]
+fn opening_an_answer_records_it_and_a_removed_attendee_is_told_alone() {
+    let mut s = session();
+    let account = s.current_account();
+    let ev = s.run("event.add", &json!({"summary": "Review", "start": "2026-12-28T10:00"})).unwrap()["id"].as_u64().unwrap();
+    s.run("event.invite", &json!({"id": ev, "attendees": "bo@example.net, cy@example.net"})).unwrap();
+    let uid = s.store.event(EventId(ev)).unwrap().uid.clone();
+    let reply = format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:20261228T100000Z\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:cy@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    );
+    let inbox = s.store.folder_by_role(account, FolderRole::Inbox).unwrap();
+    let mut m = Message::new(MessageId(0), inbox);
+    m.set_subject("Accepted: Review");
+    m.from = Some(ibercorreo_core::Address::new(None, "cy@example.net").unwrap());
+    m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), rich: None, invite: Some(reply) }));
+    let rid = s.store.add_message(m).unwrap();
+    s.run("message.select", &json!({"id": rid.0})).unwrap();
+    let who = |s: &Session, e: &str| s.store.event(EventId(ev)).unwrap().attendees.iter().find(|a| a.email == e).map(|a| a.status.clone());
+    assert_eq!(who(&s, "cy@example.net").as_deref(), Some("ACCEPTED"));
+    assert_eq!(who(&s, "bo@example.net").as_deref(), Some("NEEDS-ACTION"));
+
+    assert!(s.run("event.uninvite", &json!({"id": ev, "attendee": "zed@example.net"})).is_err(), "not on the list");
+    let gone = s.run("event.uninvite", &json!({"id": ev, "attendee": "BO@example.net"})).unwrap();
+    let inv = ibercorreo_ical::invite(&s.store.content(MessageId(gone["message"].as_u64().unwrap())).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!(inv.method, "CANCEL");
+    assert_eq!(inv.attendees.iter().map(|a| a.email.as_str()).collect::<Vec<_>>(), ["bo@example.net"], "only the one who goes is told");
+    assert_eq!(s.store.event(EventId(ev)).unwrap().attendees.len(), 1);
+    // The last one gone, it is an ordinary appointment again.
+    s.run("event.uninvite", &json!({"id": ev, "attendee": "cy@example.net"})).unwrap();
+    assert!(s.store.event(EventId(ev)).unwrap().organizer.is_none());
+}

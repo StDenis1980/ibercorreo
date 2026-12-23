@@ -130,8 +130,14 @@ Status: 2026-11-24 · Pick from the top.
     the same event, and the answer (`METHOD:REPLY`) goes to the organizer, sent now, edited first
     or not at all. A cancellation can be removed, a whole series or one day. Checked end to end:
     an invitation sent through Postfix, accepted into a Radicale calendar, the answer delivered.
-    Missing: sending invitations (organizing a meeting: attendees in the appointment form,
-    `REQUEST`/`CANCEL` out, applying `REPLY`s to the attendee list), showing tentative meetings
+    Organizing: the appointment form has an Attendees field (who answered shows under it in words);
+    saving invites the people newly named and tells the ones taken off. Underneath, `event.invite`
+    turns an appointment into a meeting and sends a `REQUEST` (asking again adds people and sends an
+    update with a higher `SEQUENCE`), `event.uninvite` sends a `CANCEL` to one person,
+    `event.cancelMeeting` sends `CANCEL` to all and removes it, and opening an attendee's `REPLY`
+    records the answer on the list (`invite.applyReply` does it by command). Not tried against a real
+    mail client; the others are not told when someone is added or removed.
+    Missing: showing tentative meetings
     differently, `COUNTER` (propose a new time) and `DELEGATED`, conflicts with the calendar shown
     in the strip, the invitation's attendees and organizer kept on the event (a server calendar gets
     the meeting without them), server-side scheduling (CalDAV `schedule-inbox`, RFC 6638), and

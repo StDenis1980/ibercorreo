@@ -267,6 +267,9 @@ pub fn event(v: &Value, calendar: u32) -> Option<Event> {
         recurrence_id: None,
         reminders: Vec::new(),
         remote: None,
+        attendees: Vec::new(),
+        organizer: None,
+        sequence: 0,
     };
     if v.get("isReminderOn").and_then(Value::as_bool).unwrap_or(false) {
         let minutes = v.get("reminderMinutesBeforeStart").and_then(Value::as_i64).unwrap_or(15);
