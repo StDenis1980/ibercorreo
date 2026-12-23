@@ -567,15 +567,21 @@ pub fn conversations(messages: &[&Message]) -> Vec<Vec<usize>> {
     }
     let mut by_ref: HashMap<&str, usize> = HashMap::new();
     let mut by_topic: HashMap<String, usize> = HashMap::new();
+    let mut linked: std::collections::HashSet<usize> = std::collections::HashSet::new();
     for (i, m) in messages.iter().enumerate() {
         if m.message_id.is_some() || !m.references.is_empty() {
             for r in &m.references {
                 if let Some(&j) = by_id.get(r.as_str()) {
                     join(&mut parent, i, j);
+                    linked.insert(i);
                 }
                 // Two answers to a message that is not here (in another folder) are one conversation.
                 match by_ref.get(r.as_str()) {
-                    Some(&j) => join(&mut parent, i, j),
+                    Some(&j) => {
+                        join(&mut parent, i, j);
+                        linked.insert(i);
+                        linked.insert(j);
+                    }
                     None => {
                         by_ref.insert(r.as_str(), i);
                     }
@@ -588,6 +594,16 @@ pub fn conversations(messages: &[&Message]) -> Vec<Vec<usize>> {
                     by_topic.insert(topic, i);
                 }
             }
+        }
+    }
+    // An answer whose start is not among the messages (mail kept before the headers were read has
+    // no id to name) joins the old mail with its subject; a message that answers nothing never does.
+    for (i, m) in messages.iter().enumerate() {
+        if !m.references.is_empty()
+            && !linked.contains(&i)
+            && let Some(&j) = conversation_topic(&m.subject).and_then(|t| by_topic.get(&t))
+        {
+            join(&mut parent, i, j);
         }
     }
     let mut groups: Vec<Vec<usize>> = Vec::new();
@@ -974,6 +990,18 @@ mod thread_header_conversation_tests {
         let all =
             [msg(1, "Plan", Some("r1"), &["root"]), msg(2, "Plan (new title)", Some("r2"), &["root", "r1"]), msg(3, "Otro asunto", Some("o1"), &[])];
         assert_eq!(ids(&all), [vec![1, 2], vec![3]], "two answers to a message that is not here belong together");
+    }
+
+    #[test]
+    fn an_answer_to_mail_kept_without_headers_stays_with_it_but_new_mail_does_not_join_it() {
+        let all = [
+            msg(1, "Plan de obra", None, &[]),
+            msg(2, "Re: Plan de obra", Some("n1@x"), &["old-start@x"]),
+            msg(3, "Plan de obra", Some("n2@y"), &[]),
+        ];
+        assert_eq!(ids(&all), [vec![1, 2], vec![3]], "the reply is not cut off from the old mail; unrelated new mail stays apart");
+        let answered = [msg(1, "Plan", None, &[]), msg(2, "Re: Plan", Some("a"), &["x"]), msg(3, "Re: Plan", Some("b"), &["a"])];
+        assert_eq!(ids(&answered), [vec![1, 2, 3]], "a later answer follows through the reply");
     }
 
     #[test]
