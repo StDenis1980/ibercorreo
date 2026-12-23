@@ -94,7 +94,7 @@
 	Mobile	Мобільний
 	Mon	Пн
 	Month	Місяць
-	Name	Ім'я
+	Name	Ім’я
 	Never	Ніколи
 	New Appointment	Нова зустріч
 	New contact	Новий контакт
@@ -131,7 +131,7 @@
 	Reply All	Відповісти всім
 	Results for “{query}”	Результати для «{query}»
 	Right-click a folder: Add to Favorites	Клацніть папку правою кнопкою: Додати до вибраного
-	Same as this computer ({zone})	Як на цьому комп'ютері ({zone})
+	Same as this computer ({zone})	Як на цьому комп’ютері ({zone})
 	Sat	Сб
 	Save	Зберегти
 	Save and Send/Receive	Зберегти й надіслати/отримати
@@ -161,7 +161,7 @@
 	Show formatted	Показати з форматуванням
 	Sign in on {provider}'s own page in your browser (OAuth 2.0): no password is kept here	Вхід на сторінці {provider} у браузері (OAuth 2.0): пароль тут не зберігається
 	Sign in with	Спосіб входу
-	Sign-in name	Ім'я для входу
+	Sign-in name	Ім’я для входу
 	Signature	Підпис
 	Signed in with {name}	Вхід через {name} виконано
 	Snooze all 5 minutes	Відкласти всі на 5 хвилин
@@ -193,8 +193,8 @@
 	Work	Робочий
 	Work Week	Робочий тиждень
 	You have {status} it	Ваша відповідь: {status}
-	Your name	Ваше ім'я
-	Your name\nCompany · phone	Ваше ім'я\nКомпанія · телефон
+	Your name	Ваше ім’я
+	Your name\nCompany · phone	Ваше ім’я\nКомпанія · телефон
 	accepted	прийнято
 	answered	відповідь надано
 	declined	відхилено
@@ -204,7 +204,7 @@
 	kept in the system's credential store	зберігається у сховищі облікових даних системи
 	now	зараз
 	one or more, comma-separated	одна або кілька, через кому
-	optional	необов'язково
+	optional	необов’язково
 	repeats	повторюється
 	shown to recipients	бачать одержувачі
 	tentatively accepted	прийнято попередньо
@@ -296,7 +296,7 @@
 	From GNOME Settings	З Налаштувань GNOME
 	Choose an account…	Виберіть обліковий запис…
 	GNOME Settings ({account})	Налаштування GNOME ({account})
-	Unlink	Від'єднати
+	Unlink	Від’єднати
 	Sign in with a password or in the browser instead	Натомість входити з паролем або в браузері
 	Signed in through GNOME Settings ({account})	Вхід через Налаштування GNOME ({account})
 	Sign in to the calendars as the mail does	Входити до календарів так само, як до пошти
@@ -437,7 +437,7 @@
 	No file picker on this system: drop the files on the window instead	У цій системі немає вікна вибору файлів: перетягніть файли на вікно
 	{count} files, {size}	Файлів: {count}, {size}
 	Attached {name}	Вкладено {name}
-	Some attachments are not kept on this computer and were left out	Деяких вкладень немає на цьому комп'ютері, тож їх не додано
+	Some attachments are not kept on this computer and were left out	Деяких вкладень немає на цьому комп’ютері, тож їх не додано
 # Tinta: asking before opening a deceptive link
 	Open this link?	Відкрити це посилання?
 	The text of this link names one site, but it goes to another address. Open it only if you trust the sender.	Текст цього посилання називає один сайт, але веде воно на іншу адресу. Відкривайте його, лише якщо довіряєте відправникові.
@@ -511,3 +511,4 @@
 	no answer yet	відповіді ще немає
 	Delete conversation	Видалити розмову
 	Archive conversation	Архівувати розмову
+	Updating the search index…	Оновлення індексу пошуку…
