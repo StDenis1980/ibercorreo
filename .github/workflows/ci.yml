@@ -8,6 +8,11 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+  # macOS runners are scarce: GitHub left PR builds queued for half an hour and cancelled them.
+  # macOS therefore builds once a night on main and on demand (Actions > CI > Run workflow),
+  # not on every pull request. A red nightly run emails the person who last changed this file.
+  schedule:
+    - cron: '17 2 * * *'
 
 permissions:
   contents: read
@@ -54,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
+        os: ${{ fromJSON(contains('schedule workflow_dispatch', github.event_name) && '["windows-2025","macos-15"]' || '["windows-2025"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
