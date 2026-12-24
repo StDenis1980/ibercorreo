@@ -10,7 +10,9 @@ Status: 2026-11-24 · Pick from the top.
    needs verification and a security assessment before anyone but test users can sign in).
    Several accounts sit side by side, each with its own folders, Send/Receive and IDLE watch
    (M3.3); choosing Google or Microsoft (or typing their address) fills in the servers; a folder
-   with more than 500 new messages keeps downloading until it is complete. Calendars and contacts
+   with more than 500 new messages keeps downloading until it is complete; an account's first
+   Send/Receive (over IMAP, Microsoft Graph or Exchange) brings its Inbox alone and the other folders
+   follow at once, so a big account's Inbox does not look empty while everything downloads (#91). Calendars and contacts
    sync with one account's server at a time. The folder pane has Favorites, folding accounts and
    a tree of subfolders, as Outlook's does, its folds kept after a restart; each account has its own signature, compose has Bcc, and the
    status bar shows sync progress; All Inboxes shows every account's Inbox together (M3.4). Moving mail between

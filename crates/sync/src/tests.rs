@@ -830,3 +830,68 @@ a4 OK listed
     assert!(matches!(batch.sources.first(), Some((MessageId(1), Ok(raw))) if !raw.is_empty()), "{:?}", batch.sources);
     assert!(matches!(batch.sources.get(1), Some((MessageId(2), Err(_)))), "a different UIDVALIDITY is not the same message");
 }
+
+mod first_sync_of_server_mail {
+    use super::*;
+    use crate::server_mail::{Listed, MailServer};
+
+    /// A server (Microsoft Graph or Exchange) with three folders and one message in each,
+    /// that counts which folders were listed.
+    #[derive(Default)]
+    struct Fake {
+        listed: Vec<String>,
+    }
+
+    impl MailServer for Fake {
+        fn name(&self) -> &'static str {
+            "fake"
+        }
+        fn folders(&mut self, _max: usize) -> ibercorreo_dav::Result<Vec<ibercorreo_imap::Mailbox>> {
+            let b = |raw: &str, attrs: &[&str]| ibercorreo_imap::Mailbox {
+                raw: raw.into(),
+                name: raw.into(),
+                delimiter: None,
+                attributes: attrs.iter().map(|a| a.to_string()).collect(),
+            };
+            // The Inbox is listed last, as Gmail does.
+            Ok(vec![b("work", &[]), b("sent-id", &["\\Sent"]), b("inbox-id", &["\\Inbox"])])
+        }
+        fn list(&mut self, folder: &str) -> ibercorreo_dav::Result<Vec<Listed>> {
+            self.listed.push(folder.into());
+            Ok(vec![Listed { id: format!("{folder}-1"), flags: Vec::new(), received: None }])
+        }
+        fn fetch(&mut self, _id: &str) -> ibercorreo_dav::Result<Vec<u8>> {
+            Ok(b"From: a@example.org\r\nSubject: s\r\n\r\nhi\r\n".to_vec())
+        }
+        fn header(&mut self, id: &str) -> ibercorreo_dav::Result<Vec<u8>> {
+            self.fetch(id)
+        }
+        fn set_flags(&mut self, _id: &str, _seen: bool, _flagged: bool) -> ibercorreo_dav::Result<()> {
+            Ok(())
+        }
+        fn move_to(&mut self, _id: &str, _folder: &str) -> ibercorreo_dav::Result<()> {
+            Ok(())
+        }
+        fn delete(&mut self, _id: &str) -> ibercorreo_dav::Result<()> {
+            Ok(())
+        }
+        fn send(&mut self, _raw: &[u8]) -> ibercorreo_dav::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_first_sync_of_graph_or_exchange_mail_brings_the_inbox_alone_and_says_folders_are_left() {
+        let mut server = Fake::default();
+        let limits = Limits { inbox_only: true, ..Limits::default() };
+        let batch = crate::server_mail::run_with(&mut server, &State::default(), &limits, &mut |_| {}).unwrap();
+        assert_eq!(server.listed, ["inbox-id"], "only the Inbox is read, though the server lists it last");
+        assert_eq!((batch.folders.len(), batch.folders_left, batch.listed_all), (1, 2, false));
+
+        // Later syncs read every folder, the Inbox first.
+        let mut server = Fake::default();
+        let batch = crate::server_mail::run_with(&mut server, &State::default(), &Limits::default(), &mut |_| {}).unwrap();
+        assert_eq!(server.listed.first().map(String::as_str), Some("inbox-id"));
+        assert_eq!((server.listed.len(), batch.folders_left), (3, 0));
+    }
+}
