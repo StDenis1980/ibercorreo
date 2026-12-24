@@ -131,7 +131,7 @@ pub fn store(today: Date) -> Result<Store> {
         m.set_subject(subject);
         m.date = Some(DateTime::new(today.add_days(-days_ago)?, 7, 15, 0)?);
         let rich = ibercorreo_mime::html::to_rich(html);
-        m.set_content(Arc::new(Content { body: rich.to_text(), rich: Some(rich), invite: None }));
+        m.set_content(Arc::new(Content { body: rich.to_text(), rich: Some(rich), invite: None, ..Content::default() }));
         m.seen = role != FolderRole::Inbox;
         s.add_message(m)?;
     }
@@ -153,7 +153,7 @@ ORGANIZER;CN=Marta Iglesias:mailto:marta@example.es\r\n\
 ATTENDEE;CN=Denys;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:denys@example.com\r\n\
 ATTENDEE;CN=Rui Carvalho;PARTSTAT=ACCEPTED:mailto:rui@example.pt\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
     ));
-    m.set_content(Arc::new(Content { body: body.into(), rich: None, invite }));
+    m.set_content(Arc::new(Content { body: body.into(), rich: None, invite, ..Content::default() }));
     s.add_message(m)?;
     let mut m = Message::new(MessageId(0), sent);
     m.from = Some(addr("Denys <denys@example.com>")?);

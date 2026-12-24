@@ -288,7 +288,7 @@ pub(crate) fn build(raw: &Raw, id: MessageId, folder: FolderId) -> Result<Messag
     };
     let body = clamp_text(&body.replace("\r\n", "\n"), ibercorreo_mime::MAX_BODY_BYTES).to_string();
     m.attachments = raw.attachments.iter().take(MAX_ATTACHMENTS).map(|a| attachment(a, p.codepage)).collect();
-    m.set_content(Arc::new(Content { body, rich, invite: None }));
+    m.set_content(Arc::new(Content { body, rich, invite: None, ids: Default::default() }));
     Ok(m)
 }
 

@@ -80,7 +80,7 @@ fn the_formatted_body_and_an_invitation_are_alternatives() {
         remote_images: 0,
     };
     let invite = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n";
-    let content = Content { body: "Hola equipo\n\nla agenda".into(), rich: Some(rich), invite: Some(invite.into()) };
+    let content = Content { body: "Hola equipo\n\nla agenda".into(), rich: Some(rich), invite: Some(invite.into()), ..Content::default() };
     let raw = archived(&m, &content);
     let parts: Vec<&str> = raw.split("--=_tinta_correo_9").collect();
     assert_eq!(parts.len(), 5, "preamble, three parts, end: {raw}");

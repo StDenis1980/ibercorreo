@@ -2030,7 +2030,7 @@ fn a_meeting_is_organised_updated_answered_and_cancelled() {
     let mut m = Message::new(MessageId(0), inbox);
     m.set_subject("Declined: Planning");
     m.from = Some(ibercorreo_core::Address::new(None, "bo@example.net").unwrap());
-    m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), rich: None, invite: Some(reply) }));
+    m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), invite: Some(reply), ..Default::default() }));
     let rid = s.store.add_message(m).unwrap();
     // The same text sent by someone else answers for nobody: the ATTENDEE line proves nothing.
     let mut forged = Message::new(MessageId(0), inbox);
@@ -2079,7 +2079,7 @@ fn opening_an_answer_records_it_and_a_removed_attendee_is_told_alone() {
     let mut m = Message::new(MessageId(0), inbox);
     m.set_subject("Accepted: Review");
     m.from = Some(ibercorreo_core::Address::new(None, "cy@example.net").unwrap());
-    m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), rich: None, invite: Some(reply) }));
+    m.set_content(Arc::new(ibercorreo_core::mail::Content { body: String::new(), invite: Some(reply), ..Default::default() }));
     let rid = s.store.add_message(m).unwrap();
     s.run("message.select", &json!({"id": rid.0})).unwrap();
     let who = |s: &Session, e: &str| s.store.event(EventId(ev)).unwrap().attendees.iter().find(|a| a.email == e).map(|a| a.status.clone());
@@ -2172,8 +2172,9 @@ fn mail_that_only_shares_a_subject_is_not_one_conversation_and_a_reply_joins_wha
     let add = |s: &mut Session, subject: &str, mid: &str, refs: &[&str]| {
         let mut m = Message::new(MessageId(0), inbox);
         m.set_subject(subject);
-        m.message_id = Some(mid.into());
-        m.references = refs.iter().map(|r| r.to_string()).collect();
+        let ids = ibercorreo_core::mail::ThreadIds { message_id: Some(mid.into()), references: refs.iter().map(|r| r.to_string()).collect() };
+        m.set_thread(&ids);
+        m.set_content(Arc::new(ibercorreo_core::mail::Content { ids, ..Default::default() }));
         m.date = Some(s.now());
         s.store.add_message(m).unwrap()
     };
@@ -2192,5 +2193,10 @@ fn mail_that_only_shares_a_subject_is_not_one_conversation_and_a_reply_joins_wha
     // A reply drafted here names what it answers, so the draft joins that conversation.
     let d = s.run("message.reply", &json!({"id": theirs.0})).unwrap();
     let draft = s.store.message(MessageId(d["id"].as_u64().unwrap())).unwrap();
-    assert_eq!(draft.references, ["f2@b.example"]);
+    assert_eq!(draft.ref_keys, [ibercorreo_core::mail::id_key("f2@b.example")]);
+    assert_eq!(
+        s.store.content(draft.id).unwrap().ids.references,
+        ["f2@b.example"],
+        "the id itself goes with the text, for the header it will be sent with"
+    );
 }

@@ -1657,9 +1657,9 @@ struct DraftParts<'a> {
     body: &'a str,
     signed: bool,
     quoted: &'a str,
-    /// The message a reply answers: the draft then names it and what it answered, so mail
+    /// The ids a reply answers (what the message answered, then its own id): the draft then names them, so mail
     /// programs thread the two.
-    answering: Option<&'a Message>,
+    answering: Option<&'a [String]>,
 }
 
 fn new_draft(s: &mut Session, account: AccountId, d: DraftParts<'_>) -> Result<Value> {
@@ -1673,14 +1673,16 @@ fn new_draft(s: &mut Session, account: AccountId, d: DraftParts<'_>) -> Result<V
     m.cc = d.cc;
     m.bcc = d.bcc;
     m.set_subject(d.subject);
-    if let Some(orig) = d.answering {
-        m.references = orig.references.iter().cloned().chain(orig.message_id.clone()).collect();
-        if m.references.len() > ibercorreo_core::mail::MAX_REFERENCES {
-            m.references.drain(1..m.references.len() - (ibercorreo_core::mail::MAX_REFERENCES - 1));
+    let mut ids = ibercorreo_core::mail::ThreadIds::default();
+    if let Some(answered) = d.answering {
+        ids.references = answered.to_vec();
+        if ids.references.len() > ibercorreo_core::mail::MAX_REFERENCES {
+            ids.references.drain(1..ids.references.len() - (ibercorreo_core::mail::MAX_REFERENCES - 1));
         }
+        m.set_thread(&ids);
     }
     let body = ibercorreo_core::clamp_text(&body, ibercorreo_mime::MAX_BODY_BYTES).to_string();
-    m.set_content(Arc::new(Content { body, ..Content::default() }));
+    m.set_content(Arc::new(Content { body, ids, ..Content::default() }));
     m.seen = true;
     m.date = Some(s.now());
     let id = s.store.add_message(m)?;
@@ -1843,10 +1845,14 @@ fn reply(s: &mut Session, p: &Value, all: bool) -> Result<Value> {
     }
     let subject = prefixed("Re", &orig.subject);
     let body = str_param(p, "body")?.unwrap_or("");
+    let answered: Vec<String> = {
+        let c = s.store.content(id)?;
+        c.ids.references.iter().cloned().chain(c.ids.message_id.clone()).collect()
+    };
     new_draft(
         s,
         account,
-        DraftParts { to, cc, bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text), answering: Some(&orig) },
+        DraftParts { to, cc, bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text), answering: Some(&answered) },
     )
 }
 
@@ -2315,7 +2321,7 @@ fn meeting_message(s: &mut Session, p: &Value, event: &Event, method: &str, acco
         body.push_str(&format!("{}\n", event.location));
     }
     let invite = Some(ibercorreo_ical::itip(event, method, s.now())?);
-    m.set_content(Arc::new(Content { body, rich: None, invite }));
+    m.set_content(Arc::new(Content { body, rich: None, invite, ..Content::default() }));
     m.seen = true;
     m.date = Some(s.now());
     let mid = s.store.add_message(m)?;
@@ -2501,7 +2507,7 @@ fn invite_respond(s: &mut Session, p: &Value) -> Result<Value> {
         let summary = inv.events.first().map(|e| e.summary.as_str()).unwrap_or("");
         m.set_subject(&format!("{verb}: {summary}"));
         let invite = Some(ibercorreo_ical::reply(&text, &me, status, &comment, s.now())?);
-        m.set_content(Arc::new(Content { body: comment.clone(), rich: None, invite }));
+        m.set_content(Arc::new(Content { body: comment.clone(), rich: None, invite, ..Content::default() }));
         m.seen = true;
         m.date = Some(s.now());
         let mid = s.store.add_message(m)?;
