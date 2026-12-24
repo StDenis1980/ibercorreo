@@ -443,6 +443,9 @@ pub struct Envelope {
     pub date: Option<DateTime>,
     /// `<id@host>`; one that is not plain ASCII is left out.
     pub message_id: Option<String>,
+    /// The ids it answers, oldest first (`References`, then `In-Reply-To`), each with or without
+    /// angle brackets; they thread the message when only its header came.
+    pub references: Vec<String>,
 }
 
 /// The header of a message from its [`Envelope`], as RFC 5322 text that ends with the empty
@@ -467,6 +470,13 @@ pub fn envelope_header(e: &Envelope) -> Vec<u8> {
     }
     if let Some(id) = e.message_id.as_deref().map(str::trim).filter(|id| id.len() <= 998 && id.bytes().all(|b| b.is_ascii_graphic())) {
         header(&mut s, "Message-ID", id);
+    }
+    let refs: Vec<String> =
+        e.references.iter().filter_map(|r| ibercorreo_core::mail::clean_message_id(r)).take(ibercorreo_core::mail::MAX_REFERENCES).collect();
+    if let Some(parent) = refs.last() {
+        header(&mut s, "In-Reply-To", &format!("<{}>", parent.replace(['<', '>'], "")));
+        let all: Vec<String> = refs.iter().map(|r| format!("<{}>", r.replace(['<', '>'], ""))).collect();
+        header(&mut s, "References", &all.join("\r\n "));
     }
     s.push_str("\r\n");
     s.into_bytes()
@@ -749,6 +759,22 @@ Content-Type: multipart/alternative; boundary=\"a\"\r\n\r\n--a\r\nContent-Type: 
     }
 
     #[test]
+    fn an_envelope_that_answers_mail_threads_when_only_its_header_came() {
+        let e = Envelope {
+            to: vec![Address::new(None, "you@example.org").unwrap()],
+            subject: "Re: Plan".into(),
+            message_id: Some("<c@example.org>".into()),
+            references: vec!["<a@example.org>".into(), "b@example.org".into(), "bad id\r\nBcc: evil@example.org".into()],
+            ..Envelope::default()
+        };
+        let raw = envelope_header(&e);
+        assert!(String::from_utf8_lossy(&raw).lines().all(|l| !l.starts_with("Bcc:")), "an id cannot start a header");
+        let m = parse(&raw, MessageId(1), FolderId(0)).unwrap();
+        assert_eq!(m.message_id.as_deref(), Some("c@example.org"));
+        assert_eq!(&m.references[..2], ["a@example.org", "b@example.org"]);
+    }
+
+    #[test]
     fn an_envelope_becomes_a_header_that_parses_back() {
         let e = Envelope {
             from: Some(Address::new(Some("Марта"), "marta@example.org").unwrap()),
@@ -757,6 +783,7 @@ Content-Type: multipart/alternative; boundary=\"a\"\r\n\r\n--a\r\nContent-Type: 
             subject: "Presupuesto\r\nBcc: evil@example.org ✓".into(),
             date: DateTime::parse("2025-03-11T09:19:00").ok().map(|(d, _)| d),
             message_id: Some("<bad id>".into()),
+            references: Vec::new(),
         };
         let raw = envelope_header(&e);
         let text = String::from_utf8(raw.clone()).unwrap();

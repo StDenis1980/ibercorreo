@@ -94,7 +94,7 @@ pub fn folders<H: Http>(g: &mut Graph<H>, max: usize) -> Result<Vec<Mailbox>> {
 }
 
 /// The fields read for a message's header.
-const HEADER_FIELDS: &str = "$select=subject,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,internetMessageId";
+const HEADER_FIELDS: &str = "$select=subject,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,internetMessageId,internetMessageHeaders";
 /// Most recipients put in a header built from Graph's fields.
 const MAX_RECIPIENTS: usize = 500;
 
@@ -124,7 +124,29 @@ pub(crate) fn header(v: &Value) -> Vec<u8> {
         subject: text(v, "subject").unwrap_or_default().to_string(),
         date: utc(v, "sentDateTime").or_else(|| utc(v, "receivedDateTime")),
         message_id: text(v, "internetMessageId").map(str::to_string),
+        references: references(v),
     })
+}
+
+/// The ids a message answers, from its `internetMessageHeaders` (`References`, then `In-Reply-To`).
+fn references(v: &Value) -> Vec<String> {
+    let Some(headers) = v.get("internetMessageHeaders").and_then(Value::as_array) else { return Vec::new() };
+    let named = |name: &str| -> Vec<String> {
+        headers
+            .iter()
+            .filter(|h| text(h, "name").is_some_and(|n| n.eq_ignore_ascii_case(name)))
+            .filter_map(|h| text(h, "value"))
+            .flat_map(str::split_whitespace)
+            .map(str::to_string)
+            .collect()
+    };
+    let mut ids = named("References");
+    for id in named("In-Reply-To") {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids
 }
 
 /// A listed message's id, its flags as IMAP spells them and when it arrived.
@@ -208,3 +230,26 @@ pub fn send<H: Http>(g: &mut Graph<H>, mail: &[Outgoing]) -> Vec<Sent> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod thread_tests {
+    use super::*;
+
+    #[test]
+    fn a_graph_header_carries_what_the_message_answers() {
+        let v = json!({
+            "subject": "Re: Plan",
+            "internetMessageId": "<c@example.org>",
+            "internetMessageHeaders": [
+                { "name": "References", "value": "<a@example.org> <b@example.org>" },
+                { "name": "in-reply-to", "value": "<b@example.org>" },
+                { "name": "X-Other", "value": "<z@example.org>" }
+            ]
+        });
+        let m = ibercorreo_mime::parse(&header(&v), ibercorreo_core::MessageId(1), ibercorreo_core::FolderId(0)).unwrap();
+        assert_eq!(m.message_id.as_deref(), Some("c@example.org"));
+        assert_eq!(m.references, ["a@example.org", "b@example.org"], "only the two headers, each id once");
+        let none = ibercorreo_mime::parse(&header(&json!({ "subject": "s" })), ibercorreo_core::MessageId(2), ibercorreo_core::FolderId(0)).unwrap();
+        assert!(none.references.is_empty());
+    }
+}

@@ -562,7 +562,13 @@ pub fn conversations(messages: &[&Message]) -> Vec<Vec<usize>> {
     let mut by_id: HashMap<&str, usize> = HashMap::new();
     for (i, m) in messages.iter().enumerate() {
         if let Some(id) = m.message_id.as_deref() {
-            by_id.entry(id).or_insert(i);
+            // Copies of one message (the same id in two folders, or filed twice) are one conversation.
+            match by_id.get(id) {
+                Some(&j) => join(&mut parent, i, j),
+                None => {
+                    by_id.insert(id, i);
+                }
+            }
         }
     }
     let mut by_ref: HashMap<&str, usize> = HashMap::new();
@@ -990,6 +996,12 @@ mod thread_header_conversation_tests {
         let all =
             [msg(1, "Plan", Some("r1"), &["root"]), msg(2, "Plan (new title)", Some("r2"), &["root", "r1"]), msg(3, "Otro asunto", Some("o1"), &[])];
         assert_eq!(ids(&all), [vec![1, 2], vec![3]], "two answers to a message that is not here belong together");
+    }
+
+    #[test]
+    fn copies_of_one_message_are_one_conversation() {
+        let all = [msg(1, "Factura", Some("same@x"), &[]), msg(2, "Factura", Some("other@y"), &[]), msg(3, "Factura", Some("same@x"), &[])];
+        assert_eq!(ids(&all), [vec![1, 3], vec![2]]);
     }
 
     #[test]
