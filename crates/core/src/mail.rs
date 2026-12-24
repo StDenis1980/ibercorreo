@@ -505,6 +505,124 @@ pub struct Message {
     /// text is downloaded when the person opens it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub partial: bool,
+    /// Tinta: its `Message-ID`, without the angle brackets. `None` for mail kept before this was
+    /// read, and for a message written here that has not been sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message_id: Option<String>,
+    /// Tinta: the `Message-ID`s it answers (`References`, then `In-Reply-To` if that is not among
+    /// them), oldest first, at most [`MAX_REFERENCES`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<String>,
+}
+
+/// Most `References` kept for a message (the newest ones, as the oldest is the thread's root: the
+/// first is kept too).
+pub const MAX_REFERENCES: usize = 20;
+/// Longest message id kept, in bytes.
+pub const MAX_MESSAGE_ID_LEN: usize = 255;
+
+/// A `Message-ID` as kept: no angle brackets or spaces, at most [`MAX_MESSAGE_ID_LEN`] bytes;
+/// `None` when nothing is left.
+pub fn clean_message_id(raw: &str) -> Option<String> {
+    let id: String = raw.trim().trim_start_matches('<').trim_end_matches('>').chars().filter(|c| !c.is_control() && !c.is_whitespace()).collect();
+    let id = clamp_text(&id, MAX_MESSAGE_ID_LEN).to_string();
+    (!id.is_empty()).then_some(id)
+}
+
+/// The messages grouped into conversations, by the indexes in `messages` (which is not reordered):
+/// each group in the order of `messages`, the groups in the order of their first member.
+///
+/// A message that carries `Message-ID` or `References` is joined only to the messages it is linked
+/// with by those headers: one answers the other, or both answer the same message. Its subject does
+/// not join it to anything, so unrelated mail called "Factura" stays apart. A message with no such
+/// headers (mail kept before they were read) is joined by its subject, as before, to others
+/// without them ([`conversation_topic`]), and one with no subject is alone.
+pub fn conversations(messages: &[&Message]) -> Vec<Vec<usize>> {
+    use std::collections::HashMap;
+    fn find(parent: &mut [usize], mut i: usize) -> usize {
+        while parent.get(i).is_some_and(|&p| p != i) {
+            let p = parent.get(i).copied().unwrap_or(i);
+            let up = parent.get(p).copied().unwrap_or(p);
+            if let Some(slot) = parent.get_mut(i) {
+                *slot = up;
+            }
+            i = up;
+        }
+        i
+    }
+    let mut parent: Vec<usize> = (0..messages.len()).collect();
+    let join = |parent: &mut Vec<usize>, a: usize, b: usize| {
+        let (ra, rb) = (find(parent, a), find(parent, b));
+        if ra != rb
+            && let Some(slot) = parent.get_mut(ra.max(rb))
+        {
+            *slot = ra.min(rb);
+        }
+    };
+    let mut by_id: HashMap<&str, usize> = HashMap::new();
+    for (i, m) in messages.iter().enumerate() {
+        if let Some(id) = m.message_id.as_deref() {
+            by_id.entry(id).or_insert(i);
+        }
+    }
+    let mut by_ref: HashMap<&str, usize> = HashMap::new();
+    let mut by_topic: HashMap<String, usize> = HashMap::new();
+    let mut linked: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    for (i, m) in messages.iter().enumerate() {
+        if m.message_id.is_some() || !m.references.is_empty() {
+            for r in &m.references {
+                if let Some(&j) = by_id.get(r.as_str()) {
+                    join(&mut parent, i, j);
+                    linked.insert(i);
+                }
+                // Two answers to a message that is not here (in another folder) are one conversation.
+                match by_ref.get(r.as_str()) {
+                    Some(&j) => {
+                        join(&mut parent, i, j);
+                        linked.insert(i);
+                        linked.insert(j);
+                    }
+                    None => {
+                        by_ref.insert(r.as_str(), i);
+                    }
+                }
+            }
+        } else if let Some(topic) = conversation_topic(&m.subject) {
+            match by_topic.get(&topic) {
+                Some(&j) => join(&mut parent, i, j),
+                None => {
+                    by_topic.insert(topic, i);
+                }
+            }
+        }
+    }
+    // An answer whose start is not among the messages (mail kept before the headers were read has
+    // no id to name) joins the old mail with its subject; a message that answers nothing never does.
+    for (i, m) in messages.iter().enumerate() {
+        if !m.references.is_empty()
+            && !linked.contains(&i)
+            && let Some(&j) = conversation_topic(&m.subject).and_then(|t| by_topic.get(&t))
+        {
+            join(&mut parent, i, j);
+        }
+    }
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut at: HashMap<usize, usize> = HashMap::new();
+    for i in 0..messages.len() {
+        let root = find(&mut parent, i);
+        match at.get(&root) {
+            Some(&g) => {
+                if let Some(group) = groups.get_mut(g) {
+                    group.push(i);
+                }
+            }
+            None => {
+                at.insert(root, groups.len());
+                groups.push(vec![i]);
+            }
+        }
+    }
+    groups
 }
 
 /// Tinta: a colour category, as mail programs offer them: a name and one of [`CATEGORY_COLORS`].
@@ -561,6 +679,8 @@ impl Message {
             remote: None,
             categories: Vec::new(),
             partial: false,
+            message_id: None,
+            references: Vec::new(),
         }
     }
 
@@ -839,5 +959,54 @@ mod conversation_tests {
         assert_eq!(t("   "), None);
         assert!(t(&"Re: ".repeat(1000)).is_some(), "bounded: past 32 prefixes the rest is the topic");
         assert_eq!(t("Re: Ünïcödé ✓").as_deref(), Some("ünïcödé ✓"));
+    }
+}
+
+#[cfg(test)]
+mod thread_header_conversation_tests {
+    use super::*;
+    use crate::FolderId;
+
+    fn msg(id: u64, subject: &str, mid: Option<&str>, refs: &[&str]) -> Message {
+        let mut m = Message::new(MessageId(id), FolderId(0));
+        m.set_subject(subject);
+        m.message_id = mid.map(String::from);
+        m.references = refs.iter().map(|r| r.to_string()).collect();
+        m
+    }
+    fn ids(all: &[Message]) -> Vec<Vec<u64>> {
+        let refs: Vec<&Message> = all.iter().collect();
+        conversations(&refs).into_iter().map(|g| g.into_iter().map(|i| all[i].id.0).collect()).collect()
+    }
+
+    #[test]
+    fn the_same_subject_from_unrelated_people_is_not_one_conversation() {
+        let all = [msg(1, "Factura", Some("a@x"), &[]), msg(2, "Factura", Some("b@y"), &[]), msg(3, "Re: Factura", Some("c@x"), &["a@x"])];
+        assert_eq!(ids(&all), [vec![1, 3], vec![2]]);
+    }
+
+    #[test]
+    fn answers_join_by_their_references_even_when_the_subject_changed_or_the_start_is_missing() {
+        let all =
+            [msg(1, "Plan", Some("r1"), &["root"]), msg(2, "Plan (new title)", Some("r2"), &["root", "r1"]), msg(3, "Otro asunto", Some("o1"), &[])];
+        assert_eq!(ids(&all), [vec![1, 2], vec![3]], "two answers to a message that is not here belong together");
+    }
+
+    #[test]
+    fn an_answer_to_mail_kept_without_headers_stays_with_it_but_new_mail_does_not_join_it() {
+        let all = [
+            msg(1, "Plan de obra", None, &[]),
+            msg(2, "Re: Plan de obra", Some("n1@x"), &["old-start@x"]),
+            msg(3, "Plan de obra", Some("n2@y"), &[]),
+        ];
+        assert_eq!(ids(&all), [vec![1, 2], vec![3]], "the reply is not cut off from the old mail; unrelated new mail stays apart");
+        let answered = [msg(1, "Plan", None, &[]), msg(2, "Re: Plan", Some("a"), &["x"]), msg(3, "Re: Plan", Some("b"), &["a"])];
+        assert_eq!(ids(&answered), [vec![1, 2, 3]], "a later answer follows through the reply");
+    }
+
+    #[test]
+    fn mail_without_the_headers_still_groups_by_subject_and_never_joins_mail_with_them() {
+        let all = [msg(1, "Re: Budget", None, &[]), msg(2, "Budget", None, &[]), msg(3, "Budget", Some("n@x"), &[]), msg(4, "", None, &[])];
+        assert_eq!(ids(&all), [vec![1, 2], vec![3], vec![4]]);
     }
 }

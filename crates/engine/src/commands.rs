@@ -1571,19 +1571,15 @@ fn message_delete(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Tinta: the ids of the conversation `id` belongs to, limited to its own folder (Sent mail
-/// and other folders stay where they are), newest last. A message with no topic is alone.
+/// and other folders stay where they are), oldest first.
 fn conversation_in_folder(s: &Session, id: MessageId) -> Result<Vec<MessageId>> {
-    let m = s.store.message(id)?;
-    let Some(topic) = ibercorreo_core::mail::conversation_topic(&m.subject) else {
-        return Ok(vec![id]);
-    };
-    let folder = m.folder;
-    let mut ids: Vec<(Option<_>, MessageId)> = s
-        .store
-        .all_messages()
-        .filter(|o| o.folder == folder && ibercorreo_core::mail::conversation_topic(&o.subject).as_deref() == Some(topic.as_str()))
-        .map(|o| (o.date, o.id))
-        .collect();
+    let folder = s.store.message(id)?.folder;
+    let here: Vec<&Message> = s.store.all_messages().filter(|o| o.folder == folder).collect();
+    let mut ids = ibercorreo_core::mail::conversations(&here)
+        .into_iter()
+        .find(|g| g.iter().any(|&i| here.get(i).is_some_and(|m| m.id == id)))
+        .map(|g| g.into_iter().filter_map(|i| here.get(i)).map(|m| (m.date, m.id)).collect::<Vec<_>>())
+        .unwrap_or_default();
     ids.sort();
     Ok(ids.into_iter().map(|(_, i)| i).collect())
 }
@@ -1661,6 +1657,9 @@ struct DraftParts<'a> {
     body: &'a str,
     signed: bool,
     quoted: &'a str,
+    /// The message a reply answers: the draft then names it and what it answered, so mail
+    /// programs thread the two.
+    answering: Option<&'a Message>,
 }
 
 fn new_draft(s: &mut Session, account: AccountId, d: DraftParts<'_>) -> Result<Value> {
@@ -1674,6 +1673,12 @@ fn new_draft(s: &mut Session, account: AccountId, d: DraftParts<'_>) -> Result<V
     m.cc = d.cc;
     m.bcc = d.bcc;
     m.set_subject(d.subject);
+    if let Some(orig) = d.answering {
+        m.references = orig.references.iter().cloned().chain(orig.message_id.clone()).collect();
+        if m.references.len() > ibercorreo_core::mail::MAX_REFERENCES {
+            m.references.drain(1..m.references.len() - (ibercorreo_core::mail::MAX_REFERENCES - 1));
+        }
+    }
     let body = ibercorreo_core::clamp_text(&body, ibercorreo_mime::MAX_BODY_BYTES).to_string();
     m.set_content(Arc::new(Content { body, ..Content::default() }));
     m.seen = true;
@@ -1692,7 +1697,7 @@ fn message_compose(s: &mut Session, p: &Value) -> Result<Value> {
     let account = account_param(s, p)?.unwrap_or_else(|| s.current_account());
     let signed = bool_param(p, "signature")?.unwrap_or(true);
     let (subject, body) = (str_param(p, "subject")?.unwrap_or(""), str_param(p, "body")?.unwrap_or(""));
-    new_draft(s, account, DraftParts { to, cc, bcc, subject, body, signed, quoted: "" })
+    new_draft(s, account, DraftParts { to, cc, bcc, subject, body, signed, quoted: "", answering: None })
 }
 
 /// A `mailto:` link opens a draft with its fields; it never sends.
@@ -1838,7 +1843,11 @@ fn reply(s: &mut Session, p: &Value, all: bool) -> Result<Value> {
     }
     let subject = prefixed("Re", &orig.subject);
     let body = str_param(p, "body")?.unwrap_or("");
-    new_draft(s, account, DraftParts { to, cc, bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text) })
+    new_draft(
+        s,
+        account,
+        DraftParts { to, cc, bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text), answering: Some(&orig) },
+    )
 }
 
 fn forward(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1852,7 +1861,7 @@ fn forward(s: &mut Session, p: &Value) -> Result<Value> {
     let out = new_draft(
         s,
         account,
-        DraftParts { to, cc: Vec::new(), bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text) },
+        DraftParts { to, cc: Vec::new(), bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text), answering: None },
     )?;
     // Tinta: the attachments go with it, as in Outlook; ones whose contents are not kept here
     // (mail that arrived before Correo kept them) cannot.
@@ -2040,15 +2049,14 @@ fn message_conversation(s: &mut Session, p: &Value) -> Result<Value> {
     const MAX: usize = 500;
     let id = target_message(s, p)?;
     let account = account_of_message(s, id)?;
-    let Some(topic) = ibercorreo_core::mail::conversation_topic(&s.store.message(id)?.subject) else {
-        return Ok(json!({ "id": id.0, "topic": null, "messages": [summary(s.store.message(id)?)] }));
-    };
+    let topic = ibercorreo_core::mail::conversation_topic(&s.store.message(id)?.subject);
     let folders: std::collections::HashSet<FolderId> = s.store.folders_of(account).iter().map(|f| f.id).collect();
-    let mut found: Vec<&Message> = s
-        .store
-        .all_messages()
-        .filter(|m| folders.contains(&m.folder) && ibercorreo_core::mail::conversation_topic(&m.subject).as_deref() == Some(topic.as_str()))
-        .collect();
+    let all: Vec<&Message> = s.store.all_messages().filter(|m| folders.contains(&m.folder)).collect();
+    let mut found: Vec<&Message> = ibercorreo_core::mail::conversations(&all)
+        .into_iter()
+        .find(|g| g.iter().any(|&i| all.get(i).is_some_and(|m| m.id == id)))
+        .map(|g| g.into_iter().filter_map(|i| all.get(i).copied()).collect())
+        .unwrap_or_default();
     found.sort_by(|a, b| b.date.cmp(&a.date).then(b.id.cmp(&a.id)));
     found.truncate(MAX);
     Ok(json!({ "id": id.0, "topic": topic, "messages": found.into_iter().map(summary).collect::<Vec<_>>() }))

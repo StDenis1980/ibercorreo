@@ -1,34 +1,16 @@
-//! Tinta: conversations, as mail programs group them: messages whose subjects are the same once
-//! `Re:`, `Fwd:` and the like are taken off ([`ibercorreo_core::mail::conversation_topic`]).
-//! Mail without a subject is never grouped.
+//! Tinta: conversations, as mail programs group them: messages linked by `Message-ID` and
+//! `References`, and, for mail kept without those headers, messages whose subjects are the same
+//! once `Re:`, `Fwd:` and the like are taken off ([`ibercorreo_core::mail::conversations`]).
 
-use std::collections::HashMap;
-
-use ibercorreo_core::mail::conversation_topic;
 use ibercorreo_core::{Message, MessageId};
 
 /// `messages`, newest first, as conversations: each conversation newest first, in the order of
 /// its newest message. A message alone is a conversation of one.
 pub fn group(messages: &[&Message]) -> Vec<Vec<MessageId>> {
-    let mut groups: Vec<Vec<MessageId>> = Vec::new();
-    let mut by_topic: HashMap<String, usize> = HashMap::new();
-    for m in messages {
-        match conversation_topic(&m.subject) {
-            Some(topic) => match by_topic.get(&topic) {
-                Some(&i) => {
-                    if let Some(g) = groups.get_mut(i) {
-                        g.push(m.id);
-                    }
-                }
-                None => {
-                    by_topic.insert(topic, groups.len());
-                    groups.push(vec![m.id]);
-                }
-            },
-            None => groups.push(vec![m.id]),
-        }
-    }
-    groups
+    ibercorreo_core::mail::conversations(messages)
+        .into_iter()
+        .map(|g| g.into_iter().filter_map(|i| messages.get(i).map(|m| m.id)).collect())
+        .collect()
 }
 
 #[cfg(test)]

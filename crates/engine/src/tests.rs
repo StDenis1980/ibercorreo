@@ -2164,3 +2164,33 @@ fn a_category_goes_on_a_whole_conversation_and_comes_off_it() {
     s.run("edit.undo", &Value::Null).unwrap();
     assert!(has(&s, 0) && has(&s, 1), "one undo restores it");
 }
+
+#[test]
+fn mail_that_only_shares_a_subject_is_not_one_conversation_and_a_reply_joins_what_it_answers() {
+    let mut s = session();
+    let inbox = s.store.folder_by_role(s.store.first_account(), FolderRole::Inbox).unwrap();
+    let add = |s: &mut Session, subject: &str, mid: &str, refs: &[&str]| {
+        let mut m = Message::new(MessageId(0), inbox);
+        m.set_subject(subject);
+        m.message_id = Some(mid.into());
+        m.references = refs.iter().map(|r| r.to_string()).collect();
+        m.date = Some(s.now());
+        s.store.add_message(m).unwrap()
+    };
+    let mine = add(&mut s, "Factura", "f1@a.example", &[]);
+    let theirs = add(&mut s, "Factura", "f2@b.example", &[]);
+    let answer = add(&mut s, "Re: Factura", "f3@a.example", &["f1@a.example"]);
+
+    let found = s.run("message.conversation", &json!({"id": mine.0})).unwrap();
+    let ids: Vec<u64> = found["messages"].as_array().unwrap().iter().filter_map(|m| m["id"].as_u64()).collect();
+    assert!(ids.contains(&mine.0) && ids.contains(&answer.0) && !ids.contains(&theirs.0), "{ids:?}");
+
+    s.run("conversation.archive", &json!({"id": answer.0})).unwrap();
+    assert_eq!(s.store.message(theirs).unwrap().folder, inbox, "the other Factura stays");
+    assert_ne!(s.store.message(mine).unwrap().folder, inbox);
+
+    // A reply drafted here names what it answers, so the draft joins that conversation.
+    let d = s.run("message.reply", &json!({"id": theirs.0})).unwrap();
+    let draft = s.store.message(MessageId(d["id"].as_u64().unwrap())).unwrap();
+    assert_eq!(draft.references, ["f2@b.example"]);
+}

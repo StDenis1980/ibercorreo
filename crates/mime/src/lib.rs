@@ -49,6 +49,8 @@ fn read(raw: &[u8], id: MessageId, folder: FolderId, keep_files: bool) -> Result
     m.cc = parsed.cc().map(addresses).unwrap_or_default();
     m.set_subject(parsed.subject().unwrap_or(""));
     m.date = parsed.date().and_then(convert_date);
+    m.message_id = parsed.message_id().and_then(ibercorreo_core::mail::clean_message_id);
+    m.references = reference_ids(&parsed);
     let html = parsed.html_part(0).and_then(|p| match &p.body {
         PartType::Html(h) => Some(h.as_ref()),
         _ => None,
@@ -87,6 +89,33 @@ fn read(raw: &[u8], id: MessageId, folder: FolderId, keep_files: bool) -> Result
         .collect();
     m.set_content(Arc::new(Content { body, rich, invite: invite(&parsed) }));
     Ok((m, files))
+}
+
+/// The ids this message answers: `References`, then `In-Reply-To` when it names one not already
+/// there. The first (the thread's root) and the newest are kept when there are too many.
+fn reference_ids(parsed: &mail_parser::Message<'_>) -> Vec<String> {
+    use ibercorreo_core::mail::{MAX_REFERENCES, clean_message_id};
+    let mut ids: Vec<String> = Vec::new();
+    for h in [parsed.references(), parsed.in_reply_to()] {
+        let list: Vec<&str> = match h {
+            mail_parser::HeaderValue::Text(t) => vec![t.as_ref()],
+            mail_parser::HeaderValue::TextList(l) => l.iter().map(|c| c.as_ref()).collect(),
+            _ => Vec::new(),
+        };
+        for raw in list.into_iter().flat_map(str::split_whitespace) {
+            if let Some(id) = clean_message_id(raw)
+                && !ids.contains(&id)
+            {
+                ids.push(id);
+            }
+        }
+    }
+    if ids.len() > MAX_REFERENCES {
+        let tail = ids.split_off(ids.len() - (MAX_REFERENCES - 1));
+        ids.truncate(1);
+        ids.extend(tail);
+    }
+    ids
 }
 
 fn is_calendar(part: &mail_parser::MessagePart<'_>) -> bool {
@@ -178,6 +207,13 @@ pub fn write_with_files(m: &Message, content: &Content, out: &Outgoing<'_>, file
     header(&mut s, "Subject", &encode_word(&single_line(clamp_text(&m.subject, MAX_FIELD_LEN))));
     header(&mut s, "Date", &single_line(out.date));
     header(&mut s, "Message-ID", &format!("<{}@{}>", single_line(out.message_id).replace(['<', '>', '@', ' '], ""), domain));
+    // Tinta: what a reply answers, so that the other side's mail program threads it too.
+    if let Some(parent) = m.references.last() {
+        header(&mut s, "In-Reply-To", &format!("<{}>", single_line(parent).replace(['<', '>', ' '], "")));
+        let all: Vec<String> = m.references.iter().map(|r| format!("<{}>", single_line(r).replace(['<', '>', ' '], ""))).collect();
+        // Folded one id to a line: a long chain must stay under the 998-byte line limit.
+        header(&mut s, "References", &all.join("\r\n "));
+    }
     header(&mut s, "MIME-Version", "1.0");
     // Boundaries come from the Message-ID, so the same message always renders to the same bytes.
     let unique: String = base64(out.message_id.as_bytes()).chars().filter(char::is_ascii_alphanumeric).take(40).collect();
@@ -781,5 +817,42 @@ Content-Type: multipart/alternative; boundary=\"a\"\r\n\r\n--a\r\nContent-Type: 
         assert_eq!(media_type_for("noextension"), "application/octet-stream");
         assert_eq!(media_type("Image/PNG"), "image/png");
         assert_eq!(media_type("text/plain; charset=x"), "application/octet-stream");
+    }
+}
+
+#[cfg(test)]
+mod thread_header_tests {
+    use super::*;
+
+    const MAX_REFS: usize = 20;
+
+    #[test]
+    fn message_id_and_the_ids_it_answers_are_read_without_brackets_and_in_order() {
+        let raw =
+            b"From: a@x.org\r\nSubject: Re: t\r\nMessage-ID: <c@x.org>\r\nIn-Reply-To: <b@x.org>\r\nReferences: <a@x.org> <b@x.org>\r\n\r\nhi\r\n";
+        let m = parse(raw, MessageId(1), FolderId(0)).unwrap();
+        assert_eq!(m.message_id.as_deref(), Some("c@x.org"));
+        assert_eq!(m.references, ["a@x.org", "b@x.org"], "In-Reply-To adds nothing already named");
+        let plain = parse(b"From: a@x.org\r\nSubject: s\r\n\r\nhi\r\n", MessageId(2), FolderId(0)).unwrap();
+        assert!(plain.message_id.is_none() && plain.references.is_empty());
+        let many: String = (0..60).map(|i| format!("<r{i}@x>")).collect::<Vec<_>>().join(" ");
+        let long = parse(format!("From: a@x\r\nReferences: {many}\r\n\r\nx\r\n").as_bytes(), MessageId(3), FolderId(0)).unwrap();
+        assert_eq!(long.references.len(), ibercorreo_core::mail::MAX_REFERENCES);
+        assert_eq!(long.references.first().map(String::as_str), Some("r0@x"), "the root is kept");
+        assert_eq!(long.references.last().map(String::as_str), Some("r59@x"));
+    }
+
+    #[test]
+    fn a_reply_names_what_it_answers_and_reads_back_the_same() {
+        let from = Address::new(None, "me@example.org").unwrap();
+        let mut m = Message::new(MessageId(1), FolderId(0));
+        m.to = vec![Address::new(None, "bo@example.org").unwrap()];
+        m.set_subject("Re: Plan");
+        m.references = (0..MAX_REFS).map(|i| format!("r{i}@example.org")).collect();
+        let raw = write(&m, &Content::default(), &Outgoing { from: &from, date: "Thu, 22 Oct 2026 14:05:00 +0000", message_id: "x1" }).unwrap();
+        assert!(raw.lines().all(|l| l.len() < 998), "no line is too long");
+        assert!(raw.contains(&format!("In-Reply-To: <r{}@example.org>", MAX_REFS - 1)), "{raw}");
+        let back = parse(raw.as_bytes(), MessageId(2), FolderId(0)).unwrap();
+        assert_eq!(back.references, m.references);
     }
 }
