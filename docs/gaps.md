@@ -214,8 +214,7 @@ Status: 2026-11-24 · Pick from the top.
     them. `message.conversation` (MCP `get_conversation`) lists a conversation across the account's
     folders. Delete, archive, move and categorize act on a whole conversation
     (`conversation.delete`, `.archive`, `.move`, `.categorize`, in its own folder; one undo;
-    right-click the row); deleting for good needs the message count confirmed. Missing: the headers
-    from Graph and EWS mail (their own conversation ids would do), reading old mail's headers again
+    right-click the row); deleting for good needs the message count confirmed. Mail downloaded header first from Graph or Exchange carries `References` and `In-Reply-To` too. Missing: reading old mail's headers again
     (they arrive with the next download of a message), the account's Sent mail shown inside a
     folder's conversations and a reading pane that shows the whole conversation.
 20. **Mail header first (M6.2h).** Account settings › Download whole messages

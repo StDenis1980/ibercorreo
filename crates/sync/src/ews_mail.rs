@@ -96,6 +96,7 @@ pub(crate) fn header(m: &Message) -> Vec<u8> {
         subject: m.subject.clone().unwrap_or_default(),
         date: m.date_time_sent.as_ref().or(m.date_time_received.as_ref()).and_then(utc),
         message_id: m.internet_message_id.clone(),
+        references: m.references.iter().chain(&m.in_reply_to).flat_map(|r| r.split_whitespace()).map(str::to_string).collect(),
     })
 }
 
@@ -296,6 +297,8 @@ impl<H: Http> MailServer for EwsMail<'_, H> {
             "item:DateTimeSent",
             "item:DateTimeReceived",
             "message:InternetMessageId",
+            "message:References",
+            "message:InReplyTo",
         ];
         let op = GetItem {
             item_shape: ItemShape {
@@ -391,3 +394,22 @@ pub fn send<H: Http>(e: &mut Ews<H>, mail: &[Outgoing]) -> Vec<Sent> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod thread_tests {
+    use super::*;
+
+    #[test]
+    fn an_exchange_header_carries_what_the_message_answers() {
+        let m = Message {
+            subject: Some("Re: Plan".into()),
+            internet_message_id: Some("<c@example.org>".into()),
+            references: Some("<a@example.org> <b@example.org>".into()),
+            in_reply_to: Some("<b@example.org>".into()),
+            ..Message::default()
+        };
+        let back = ibercorreo_mime::parse(&header(&m), ibercorreo_core::MessageId(1), ibercorreo_core::FolderId(0)).unwrap();
+        assert_eq!(back.message_id.as_deref(), Some("c@example.org"));
+        assert_eq!(back.references, ["a@example.org", "b@example.org"]);
+    }
+}
