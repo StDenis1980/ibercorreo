@@ -409,7 +409,8 @@ mod thread_tests {
             ..Message::default()
         };
         let back = ibercorreo_mime::parse(&header(&m), ibercorreo_core::MessageId(1), ibercorreo_core::FolderId(0)).unwrap();
-        assert_eq!(back.message_id.as_deref(), Some("c@example.org"));
-        assert_eq!(back.references, ["a@example.org", "b@example.org"]);
+        let ids = &back.content().unwrap().ids;
+        assert_eq!(ids.message_id.as_deref(), Some("c@example.org"));
+        assert_eq!(ids.references, ["a@example.org", "b@example.org"]);
     }
 }

@@ -49,8 +49,11 @@ fn read(raw: &[u8], id: MessageId, folder: FolderId, keep_files: bool) -> Result
     m.cc = parsed.cc().map(addresses).unwrap_or_default();
     m.set_subject(parsed.subject().unwrap_or(""));
     m.date = parsed.date().and_then(convert_date);
-    m.message_id = parsed.message_id().and_then(ibercorreo_core::mail::clean_message_id);
-    m.references = reference_ids(&parsed);
+    let ids = ibercorreo_core::mail::ThreadIds {
+        message_id: parsed.message_id().and_then(ibercorreo_core::mail::clean_message_id),
+        references: reference_ids(&parsed),
+    };
+    m.set_thread(&ids);
     let html = parsed.html_part(0).and_then(|p| match &p.body {
         PartType::Html(h) => Some(h.as_ref()),
         _ => None,
@@ -87,7 +90,7 @@ fn read(raw: &[u8], id: MessageId, folder: FolderId, keep_files: bool) -> Result
             content_id: part.content_id().and_then(ibercorreo_core::mail::content_id_key),
         })
         .collect();
-    m.set_content(Arc::new(Content { body, rich, invite: invite(&parsed) }));
+    m.set_content(Arc::new(Content { body, rich, invite: invite(&parsed), ids }));
     Ok((m, files))
 }
 
@@ -208,9 +211,9 @@ pub fn write_with_files(m: &Message, content: &Content, out: &Outgoing<'_>, file
     header(&mut s, "Date", &single_line(out.date));
     header(&mut s, "Message-ID", &format!("<{}@{}>", single_line(out.message_id).replace(['<', '>', '@', ' '], ""), domain));
     // Tinta: what a reply answers, so that the other side's mail program threads it too.
-    if let Some(parent) = m.references.last() {
+    if let Some(parent) = content.ids.references.last() {
         header(&mut s, "In-Reply-To", &format!("<{}>", single_line(parent).replace(['<', '>', ' '], "")));
-        let all: Vec<String> = m.references.iter().map(|r| format!("<{}>", single_line(r).replace(['<', '>', ' '], ""))).collect();
+        let all: Vec<String> = content.ids.references.iter().map(|r| format!("<{}>", single_line(r).replace(['<', '>', ' '], ""))).collect();
         // Folded one id to a line: a long chain must stay under the 998-byte line limit.
         header(&mut s, "References", &all.join("\r\n "));
     }
@@ -770,8 +773,9 @@ Content-Type: multipart/alternative; boundary=\"a\"\r\n\r\n--a\r\nContent-Type: 
         let raw = envelope_header(&e);
         assert!(String::from_utf8_lossy(&raw).lines().all(|l| !l.starts_with("Bcc:")), "an id cannot start a header");
         let m = parse(&raw, MessageId(1), FolderId(0)).unwrap();
-        assert_eq!(m.message_id.as_deref(), Some("c@example.org"));
-        assert_eq!(&m.references[..2], ["a@example.org", "b@example.org"]);
+        let ids = &m.content().unwrap().ids;
+        assert_eq!(ids.message_id.as_deref(), Some("c@example.org"));
+        assert_eq!(&ids.references[..2], ["a@example.org", "b@example.org"]);
     }
 
     #[test]
@@ -858,15 +862,18 @@ mod thread_header_tests {
         let raw =
             b"From: a@x.org\r\nSubject: Re: t\r\nMessage-ID: <c@x.org>\r\nIn-Reply-To: <b@x.org>\r\nReferences: <a@x.org> <b@x.org>\r\n\r\nhi\r\n";
         let m = parse(raw, MessageId(1), FolderId(0)).unwrap();
-        assert_eq!(m.message_id.as_deref(), Some("c@x.org"));
-        assert_eq!(m.references, ["a@x.org", "b@x.org"], "In-Reply-To adds nothing already named");
+        let ids = &m.content().unwrap().ids;
+        assert_eq!(ids.message_id.as_deref(), Some("c@x.org"));
+        assert_eq!(ids.references, ["a@x.org", "b@x.org"], "In-Reply-To adds nothing already named");
+        assert_eq!((m.id_key, m.ref_keys.len()), (Some(ibercorreo_core::mail::id_key("c@x.org")), 2));
         let plain = parse(b"From: a@x.org\r\nSubject: s\r\n\r\nhi\r\n", MessageId(2), FolderId(0)).unwrap();
-        assert!(plain.message_id.is_none() && plain.references.is_empty());
+        assert!(plain.id_key.is_none() && plain.ref_keys.is_empty() && plain.content().unwrap().ids.is_empty());
         let many: String = (0..60).map(|i| format!("<r{i}@x>")).collect::<Vec<_>>().join(" ");
         let long = parse(format!("From: a@x\r\nReferences: {many}\r\n\r\nx\r\n").as_bytes(), MessageId(3), FolderId(0)).unwrap();
-        assert_eq!(long.references.len(), ibercorreo_core::mail::MAX_REFERENCES);
-        assert_eq!(long.references.first().map(String::as_str), Some("r0@x"), "the root is kept");
-        assert_eq!(long.references.last().map(String::as_str), Some("r59@x"));
+        let refs = &long.content().unwrap().ids.references;
+        assert_eq!(refs.len(), ibercorreo_core::mail::MAX_REFERENCES);
+        assert_eq!(refs.first().map(String::as_str), Some("r0@x"), "the root is kept");
+        assert_eq!(refs.last().map(String::as_str), Some("r59@x"));
     }
 
     #[test]
@@ -875,11 +882,16 @@ mod thread_header_tests {
         let mut m = Message::new(MessageId(1), FolderId(0));
         m.to = vec![Address::new(None, "bo@example.org").unwrap()];
         m.set_subject("Re: Plan");
-        m.references = (0..MAX_REFS).map(|i| format!("r{i}@example.org")).collect();
-        let raw = write(&m, &Content::default(), &Outgoing { from: &from, date: "Thu, 22 Oct 2026 14:05:00 +0000", message_id: "x1" }).unwrap();
+        let ids = ibercorreo_core::mail::ThreadIds { message_id: None, references: (0..MAX_REFS).map(|i| format!("r{i}@example.org")).collect() };
+        let raw = write(
+            &m,
+            &Content { ids: ids.clone(), ..Content::default() },
+            &Outgoing { from: &from, date: "Thu, 22 Oct 2026 14:05:00 +0000", message_id: "x1" },
+        )
+        .unwrap();
         assert!(raw.lines().all(|l| l.len() < 998), "no line is too long");
         assert!(raw.contains(&format!("In-Reply-To: <r{}@example.org>", MAX_REFS - 1)), "{raw}");
         let back = parse(raw.as_bytes(), MessageId(2), FolderId(0)).unwrap();
-        assert_eq!(back.references, m.references);
+        assert_eq!(back.content().unwrap().ids.references, ids.references);
     }
 }

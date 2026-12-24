@@ -247,9 +247,11 @@ mod thread_tests {
             ]
         });
         let m = ibercorreo_mime::parse(&header(&v), ibercorreo_core::MessageId(1), ibercorreo_core::FolderId(0)).unwrap();
-        assert_eq!(m.message_id.as_deref(), Some("c@example.org"));
-        assert_eq!(m.references, ["a@example.org", "b@example.org"], "only the two headers, each id once");
+        let ids = &m.content().unwrap().ids;
+        assert_eq!(ids.message_id.as_deref(), Some("c@example.org"));
+        assert_eq!(ids.references, ["a@example.org", "b@example.org"], "only the two headers, each id once");
+        assert_eq!(m.ref_keys.len(), 2);
         let none = ibercorreo_mime::parse(&header(&json!({ "subject": "s" })), ibercorreo_core::MessageId(2), ibercorreo_core::FolderId(0)).unwrap();
-        assert!(none.references.is_empty());
+        assert!(none.ref_keys.is_empty());
     }
 }

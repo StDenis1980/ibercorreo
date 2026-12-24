@@ -36,7 +36,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let t = Instant::now();
     for i in 0..n {
         let raw = format!(
-            "From: Ana {i} <ana{i}@example.org>\r\nTo: denys@example.org\r\nSubject: Message number {i} about the quarterly plan\r\nDate: Thu, 22 Oct 2026 09:00:00 +0000\r\nMessage-ID: <{i}@example.org>\r\n\r\n{}\r\n",
+            "From: Ana {i} <ana{i}@example.org>\r\nTo: denys@example.org\r\nSubject: Message number {i} about the quarterly plan\r\nDate: Thu, 22 Oct 2026 09:00:00 +0000\r\nMessage-ID: <{i}@example.org>\r\n{}\r\n{}\r\n",
+            // Every third message answers the one before it, so threads of two or three exist.
+            if i % 3 != 0 { format!("In-Reply-To: <{}@example.org>\r\nReferences: <{}@example.org>\r\n", i - 1, i - 1) } else { String::new() },
             "Some text of the message. ".repeat(40)
         );
         let m = store.parse_mail(raw.as_bytes(), inbox)?;
@@ -55,6 +57,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let t = Instant::now();
     let mut store = Store::load(&path)?;
     println!("loaded in {:?}: {} MB (headers only; text stays on disk)", t.elapsed(), rss_mb());
+
+    // The message list groups a folder's mail into conversations (every time the list changes).
+    let all: Vec<&ibercorreo_core::Message> = store.all_messages().collect();
+    let t = Instant::now();
+    let groups = ibercorreo_core::mail::conversations(&all);
+    println!("{} conversations from {} messages in {:?}: {} MB", groups.len(), all.len(), t.elapsed(), rss_mb());
+    drop(groups);
+    drop(all);
 
     let t = Instant::now();
     let snapshot = store.clone();

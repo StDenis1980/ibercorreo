@@ -460,6 +460,9 @@ pub struct Content {
     /// 6047), as text: at most [`MAX_INVITE_BYTES`]. A message being sent carries its reply here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub invite: Option<String>,
+    /// Tinta: its message id and the ids it answers, as text ([`ThreadIds`]).
+    #[serde(default, skip_serializing_if = "ThreadIds::is_empty")]
+    pub ids: ThreadIds,
 }
 
 /// Most characters kept as a message's [`Message::preview`] while its content is on disk.
@@ -505,14 +508,40 @@ pub struct Message {
     /// text is downloaded when the person opens it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub partial: bool,
-    /// Tinta: its `Message-ID`, without the angle brackets. `None` for mail kept before this was
-    /// read, and for a message written here that has not been sent.
+    /// Tinta: a 64-bit key of its `Message-ID` ([`id_key`]), the id itself being kept with the
+    /// content on disk ([`ThreadIds`]) so that a mailbox of 150,000 messages holds eight bytes
+    /// here. `None` for mail kept before this was read, and for a message written here that has
+    /// not been sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id_key: Option<u64>,
+    /// Tinta: the keys of the ids it answers (`References`, then `In-Reply-To` if that is not
+    /// among them), oldest first, at most [`MAX_REFERENCES`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ref_keys: Vec<u64>,
+}
+
+/// Tinta: the message ids of a message, as text: its own `Message-ID` and the ids it answers.
+/// Kept with the content (on disk for a big mailbox); the message holds only their keys.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ThreadIds {
+    /// Its `Message-ID`, without the angle brackets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message_id: Option<String>,
-    /// Tinta: the `Message-ID`s it answers (`References`, then `In-Reply-To` if that is not among
-    /// them), oldest first, at most [`MAX_REFERENCES`].
+    /// The ids it answers, oldest first, at most [`MAX_REFERENCES`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub references: Vec<String>,
+}
+
+impl ThreadIds {
+    pub fn is_empty(&self) -> bool {
+        self.message_id.is_none() && self.references.is_empty()
+    }
+}
+
+/// A stable 64-bit key (FNV-1a) of a message id, for telling ids apart without keeping them in
+/// memory. It is written to the store, so it never changes.
+pub fn id_key(id: &str) -> u64 {
+    id.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3))
 }
 
 /// Most `References` kept for a message (the newest ones, as the oldest is the thread's root: the
@@ -559,11 +588,11 @@ pub fn conversations(messages: &[&Message]) -> Vec<Vec<usize>> {
             *slot = ra.min(rb);
         }
     };
-    let mut by_id: HashMap<&str, usize> = HashMap::new();
+    let mut by_id: HashMap<u64, usize> = HashMap::new();
     for (i, m) in messages.iter().enumerate() {
-        if let Some(id) = m.message_id.as_deref() {
+        if let Some(id) = m.id_key {
             // Copies of one message (the same id in two folders, or filed twice) are one conversation.
-            match by_id.get(id) {
+            match by_id.get(&id) {
                 Some(&j) => join(&mut parent, i, j),
                 None => {
                     by_id.insert(id, i);
@@ -571,25 +600,25 @@ pub fn conversations(messages: &[&Message]) -> Vec<Vec<usize>> {
             }
         }
     }
-    let mut by_ref: HashMap<&str, usize> = HashMap::new();
+    let mut by_ref: HashMap<u64, usize> = HashMap::new();
     let mut by_topic: HashMap<String, usize> = HashMap::new();
     let mut linked: std::collections::HashSet<usize> = std::collections::HashSet::new();
     for (i, m) in messages.iter().enumerate() {
-        if m.message_id.is_some() || !m.references.is_empty() {
-            for r in &m.references {
-                if let Some(&j) = by_id.get(r.as_str()) {
+        if m.id_key.is_some() || !m.ref_keys.is_empty() {
+            for r in &m.ref_keys {
+                if let Some(&j) = by_id.get(r) {
                     join(&mut parent, i, j);
                     linked.insert(i);
                 }
                 // Two answers to a message that is not here (in another folder) are one conversation.
-                match by_ref.get(r.as_str()) {
+                match by_ref.get(r) {
                     Some(&j) => {
                         join(&mut parent, i, j);
                         linked.insert(i);
                         linked.insert(j);
                     }
                     None => {
-                        by_ref.insert(r.as_str(), i);
+                        by_ref.insert(*r, i);
                     }
                 }
             }
@@ -605,7 +634,7 @@ pub fn conversations(messages: &[&Message]) -> Vec<Vec<usize>> {
     // An answer whose start is not among the messages (mail kept before the headers were read has
     // no id to name) joins the old mail with its subject; a message that answers nothing never does.
     for (i, m) in messages.iter().enumerate() {
-        if !m.references.is_empty()
+        if !m.ref_keys.is_empty()
             && !linked.contains(&i)
             && let Some(&j) = conversation_topic(&m.subject).and_then(|t| by_topic.get(&t))
         {
@@ -685,8 +714,8 @@ impl Message {
             remote: None,
             categories: Vec::new(),
             partial: false,
-            message_id: None,
-            references: Vec::new(),
+            id_key: None,
+            ref_keys: Vec::new(),
         }
     }
 
@@ -716,6 +745,12 @@ impl Message {
         *self = full;
         (self.id, self.folder, self.seen, self.flagged, self.remote, self.categories) = keep;
         self.partial = false;
+    }
+
+    /// Tinta: keep the keys of `ids` (the text goes with the content, [`Content::ids`]).
+    pub fn set_thread(&mut self, ids: &ThreadIds) {
+        self.id_key = ids.message_id.as_deref().map(id_key);
+        self.ref_keys = ids.references.iter().map(|r| id_key(r)).collect();
     }
 
     /// Give the message its content (one read back from disk, or new).
@@ -976,8 +1011,8 @@ mod thread_header_conversation_tests {
     fn msg(id: u64, subject: &str, mid: Option<&str>, refs: &[&str]) -> Message {
         let mut m = Message::new(MessageId(id), FolderId(0));
         m.set_subject(subject);
-        m.message_id = mid.map(String::from);
-        m.references = refs.iter().map(|r| r.to_string()).collect();
+        m.id_key = mid.map(id_key);
+        m.ref_keys = refs.iter().map(|r| id_key(r)).collect();
         m
     }
     fn ids(all: &[Message]) -> Vec<Vec<u64>> {
@@ -996,6 +1031,22 @@ mod thread_header_conversation_tests {
         let all =
             [msg(1, "Plan", Some("r1"), &["root"]), msg(2, "Plan (new title)", Some("r2"), &["root", "r1"]), msg(3, "Otro asunto", Some("o1"), &[])];
         assert_eq!(ids(&all), [vec![1, 2], vec![3]], "two answers to a message that is not here belong together");
+    }
+
+    #[test]
+    fn a_message_kept_with_ids_as_text_still_loads_and_the_keys_survive_a_round_trip() {
+        // The first build that read the ids kept them as text in these fields.
+        let old = r#"{"id":1,"folder":0,"from":null,"to":[],"cc":[],"subject":"s","date":null,"attachments":[],"seen":false,"flagged":false,"message_id":"a@x","references":["b@x"]}"#;
+        let m: Message = serde_json::from_str(old).unwrap();
+        assert!(m.id_key.is_none() && m.ref_keys.is_empty(), "read as mail without the headers");
+        let mut keyed = msg(2, "t", Some("c@x"), &["a@x"]);
+        keyed.set_content(Arc::new(Content {
+            ids: ThreadIds { message_id: Some("c@x".into()), references: vec!["a@x".into()] },
+            ..Content::default()
+        }));
+        let back: Message = serde_json::from_str(&serde_json::to_string(&keyed).unwrap()).unwrap();
+        assert_eq!((back.id_key, back.ref_keys.clone()), (Some(id_key("c@x")), vec![id_key("a@x")]));
+        assert_eq!(back.content().unwrap().ids.references, ["a@x"]);
     }
 
     #[test]
