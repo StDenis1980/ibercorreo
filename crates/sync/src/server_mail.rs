@@ -171,10 +171,21 @@ fn push(s: &mut dyn MailServer, state: &State, batch: &mut Batch) -> Result<()> 
 pub fn run_with(s: &mut dyn MailServer, state: &State, limits: &Limits, progress: &mut dyn FnMut(&Progress)) -> Result<Batch> {
     let mut batch = Batch::default();
     push(s, state, &mut batch)?;
-    let mailboxes = s.folders(limits.folders)?;
-    let count = mailboxes.len();
+    let mut mailboxes = s.folders(limits.folders)?;
     // A list as long as the limit may have been cut short.
-    batch.listed_all = count < limits.folders;
+    batch.listed_all = mailboxes.len() < limits.folders;
+    // Tinta: the Inbox first, and on an account's first sync (#91) the Inbox alone, as over IMAP: a
+    // big account must not show an empty Inbox while every other folder downloads. The rest
+    // follow in the next sync, which starts at once ([`Batch::folders_left`]).
+    mailboxes.sort_by_key(|m| m.role() != ibercorreo_core::FolderRole::Inbox);
+    if limits.inbox_only && mailboxes.iter().any(|m| m.role() == ibercorreo_core::FolderRole::Inbox) {
+        let before = mailboxes.len();
+        mailboxes.retain(|m| m.role() == ibercorreo_core::FolderRole::Inbox);
+        batch.folders_left = before.saturating_sub(mailboxes.len());
+        // Not the whole list: nothing may be unlinked for being absent from it.
+        batch.listed_all = false;
+    }
+    let count = mailboxes.len();
     for (index, mailbox) in mailboxes.iter().enumerate() {
         let mut at = Progress { folder: mailbox.name.clone(), index, folders: count, ..Progress::default() };
         progress(&at);
