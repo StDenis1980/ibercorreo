@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tinta Office app icons (the "azulejo" tile): one source for every icon file of the five apps.
 
-The tile is an ivory rounded square with a quarter circle in each corner, like a glazed wall
+The tile is an ivory rounded square (white fading to ivory) with a shaded quarter circle in each corner, like a glazed wall
 tile, and the app's glyph in the middle. The suite mark carries all four office app colours.
 Original artwork for Tinta Office, MIT OR Apache-2.0 like the code.
 
@@ -19,7 +19,6 @@ import cairosvg
 from PIL import Image
 
 IVORY = "#F3EDE1"
-EDGE = "#D8CBB2"
 INK = "#1E2547"
 COLORS = {"pdf": "#B03A2E", "texto": "#2D4BA0", "calculo": "#4F7A28", "presenta": "#C7780F", "correo": "#1F7A8C"}
 SLUG = {"suite": "tinta-office", "pdf": "tinta-pdf", "texto": "tinta-texto", "calculo": "tinta-calculo", "presenta": "tinta-presenta", "correo": "tinta-correo"}
@@ -62,23 +61,43 @@ def glyph(kind, small):
     raise ValueError(kind)
 
 
+def _shade(hexc, f):
+    return "#%02X%02X%02X" % tuple(round(int(hexc[i:i + 2], 16) * f) for i in (1, 3, 5))
+
+
+def _tint(hexc, f):
+    return "#%02X%02X%02X" % tuple(round(int(hexc[i:i + 2], 16) + (255 - int(hexc[i:i + 2], 16)) * f) for i in (1, 3, 5))
+
+
+def icon_gradient(kind, small, uid, standalone):
+    """The website's tile: ivory fading from white at the top, corner quarters shaded
+    from a darker centre to a lighter rim, no outline. Same glyph as the flat tile."""
+    corner_c = [COLORS["pdf"], COLORS["texto"], COLORS["calculo"], COLORS["presenta"]] if kind == "suite" else [COLORS[kind]] * 4
+    r = 24 if small else 34
+    k = 1.15 if small else 1.25
+    rx = 112 / 5.12
+    corners = [(0, 0), (100, 0), (0, 100), (100, 100)]
+    defs = "".join(
+        f'<radialGradient id="k-{uid}-{i}" cx="{x}" cy="{y}" r="{r}" gradientUnits="userSpaceOnUse">'
+        f'<stop offset="0" stop-color="{_shade(cc, .88)}"/><stop offset=".7" stop-color="{cc}"/>'
+        f'<stop offset="1" stop-color="{_tint(cc, .35)}"/></radialGradient>' for i, ((x, y), cc) in enumerate(zip(corners, corner_c)))
+    dots = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="url(#k-{uid}-{i})"/>' for i, (x, y) in enumerate(corners))
+    ns = ' xmlns="http://www.w3.org/2000/svg"' if standalone else ""
+    return (f'<svg{ns} viewBox="0 0 512 512"><g transform="scale(5.12)">'
+            f'<defs><clipPath id="c-{uid}"><rect width="100" height="100" rx="{rx:.3f}"/></clipPath>'
+            f'<linearGradient id="bg-{uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/>'
+            f'<stop offset="1" stop-color="{IVORY}"/></linearGradient>{defs}</defs>'
+            f'<rect width="100" height="100" rx="{rx:.3f}" fill="url(#bg-{uid})"/>'
+            f'<g clip-path="url(#c-{uid})">{dots}</g>'
+            f'<g transform="translate(50 50) scale({k}) translate(-50 -50)">{glyph(kind, small)}</g></g></svg>')
+
+
 def icon(kind, small=False, uid=None, standalone=True):
-    """The full-bleed tile in a 512 viewBox (rx 112, like the upstream masters).
+    """The full-bleed tile in a 512 viewBox (rx 112), in the website's gradient style.
 
     `small` is the variant for 32 px and below: smaller corners and a bolder glyph."""
     uid = uid or f"{kind}{'-s' if small else ''}"
-    fill = [COLORS["pdf"], COLORS["texto"], COLORS["calculo"], COLORS["presenta"]] if kind == "suite" else [COLORS[kind]] * 4
-    r = 22 if small else 32
-    k = 1.15 if small else 1.25
-    rx = 112 / 5.12
-    dots = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c}"/>' for (x, y), c in zip([(0, 0), (100, 0), (0, 100), (100, 100)], fill))
-    ns = ' xmlns="http://www.w3.org/2000/svg"' if standalone else ""
-    return (f'<svg{ns} viewBox="0 0 512 512"><g transform="scale(5.12)">'
-            f'<defs><clipPath id="c-{uid}"><rect width="100" height="100" rx="{rx:.3f}"/></clipPath></defs>'
-            f'<rect width="100" height="100" rx="{rx:.3f}" fill="{IVORY}"/>'
-            f'<g clip-path="url(#c-{uid})">{dots}</g>'
-            f'<rect x="0.75" y="0.75" width="98.5" height="98.5" rx="{rx - 0.75:.3f}" fill="none" stroke="{EDGE}" stroke-width="1.5"/>'
-            f'<g transform="translate(50 50) scale({k}) translate(-50 -50)">{glyph(kind, small)}</g></g></svg>')
+    return icon_gradient(kind, small, uid, standalone)
 
 
 def render(svg, size):
