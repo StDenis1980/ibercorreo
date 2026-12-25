@@ -53,6 +53,12 @@ indexing_slicing = "warn"
 [profile.dev.package."*"]
 opt-level = 2
 
+# mail-parser asserts (debug builds only) that a damaged multipart message has the structure its
+# parser built; a mutated message can break that, and a release build then reads it as it can.
+[profile.dev.package.mail-parser]
+opt-level = 2
+debug-assertions = false
+
 [profile.dev]
 opt-level = 1
 

@@ -47,7 +47,7 @@ fn read(raw: &[u8], id: MessageId, folder: FolderId, keep_files: bool) -> Result
     m.from = parsed.from().and_then(|a| addresses(a).into_iter().next());
     m.to = parsed.to().map(addresses).unwrap_or_default();
     m.cc = parsed.cc().map(addresses).unwrap_or_default();
-    m.set_subject(parsed.subject().unwrap_or(""));
+    m.set_subject(&unmangled(parsed.subject().unwrap_or("")));
     m.date = parsed.date().and_then(convert_date);
     let ids = ibercorreo_core::mail::ThreadIds {
         message_id: parsed.message_id().and_then(ibercorreo_core::mail::clean_message_id),
@@ -55,29 +55,32 @@ fn read(raw: &[u8], id: MessageId, folder: FolderId, keep_files: bool) -> Result
     };
     m.set_thread(&ids);
     let html = parsed.html_part(0).and_then(|p| match &p.body {
-        PartType::Html(h) => Some(h.as_ref()),
+        PartType::Html(h) => Some(read_again(&parsed, p, h.as_ref())),
         _ => None,
     });
-    let rich = html.map(html::to_rich);
+    let rich = html.as_deref().map(html::to_rich);
     // HTML-only mail: the plain text comes from the same safe reading, without hidden preheaders.
     let text_is_html = parsed.text_part(0).is_some_and(|p| matches!(p.body, PartType::Html(_)));
     let body = match (&rich, text_is_html) {
         (Some(rich), true) => rich.to_text(),
-        _ => parsed.body_text(0).map(|b| b.into_owned()).unwrap_or_default(),
+        _ => match (parsed.text_part(0), parsed.body_text(0)) {
+            (Some(part), Some(text)) => read_again(&parsed, part, &text).into_owned(),
+            (_, text) => text.map(|b| b.into_owned()).unwrap_or_default(),
+        },
     };
     let body = clamp_text(&body.replace("\r\n", "\n"), MAX_BODY_BYTES).to_string();
     let parts: Vec<&mail_parser::MessagePart<'_>> = parsed
         .attachments()
         // An invitation's calendar sent as an alternative to the text is not a file (it is kept
         // in `invite` below); one attached under a name still shows.
-        .filter(|part| part.attachment_name().is_some() || !is_calendar(part))
+        .filter(|part| file_name(part).is_some() || !is_calendar(part))
         .take(MAX_ATTACHMENTS)
         .collect();
     let files = if keep_files { parts.iter().map(|part| part.contents().to_vec()).collect() } else { Vec::new() };
     m.attachments = parts
         .iter()
         .map(|part| Attachment {
-            name: clamp_text(part.attachment_name().unwrap_or("attachment"), 1024).to_string(),
+            name: clamp_text(&unmangled(file_name(part).as_deref().unwrap_or("attachment")), 1024).to_string(),
             mime_type: part
                 .content_type()
                 .map(|ct| match ct.subtype() {
@@ -92,6 +95,107 @@ fn read(raw: &[u8], id: MessageId, folder: FolderId, keep_files: bool) -> Result
         .collect();
     m.set_content(Arc::new(Content { body, rich, invite: invite(&parsed), ids }));
     Ok((m, files))
+}
+
+/// A text part whose bytes are not UTF-8 and whose charset was not one the reader knows comes out
+/// as `\u{fffd}` signs. Its bytes are read as Latin-1 instead (every byte a letter, so nothing is
+/// lost), and then as Cyrillic if they look like it ([`unmangled`]). Text that read cleanly is
+/// only passed through [`unmangled`].
+fn read_again<'a>(parsed: &mail_parser::Message<'_>, part: &mail_parser::MessagePart<'_>, text: &'a str) -> std::borrow::Cow<'a, str> {
+    // The part's own bytes, which are the text only when it was sent as 7bit, 8bit or binary.
+    let plain = part.content_transfer_encoding().is_none_or(|e| ["7bit", "8bit", "binary"].iter().any(|p| e.eq_ignore_ascii_case(p)));
+    let bytes = parsed.raw_message().get(part.raw_body_offset() as usize..part.raw_end_offset() as usize).unwrap_or_default();
+    if plain && text.contains('\u{fffd}') && std::str::from_utf8(bytes).is_err() {
+        let latin: String = bytes.iter().map(|&b| char::from(b)).collect();
+        return unmangled(&latin).into_owned().into();
+    }
+    unmangled(text)
+}
+
+/// The name of an attachment. A part may give it twice, as `filename="plain.pdf"` and the RFC 2231
+/// `filename*=UTF-8''…` that `mail-parser` reads into a second `filename`; the one with the
+/// letters the other cannot hold (the 2231 form, which RFC 6266 says wins) is taken.
+fn file_name(part: &mail_parser::MessagePart<'_>) -> Option<String> {
+    let from = |attrs: Option<&Vec<mail_parser::Attribute<'_>>>, key: &str| -> Vec<String> {
+        attrs.map(|a| a.as_slice()).unwrap_or_default().iter().filter(|a| a.name.eq_ignore_ascii_case(key)).map(|a| a.value.to_string()).collect()
+    };
+    let mut names = from(part.content_disposition().and_then(|d| d.attributes.as_ref()), "filename");
+    names.extend(from(part.content_type().and_then(|c| c.attributes.as_ref()), "name"));
+    names.iter().find(|n| !n.is_ascii()).or_else(|| names.first()).cloned().or_else(|| part.attachment_name().map(str::to_string))
+}
+
+/// Text that was sent in Cyrillic with the wrong (or no) charset: a windows-1251 or KOI8-U body
+/// labelled `us-ascii` or `iso-8859-1` reads as `Ïðèâ³ò`. When nearly every letter is one of the
+/// accented ones a Latin-1 reading gives for Cyrillic bytes, the bytes are read again as the
+/// Cyrillic charset their capitals and small letters fit. Anything else comes back unchanged.
+fn unmangled(text: &str) -> std::borrow::Cow<'_, str> {
+    // Any character above U+00FF means a charset that was read right.
+    let (mut letters, mut high, mut upper_half, mut lower_half) = (0usize, 0usize, 0usize, 0usize);
+    for c in text.chars() {
+        let code = u32::from(c);
+        if code > 0xFF {
+            return text.into();
+        }
+        if c.is_ascii_alphabetic() {
+            letters += 1;
+        } else if code >= 0xC0 {
+            letters += 1;
+            high += 1;
+            if code >= 0xE0 {
+                upper_half += 1;
+            } else {
+                lower_half += 1;
+            }
+        } else if code >= 0x80 && !(0xA0..0xC0).contains(&code) {
+            // A C1 control: not text that any of these charsets gives.
+            return text.into();
+        }
+    }
+    if high < 4 || high * 10 < letters * 7 {
+        return text.into();
+    }
+    // Small letters sit at E0–FF in windows-1251 and at C0–DF in KOI8-U.
+    let koi8 = lower_half > upper_half;
+    text.chars().map(|c| u8::try_from(u32::from(c)).map_or('?', |b| if koi8 { koi8u_char(b) } else { cp1251_char(b) })).collect::<String>().into()
+}
+
+fn cp1251_char(b: u8) -> char {
+    match b {
+        0xC0..=0xFF => char::from_u32(0x0410 + u32::from(b - 0xC0)).unwrap_or('?'),
+        0xA8 => 'Ё',
+        0xB8 => 'ё',
+        0xAA => 'Є',
+        0xBA => 'є',
+        0xB2 => 'І',
+        0xB3 => 'і',
+        0xAF => 'Ї',
+        0xBF => 'ї',
+        0xA5 => 'Ґ',
+        0xB4 => 'ґ',
+        other => char::from(other),
+    }
+}
+
+fn koi8u_char(b: u8) -> char {
+    const SMALL: [char; 32] = [
+        'ю', 'а', 'б', 'ц', 'д', 'е', 'ф', 'г', 'х', 'и', 'й', 'к', 'л', 'м', 'н', 'о', 'п', 'я', 'р', 'с', 'т', 'у', 'ж', 'в', 'ь', 'ы', 'з', 'ш',
+        'э', 'щ', 'ч', 'ъ',
+    ];
+    match b {
+        0xC0..=0xDF => SMALL.get(usize::from(b - 0xC0)).copied().unwrap_or('?'),
+        0xE0..=0xFF => SMALL.get(usize::from(b - 0xE0)).and_then(|c| c.to_uppercase().next()).unwrap_or('?'),
+        0xA3 => 'ё',
+        0xB3 => 'Ё',
+        0xA4 => 'є',
+        0xB4 => 'Є',
+        0xA6 => 'і',
+        0xB6 => 'І',
+        0xA7 => 'ї',
+        0xB7 => 'Ї',
+        0xAD => 'ґ',
+        0xBD => 'Ґ',
+        other => char::from(other),
+    }
 }
 
 /// The ids this message answers: `References`, then `In-Reply-To` when it names one not already
@@ -893,5 +997,251 @@ mod thread_header_tests {
         assert!(raw.contains(&format!("In-Reply-To: <r{}@example.org>", MAX_REFS - 1)), "{raw}");
         let back = parse(raw.as_bytes(), MessageId(2), FolderId(0)).unwrap();
         assert_eq!(back.content().unwrap().ids.references, ids.references);
+    }
+}
+
+#[cfg(test)]
+mod odd_mail_tests {
+    use super::*;
+
+    fn read_raw(raw: &[u8]) -> Message {
+        parse(raw, MessageId(1), FolderId(0)).expect("readable")
+    }
+
+    fn with_body(headers: &str, body: &[u8]) -> Vec<u8> {
+        let mut v = format!("From: a@example.org\r\nTo: b@example.org\r\n{headers}\r\n\r\n").into_bytes();
+        v.extend_from_slice(body);
+        v
+    }
+
+    const PRYVIT_1251: [u8; 6] = [0xCF, 0xF0, 0xE8, 0xE2, 0xB3, 0xF2];
+    const PRYVIT_KOI8U: [u8; 6] = [0xF0, 0xD2, 0xC9, 0xD7, 0xA6, 0xD4];
+
+    #[test]
+    fn legacy_charsets_in_bodies_and_headers() {
+        let m = read_raw(&with_body("Subject: x\r\nContent-Type: text/plain; charset=windows-1251\r\nContent-Transfer-Encoding: 8bit", &PRYVIT_1251));
+        assert_eq!(m.content().unwrap().body.trim(), "Привіт", "windows-1251 body");
+        let m = read_raw(&with_body("Subject: x\r\nContent-Type: text/plain; charset=koi8-u\r\nContent-Transfer-Encoding: 8bit", &PRYVIT_KOI8U));
+        assert_eq!(m.content().unwrap().body.trim(), "Привіт", "KOI8-U body");
+        let m = read_raw(&with_body(
+            "Subject: x\r\nContent-Type: text/plain; charset=iso-8859-15\r\nContent-Transfer-Encoding: 8bit",
+            &[0xA4, b' ', 0xF1],
+        ));
+        assert_eq!(m.content().unwrap().body.trim(), "€ ñ", "ISO-8859-15 body");
+        let m = read_raw(b"Subject: =?windows-1251?B?z/Do4rPy?=\r\nFrom: a@example.org\r\n\r\nx");
+        assert_eq!(m.subject, "Привіт", "windows-1251 subject");
+        let m = read_raw(b"Subject: =?KOI8-U?Q?=F0=D2=C9=D7=A6=D4?=\r\nFrom: a@example.org\r\n\r\nx");
+        assert_eq!(m.subject, "Привіт", "KOI8-U subject");
+        let m = read_raw(b"Subject: =?iso-8859-15?Q?caf=E9_=A4?=\r\nFrom: a@example.org\r\n\r\nx");
+        assert_eq!(m.subject, "café €");
+        let m = read_raw("Subject: =?UTF-8?Q?Dos_?= =?UTF-8?Q?palabras?= ñ\r\nFrom: a@example.org\r\n\r\nx".as_bytes());
+        assert!(m.subject.starts_with("Dos palabras"), "adjacent encoded words join: {:?}", m.subject);
+    }
+
+    #[test]
+    fn a_wrongly_named_charset_still_reads() {
+        for label in ["us-ascii", "iso-8859-1", "x-unknown"] {
+            let m = read_raw(&with_body(
+                &format!("Subject: x\r\nContent-Type: text/plain; charset={label}\r\nContent-Transfer-Encoding: 8bit"),
+                &PRYVIT_1251,
+            ));
+            let body = m.content().unwrap().body.clone();
+            assert!(!body.is_empty(), "{label}: some text arrives");
+            assert!(body.contains("Привіт"), "{label}: the Cyrillic of a windows-1251 body is recovered, got {body:?}");
+        }
+        let m = read_raw(&with_body("Subject: x", &PRYVIT_1251));
+        assert!(m.content().unwrap().body.contains("Привіт"), "no charset at all: {:?}", m.content().unwrap().body);
+    }
+
+    #[test]
+    fn mislabelled_cyrillic_is_recovered_and_real_latin_text_is_left_alone() {
+        let m = read_raw(&with_body("Subject: x\r\nContent-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: 8bit", &PRYVIT_KOI8U));
+        assert!(m.content().unwrap().body.contains("Привіт"), "KOI8-U labelled Latin-1");
+        for text in ["Déjà vu: café, crème brûlée, où êtes-vous ?", "Año nuevo: ¡qué día más bonito, señor Núñez!", "Größe und Straße, schön"]
+        {
+            let m = read_raw(&with_body("Subject: x\r\nContent-Type: text/plain; charset=utf-8", text.as_bytes()));
+            assert_eq!(m.content().unwrap().body.trim(), text);
+            assert_eq!(unmangled(text), text);
+        }
+        // The same words in a legacy Latin charset are real Latin text, not Cyrillic.
+        let (latin1, _) = (b"D\xe9j\xe0 vu: caf\xe9, cr\xe8me br\xfbl\xe9e, o\xf9 \xeates-vous ?", ());
+        let m = read_raw(&with_body("Subject: x\r\nContent-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: 8bit", latin1));
+        assert!(m.content().unwrap().body.contains("café") && m.content().unwrap().body.contains("brûlée"));
+    }
+
+    fn names_of(raw: &str) -> Vec<String> {
+        read_raw(raw.as_bytes()).attachments.iter().map(|a| a.name.clone()).collect()
+    }
+
+    fn attached(disposition: &str) -> String {
+        format!(
+            "From: a@example.org\r\nSubject: x\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nhi\r\n--b\r\n{disposition}\r\nContent-Transfer-Encoding: base64\r\n\r\naGVsbG8=\r\n--b--\r\n"
+        )
+    }
+
+    #[test]
+    fn attachment_names_in_every_encoding() {
+        let want = ["Звіт 2026.pdf".to_string()];
+        assert_eq!(
+            names_of(&attached(
+                "Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"=?UTF-8?B?0JfQstGW0YIgMjAyNi5wZGY=?=\""
+            )),
+            want,
+            "RFC 2047 in filename"
+        );
+        assert_eq!(
+            names_of(&attached("Content-Type: application/pdf; name=\"=?UTF-8?B?0JfQstGW0YIgMjAyNi5wZGY=?=\"\r\nContent-Disposition: attachment")),
+            want,
+            "RFC 2047 in name"
+        );
+        assert_eq!(
+            names_of(&attached(
+                "Content-Type: application/pdf\r\nContent-Disposition: attachment; filename*=UTF-8''%D0%97%D0%B2%D1%96%D1%82%202026.pdf"
+            )),
+            want,
+            "RFC 2231"
+        );
+        assert_eq!(
+            names_of(&attached(
+                "Content-Type: application/pdf\r\nContent-Disposition: attachment;\r\n filename*0*=UTF-8''%D0%97%D0%B2%D1%96;\r\n filename*1*=%D1%82%202026;\r\n filename*2=.pdf"
+            )),
+            want,
+            "RFC 2231 continuations"
+        );
+        assert_eq!(
+            names_of(&attached("Content-Disposition: attachment; filename*=windows-1251''%CF%F0%E8%E2%B3%F2.txt")),
+            ["Привіт.txt".to_string()],
+            "RFC 2231 in windows-1251"
+        );
+        assert_eq!(
+            names_of(&attached("Content-Disposition: attachment; filename=\"=?windows-1251?Q?=CF=F0=E8=E2=B3=F2.txt?=\"")),
+            ["Привіт.txt".to_string()]
+        );
+        assert_eq!(
+            names_of(&attached("Content-Disposition: attachment; filename=\"fallback.pdf\"; filename*=UTF-8''%D0%97%D0%B2%D1%96%D1%82%202026.pdf")),
+            want,
+            "the RFC 2231 form wins"
+        );
+    }
+
+    #[test]
+    fn nested_multipart_and_a_message_inside_a_message() {
+        let inner = "From: c@example.org\r\nSubject: inner\r\nContent-Type: text/plain\r\n\r\nthe inner words\r\n";
+        let raw = format!(
+            "From: a@example.org\r\nSubject: outer\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n\
+--m\r\nContent-Type: multipart/related; boundary=r\r\n\r\n\
+--r\r\nContent-Type: multipart/alternative; boundary=a\r\n\r\n\
+--a\r\nContent-Type: text/plain\r\n\r\nthe plain words\r\n\
+--a\r\nContent-Type: text/html\r\n\r\n<p>the <img src=\"cid:pic1\"> html words</p>\r\n--a--\r\n\
+--r\r\nContent-Type: image/png; name=pic.png\r\nContent-ID: <pic1>\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n--r--\r\n\
+--m\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment; filename=\"forwarded.eml\"\r\n\r\n{inner}\r\n\
+--m\r\nContent-Type: message/rfc822\r\n\r\n{inner}\r\n\
+--m--\r\n"
+        );
+        let m = read_raw(raw.as_bytes());
+        let body = m.content().unwrap().body.clone();
+        assert!(body.contains("the plain words"), "{body:?}");
+        assert!(!body.contains("inner words"), "the forwarded message's text is not the outer body: {body:?}");
+        let names: Vec<_> = m.attachments.iter().map(|a| a.name.as_str()).collect();
+        assert!(names.contains(&"pic.png") && names.contains(&"forwarded.eml"), "{names:?}");
+        assert!(m.attachments.len() >= 3, "the second, unnamed, message is kept too: {names:?}");
+    }
+
+    #[test]
+    fn winmail_dat_is_an_attachment_and_never_a_failure() {
+        let raw = "From: a@example.org\r\nSubject: x\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nSee the file.\r\n--b\r\nContent-Type: application/ms-tnef; name=\"winmail.dat\"\r\nContent-Transfer-Encoding: base64\r\n\r\neJ8+IgEBEAAyAAAAAAAAAA==\r\n--b--\r\n";
+        let m = read_raw(raw.as_bytes());
+        assert_eq!(m.attachments.len(), 1);
+        assert_eq!(m.attachments.first().map(|a| a.name.as_str()), Some("winmail.dat"));
+        assert!(m.content().unwrap().body.contains("See the file"));
+    }
+
+    #[test]
+    fn broken_base64_keeps_what_can_be_read() {
+        let good = "aGVsbG8gd29ybGQgaGVsbG8gd29ybGQ=";
+        for broken in [&good[..good.len() - 5], "aGVsbG8gd29ybGQ", "===="] {
+            let raw = format!(
+                "From: a@example.org\r\nSubject: x\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\nContent-Transfer-Encoding: base64\r\n\r\n{broken}\r\n--b\r\nContent-Type: application/octet-stream; name=f.bin\r\nContent-Transfer-Encoding: base64\r\n\r\n{broken}\r\n--b--\r\n"
+            );
+            let (m, files) = parse_with_files(raw.as_bytes(), MessageId(1), FolderId(0)).expect("a damaged part is not a failed message");
+            assert_eq!(m.attachments.len(), files.len());
+            assert_eq!(m.attachments.len(), 1);
+        }
+        let raw = "From: a@example.org\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\nSGVsbG8gd29ybGQsIHRoaXMgaXMgYSBsb25nZXIgbGluZSBvZiB0ZXh0IHRoYXQgaXMgY3V0IG9m";
+        assert!(read_raw(raw.as_bytes()).content().unwrap().body.starts_with("Hello world, this is a longer line"));
+    }
+
+    #[test]
+    fn very_long_lines_and_heavy_html_are_read_in_bounded_time() {
+        let start = std::time::Instant::now();
+        let long_body = "x".repeat(8 * 1024 * 1024);
+        let m = read_raw(&with_body("Subject: x\r\nContent-Type: text/plain", long_body.as_bytes()));
+        assert!(m.content().unwrap().body.len() <= MAX_BODY_BYTES);
+        let long_subject = format!("Subject: {}", "word ".repeat(200_000));
+        let m = read_raw(&with_body(&long_subject, b"x"));
+        assert!(m.subject.len() <= MAX_FIELD_LEN);
+        let many_to = format!("To: {}", (0..50_000).map(|i| format!("u{i}@example.org")).collect::<Vec<_>>().join(", "));
+        let m = read_raw(&with_body(&many_to, b"x"));
+        assert!(m.to.len() <= MAX_ADDRESSES);
+        let deep = format!("{}text{}", "<div>".repeat(200_000), "</div>".repeat(200_000));
+        let m = read_raw(&with_body("Content-Type: text/html", deep.as_bytes()));
+        assert!(m.content().unwrap().body.contains("text"));
+        let table = format!("<table>{}</table>", "<tr><td>a</td><td>b</td><td>c</td></tr>".repeat(100_000));
+        let _ = read_raw(&with_body("Content-Type: text/html", table.as_bytes()));
+        let spans = "<span style=\"color:red\">a</span>".repeat(300_000);
+        let _ = read_raw(&with_body("Content-Type: text/html", spans.as_bytes()));
+        let unclosed = "<b><i><u><font color=red>".repeat(100_000);
+        let _ = read_raw(&with_body("Content-Type: text/html", unclosed.as_bytes()));
+        let comments = "<!--".repeat(200_000);
+        let _ = read_raw(&with_body("Content-Type: text/html", comments.as_bytes()));
+        assert!(start.elapsed() < std::time::Duration::from_secs(20), "took {:?}", start.elapsed());
+    }
+
+    /// Small deterministic generator, so a failure repeats.
+    fn next(state: &mut u64) -> u64 {
+        *state ^= *state << 13;
+        *state ^= *state >> 7;
+        *state ^= *state << 17;
+        *state
+    }
+
+    #[test]
+    fn mutated_mail_never_panics_or_hangs() {
+        let seeds: Vec<Vec<u8>> = vec![
+            b"From: =?UTF-8?B?0JfQstGW0YI=?= <a@example.org>\r\nTo: b@example.org, \"C, D\" <c@example.org>\r\nSubject: =?windows-1251?B?z/Do4rPy?=\r\nDate: Thu, 22 Oct 2026 09:00:00 +0200\r\nMessage-ID: <1@example.org>\r\nReferences: <0@example.org> <9@example.org>\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: multipart/alternative; boundary=a\r\n\r\n--a\r\nContent-Type: text/plain; charset=koi8-u\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n=F0=D2=C9=D7=A6=D4 =\r\nworld\r\n--a\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<table><tr><td style=\"color:#f00\">x</td></tr></table><img src=\"cid:p\"><a href=\"http://e.org\">l</a>\r\n--a--\r\n--b\r\nContent-Type: image/png; name*=UTF-8''%D0%97.png\r\nContent-ID: <p>\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n--b\r\nContent-Type: text/calendar; method=REQUEST\r\n\r\nBEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261026T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n--b\r\nContent-Type: message/rfc822\r\n\r\nFrom: z@example.org\r\n\r\ninner\r\n--b--\r\n".to_vec(),
+            b"Subject: x\r\nContent-Type: application/ms-tnef; name=winmail.dat\r\nContent-Transfer-Encoding: base64\r\n\r\neJ8+IgEBEAAyAAAAAAAAAA==\r\n".to_vec(),
+        ];
+        let start = std::time::Instant::now();
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        for round in 0..30_000u32 {
+            let Some(seed) = seeds.get(round as usize % seeds.len()) else { continue };
+            let mut raw = seed.clone();
+            for _ in 0..=(next(&mut state) % 6) {
+                let at = (next(&mut state) as usize) % raw.len().max(1);
+                match next(&mut state) % 5 {
+                    0 => {
+                        if let Some(b) = raw.get_mut(at) {
+                            *b = (next(&mut state) & 0xff) as u8;
+                        }
+                    }
+                    1 => {
+                        if at < raw.len() {
+                            raw.remove(at);
+                        }
+                    }
+                    2 => raw.truncate(at),
+                    3 => {
+                        let end = (at + (next(&mut state) as usize) % 64).min(raw.len());
+                        let piece = raw.get(at..end).unwrap_or_default().to_vec();
+                        raw.splice(at..at, piece.repeat(1 + (next(&mut state) as usize) % 8));
+                    }
+                    _ => raw.insert(at.min(raw.len()), b"\r\n"[(next(&mut state) % 2) as usize]),
+                }
+            }
+            let t = std::time::Instant::now();
+            let _ = parse_with_files(&raw, MessageId(1), FolderId(0));
+            assert!(t.elapsed() < std::time::Duration::from_secs(2), "round {round} took {:?}: {:?}", t.elapsed(), String::from_utf8_lossy(&raw));
+        }
+        assert!(start.elapsed() < std::time::Duration::from_secs(120), "took {:?}", start.elapsed());
     }
 }
