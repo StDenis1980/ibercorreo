@@ -142,9 +142,12 @@ struct Draft {
     end: Option<Stamp>,
     duration_minutes: Option<i64>,
     rrule: Option<String>,
-    exdates: Vec<Date>,
-    recurrence_id: Option<Date>,
+    /// Kept as read: a time in UTC names the day in the event's own zone, known only at the end.
+    exdates: Vec<Stamp>,
+    recurrence_id: Option<Stamp>,
     alarms: Vec<Trigger>,
+    /// Exchange's marker for an all-day event written as midnight to midnight.
+    all_day_marker: bool,
 }
 
 /// A `VALARM` `TRIGGER`: minutes from the start or the end, or a moment.
@@ -159,6 +162,92 @@ enum Trigger {
 enum Stamp {
     Day(Date),
     Time(DateTime, bool),
+}
+
+/// A zone named only by its `VTIMEZONE` (Exchange's `Customized Time Zone`, a vendor's own id):
+/// the database zone that has the same offsets in winter and in summer, by the zone's id in upper case.
+/// Only ids the database does not know are listed. A zone with no match is left out, and its
+/// events stay in floating time.
+fn custom_zones(text: &str) -> std::collections::HashMap<String, String> {
+    use std::collections::HashMap;
+    // (id, offset of STANDARD, offset of DAYLIGHT) in minutes.
+    let mut found: Vec<(String, Option<i32>, Option<i32>)> = Vec::new();
+    let mut stack: Vec<String> = Vec::new();
+    for raw in text.lines() {
+        let Some(line) = split_line(raw) else { continue };
+        match line.name.as_str() {
+            "BEGIN" if stack.len() < MAX_DEPTH => stack.push(line.value.trim().to_ascii_uppercase()),
+            "END" => {
+                stack.pop();
+            }
+            "TZID" if stack.len() == 2 && stack.last().is_some_and(|c| c == "VTIMEZONE") && found.len() < 64 => {
+                found.push((clamp_text(line.value.trim(), 256).to_string(), None, None));
+            }
+            "TZOFFSETTO" if stack.len() == 3 && stack.get(1).is_some_and(|c| c == "VTIMEZONE") => {
+                let Some(minutes) = utc_offset_minutes(line.value) else { continue };
+                if let Some(zone) = found.last_mut() {
+                    match stack.last().map(String::as_str) {
+                        Some("STANDARD") => zone.1 = Some(minutes),
+                        Some("DAYLIGHT") => zone.2 = Some(minutes),
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = HashMap::new();
+    for (id, standard, daylight) in found {
+        if ibercorreo_core::Zone::named(&id).is_some() {
+            continue;
+        }
+        let (Some(january), Some(july)) = (Date::new(2026, 1, 15).ok(), Date::new(2026, 7, 15).ok()) else { continue };
+        let (Ok(january), Ok(july)) = (DateTime::new(january, 12, 0, 0), DateTime::new(july, 12, 0, 0)) else { continue };
+        let want = |winter: i32, summer: i32| match (standard, daylight) {
+            (Some(s), Some(d)) => (winter == s && summer == d) || (winter == d && summer == s),
+            (Some(s), None) | (None, Some(s)) => winter == s && summer == s,
+            (None, None) => false,
+        };
+        let mut names = ibercorreo_core::zone::all_names();
+        names.sort_by_key(|n| (!n.starts_with("Europe/"), n.clone()));
+        let hit =
+            names.into_iter().find(|n| ibercorreo_core::Zone::named(n).is_some_and(|z| want(z.offset_minutes(january), z.offset_minutes(july))));
+        if let Some(hit) = hit {
+            out.insert(id.to_ascii_uppercase(), hit);
+        }
+    }
+    out
+}
+
+/// `+0100`, `-0330`, `+010000` in minutes.
+fn utc_offset_minutes(v: &str) -> Option<i32> {
+    let v = v.trim();
+    let (sign, digits) = match v.as_bytes().first()? {
+        b'+' => (1, v.get(1..)?),
+        b'-' => (-1, v.get(1..)?),
+        _ => return None,
+    };
+    if !(digits.len() == 4 || digits.len() == 6) || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let hours: i32 = digits.get(..2)?.parse().ok()?;
+    let minutes: i32 = digits.get(2..4)?.parse().ok()?;
+    Some(sign * (hours * 60 + minutes))
+}
+
+/// A date, or a date-time (kept with whether it is in UTC), as `EXDATE` and `RECURRENCE-ID` write them.
+fn day_or_time(v: &str) -> Option<Stamp> {
+    let v = v.trim();
+    if v.contains('T') { DateTime::parse(v).ok().map(|(t, utc)| Stamp::Time(t, utc)) } else { Date::parse(v).ok().map(Stamp::Day) }
+}
+
+/// The day an occurrence is on: a UTC time counts in the event's own zone, as a local one does.
+fn occurrence_day(at: Stamp, zone: Option<&ibercorreo_core::Zone>) -> Date {
+    match (at, zone) {
+        (Stamp::Day(d), _) => d,
+        (Stamp::Time(t, true), Some(z)) => z.from_utc(t).date,
+        (Stamp::Time(t, _), _) => t.date,
+    }
 }
 
 fn stamp(line: &Line<'_>) -> Result<Stamp> {
@@ -255,7 +344,22 @@ impl Draft {
             (Stamp::Time(s, utc), Some(Stamp::Day(_))) => When::timed(s, s, utc)?,
             (Stamp::Time(s, utc), None) => When::timed(s, add_minutes(s, self.duration_minutes.unwrap_or(0).max(0))?, utc)?,
         };
+        // Exchange writes an all-day event as midnight to midnight with a marker; it is a day, not a time.
+        let when = match when {
+            When::Timed { start, end, utc: false }
+                if self.all_day_marker
+                    && start.minute_of_day() == 0
+                    && start.second() == 0
+                    && end.minute_of_day() == 0
+                    && end.second() == 0
+                    && end > start =>
+            {
+                When::all_day(start.date, end.date)?
+            }
+            other => other,
+        };
         let reminders = reminder_minutes(&self.alarms, when, tzid.as_deref());
+        let zone = tzid.as_deref().and_then(ibercorreo_core::Zone::named);
         Ok(IcsEvent {
             uid: self.uid.unwrap_or_else(|| format!("ibercorreo-import-{seq}")),
             summary: self.summary,
@@ -264,8 +368,8 @@ impl Draft {
             when,
             tzid,
             rrule: self.rrule,
-            exdates: self.exdates,
-            recurrence_id: self.recurrence_id,
+            exdates: self.exdates.into_iter().map(|at| occurrence_day(at, zone.as_ref())).collect(),
+            recurrence_id: self.recurrence_id.map(|at| occurrence_day(at, zone.as_ref())),
             reminders,
         })
     }
@@ -277,6 +381,7 @@ pub fn parse(text: &str) -> Result<Parsed> {
         return Err(Error::TooLarge { what: "calendar file", size: text.len(), limit: MAX_ICS_BYTES });
     }
     let unfolded = unfold(text.trim_start_matches('\u{feff}'));
+    let custom_zones = custom_zones(&unfolded);
     let mut out = Parsed::default();
     let mut stack: Vec<String> = Vec::new();
     let mut draft: Option<Draft> = None;
@@ -354,6 +459,7 @@ pub fn parse(text: &str) -> Result<Parsed> {
                     "DTSTART" => match stamp(&line) {
                         Ok(s) => {
                             let tzid = line.params.iter().find(|(k, _)| k == "TZID").map(|(_, v)| clamp_text(v, 256).to_string());
+                            let tzid = tzid.map(|id| custom_zones.get(&id.to_ascii_uppercase()).cloned().unwrap_or(id));
                             d.start = Some((s, tzid));
                         }
                         Err(e) => out.rejected.push(e.to_string()),
@@ -364,16 +470,19 @@ pub fn parse(text: &str) -> Result<Parsed> {
                     // A list of dates or date-times; only the day matters (one occurrence a day at most).
                     "EXDATE" => {
                         for v in line.value.split(',').take(MAX_EXDATES.saturating_sub(d.exdates.len())) {
-                            match Date::parse(v.trim().get(..8).unwrap_or("")) {
-                                Ok(day) => d.exdates.push(day),
-                                Err(_) => out.skipped = out.skipped.saturating_add(1),
+                            match day_or_time(v) {
+                                Some(at) => d.exdates.push(at),
+                                None => out.skipped = out.skipped.saturating_add(1),
                             }
                         }
                     }
-                    "RECURRENCE-ID" => match Date::parse(line.value.trim().get(..8).unwrap_or("")) {
-                        Ok(day) => d.recurrence_id = Some(day),
-                        Err(e) => out.rejected.push(e.to_string()),
+                    "RECURRENCE-ID" => match day_or_time(line.value) {
+                        Some(at) => d.recurrence_id = Some(at),
+                        None => out.rejected.push(format!("RECURRENCE-ID {:?} is not a date", line.value)),
                     },
+                    "X-MICROSOFT-CDO-ALLDAYEVENT" | "X-MICROSOFT-MSNCALENDAR-ALLDAYEVENT" => {
+                        d.all_day_marker = line.value.trim().eq_ignore_ascii_case("TRUE");
+                    }
                     _ => out.skipped = out.skipped.saturating_add(1),
                 }
             }
@@ -665,8 +774,11 @@ fn cal_address(v: &str) -> Option<String> {
 
 fn party(line: &Line<'_>) -> Option<Party> {
     let param = |name: &str| line.params.iter().find(|(k, _)| k == name).map(|(_, v)| *v);
+    // Apple's CalDAV server writes a principal URL (`/1234/principal/`, `urn:uuid:…`) as the value
+    // and the address in the `EMAIL` parameter; a party with no address at all is left out.
+    let email = cal_address(line.value).or_else(|| param("EMAIL").and_then(cal_address))?;
     Some(Party {
-        email: cal_address(line.value)?,
+        email,
         name: param("CN").map(|n| clamp_text(n.trim(), 256).to_string()).filter(|n| !n.is_empty()),
         status: param("PARTSTAT").map(|p| clamp_text(p.trim(), 32).to_ascii_uppercase()),
     })
@@ -1097,5 +1209,214 @@ ATTENDEE:mailto:other@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         e.attendees = vec![ibercorreo_core::calendar::Attendee { email: "bo@example.net".into(), name: None, status: "NEEDS-ACTION".into() }];
         let ours = write_resource([&e], raw, now);
         assert!(ours.contains("bo@example.net") && !ours.contains("old@example.org") && !ours.contains("boss@example.org"));
+    }
+}
+
+#[cfg(test)]
+mod vendor_tests {
+    use super::*;
+    use ibercorreo_core::Zone;
+
+    fn lines(l: &[&str]) -> String {
+        l.iter().map(|x| format!("{x}\r\n")).collect()
+    }
+
+    /// Outlook / Exchange: Windows zone names, a "Customized Time Zone", EXDATE and
+    /// RECURRENCE-ID in the event's zone, an all-day event with its Microsoft marker.
+    #[test]
+    fn outlook_style_series_with_a_windows_zone_name_and_exceptions() {
+        let text = lines(&[
+            "BEGIN:VCALENDAR",
+            "PRODID:Microsoft Exchange Server 2010",
+            "VERSION:2.0",
+            "METHOD:REQUEST",
+            "BEGIN:VTIMEZONE",
+            "TZID:W. Europe Standard Time",
+            "BEGIN:STANDARD",
+            "DTSTART:16010101T030000",
+            "TZOFFSETFROM:+0200",
+            "TZOFFSETTO:+0100",
+            "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10",
+            "END:STANDARD",
+            "BEGIN:DAYLIGHT",
+            "DTSTART:16010101T020000",
+            "TZOFFSETFROM:+0100",
+            "TZOFFSETTO:+0200",
+            "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=3",
+            "END:DAYLIGHT",
+            "END:VTIMEZONE",
+            "BEGIN:VEVENT",
+            "ORGANIZER;CN=Ana Ruiz:MAILTO:ana@example.org",
+            "ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=Rui:MAILTO:rui@example.org",
+            "DESCRIPTION;LANGUAGE=es-ES:Orden del dia\\n1. Presupuesto",
+            "UID:040000008200E00074C5B7101A82E00800000000AAAA",
+            "SUMMARY;LANGUAGE=es-ES:Reunion semanal",
+            "DTSTART;TZID=\"W. Europe Standard Time\":20261026T100000",
+            "DTEND;TZID=\"W. Europe Standard Time\":20261026T110000",
+            "RRULE:FREQ=WEEKLY;UNTIL=20270201T090000Z;INTERVAL=1;BYDAY=MO;WKST=MO",
+            "EXDATE;TZID=\"W. Europe Standard Time\":20261109T100000",
+            "SEQUENCE:0",
+            "LOCATION;LANGUAGE=es-ES:Sala 3",
+            "X-MICROSOFT-CDO-BUSYSTATUS:BUSY",
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            "TRIGGER:-PT15M",
+            "DESCRIPTION:Reminder",
+            "END:VALARM",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]);
+        let inv = invite(&text).unwrap();
+        assert_eq!(inv.method, "REQUEST");
+        assert_eq!(inv.organizer.as_ref().map(|p| p.email.as_str()), Some("ana@example.org"));
+        let e = inv.events.first().unwrap();
+        assert_eq!(e.summary, "Reunion semanal");
+        assert_eq!(e.location, "Sala 3");
+        assert_eq!(e.exdates, [Date::new(2026, 11, 9).unwrap()]);
+        let zone = Zone::named(e.tzid.as_deref().unwrap()).expect("a Windows zone name is understood");
+        assert_eq!(zone.name(), "Europe/Berlin");
+    }
+
+    /// Exchange's "Customized Time Zone": no usable name, the rules are in the VTIMEZONE.
+    #[test]
+    fn a_customized_time_zone_is_read_from_its_vtimezone() {
+        let text = lines(&[
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "METHOD:REQUEST",
+            "BEGIN:VTIMEZONE",
+            "TZID:Customized Time Zone",
+            "BEGIN:STANDARD",
+            "DTSTART:16010101T030000",
+            "TZOFFSETFROM:+0200",
+            "TZOFFSETTO:+0100",
+            "RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10",
+            "END:STANDARD",
+            "BEGIN:DAYLIGHT",
+            "DTSTART:16010101T020000",
+            "TZOFFSETFROM:+0100",
+            "TZOFFSETTO:+0200",
+            "RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3",
+            "END:DAYLIGHT",
+            "END:VTIMEZONE",
+            "BEGIN:VEVENT",
+            "UID:c1",
+            "SUMMARY:Custom",
+            "ORGANIZER:mailto:a@example.org",
+            "DTSTART;TZID=Customized Time Zone:20260715T100000",
+            "DTEND;TZID=Customized Time Zone:20260715T110000",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]);
+        let e = parse(&text).unwrap().events.remove(0);
+        let zone = e.tzid.as_deref().and_then(Zone::named).expect("the zone is worked out from the file's own rules");
+        // 10:00 in July at +0200 is 08:00 UTC.
+        let When::Timed { start, .. } = e.when else { panic!() };
+        assert_eq!(zone.to_utc(start).hour(), 8);
+    }
+
+    /// Apple Calendar: CalDAV principal URLs as ATTENDEE values, the address in EMAIL.
+    #[test]
+    fn apple_attendees_given_as_principal_urls_use_their_email_parameter() {
+        let text = lines(&[
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//Apple Inc.//macOS 15//EN",
+            "METHOD:REQUEST",
+            "BEGIN:VEVENT",
+            "UID:A1",
+            "SUMMARY:Cena",
+            "DTSTART;TZID=Europe/Madrid:20261231T210000",
+            "DTEND;TZID=Europe/Madrid:20261231T230000",
+            "ORGANIZER;CN=Ana;EMAIL=ana@example.org:/1234567/principal/",
+            "ATTENDEE;CN=Rui;CUTYPE=INDIVIDUAL;EMAIL=rui@example.org;PARTSTAT=ACCEPTED;ROLE=REQ-PARTICIPANT:/7654321/principal/",
+            "ATTENDEE;CN=Eva;CUTYPE=INDIVIDUAL;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:urn:uuid:5C7B2A64-0000-0000-0000-000000000001",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]);
+        let inv = invite(&text).unwrap();
+        assert_eq!(inv.organizer.as_ref().map(|p| p.email.as_str()), Some("ana@example.org"));
+        let emails: Vec<_> = inv.attendees.iter().map(|p| p.email.as_str()).collect();
+        assert_eq!(emails, ["rui@example.org"], "a principal with no address is left out, one with EMAIL is kept");
+    }
+
+    /// Google Calendar: exceptions with RECURRENCE-ID in the event's zone, cancelled occurrence
+    /// sent as METHOD:CANCEL with its own RECURRENCE-ID; also EXDATE in UTC.
+    #[test]
+    fn google_style_exceptions_name_the_local_day() {
+        // 00:30 in Madrid in summer is 22:30 UTC the day before: the occurrence is still the local day.
+        let text = lines(&[
+            "BEGIN:VCALENDAR",
+            "PRODID:-//Google Inc//Google Calendar 70.9054//EN",
+            "VERSION:2.0",
+            "METHOD:REQUEST",
+            "BEGIN:VEVENT",
+            "DTSTART;TZID=Europe/Madrid:20260706T003000",
+            "DTEND;TZID=Europe/Madrid:20260706T013000",
+            "RRULE:FREQ=DAILY;COUNT=5",
+            "EXDATE:20260707T223000Z",
+            "UID:g1@google.com",
+            "SUMMARY:Night",
+            "END:VEVENT",
+            "BEGIN:VEVENT",
+            "DTSTART;TZID=Europe/Madrid:20260709T010000",
+            "DTEND;TZID=Europe/Madrid:20260709T020000",
+            "RECURRENCE-ID:20260708T223000Z",
+            "UID:g1@google.com",
+            "SUMMARY:Night (moved)",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]);
+        let p = parse(&text).unwrap();
+        let series = p.events.first().unwrap();
+        // 22:30Z on 7 July is 00:30 on 8 July in Madrid.
+        assert_eq!(series.exdates, [Date::new(2026, 7, 8).unwrap()]);
+        let moved = p.events.get(1).unwrap();
+        assert_eq!(moved.recurrence_id, Some(Date::new(2026, 7, 9).unwrap()));
+    }
+
+    #[test]
+    fn cancelling_one_occurrence_and_a_whole_series_are_both_read() {
+        let one = lines(&[
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "METHOD:CANCEL",
+            "BEGIN:VEVENT",
+            "UID:s1",
+            "RECURRENCE-ID;TZID=Europe/Madrid:20261109T100000",
+            "DTSTART;TZID=Europe/Madrid:20261109T100000",
+            "SEQUENCE:2",
+            "STATUS:CANCELLED",
+            "SUMMARY:x",
+            "ORGANIZER:mailto:a@example.org",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]);
+        let inv = invite(&one).unwrap();
+        assert_eq!((inv.method.as_str(), inv.sequence), ("CANCEL", 2));
+        assert_eq!(inv.events.first().and_then(|e| e.recurrence_id), Some(Date::new(2026, 11, 9).unwrap()));
+    }
+
+    #[test]
+    fn all_day_events_in_every_vendors_style() {
+        for (label, text) in [
+            ("google", vec!["DTSTART;VALUE=DATE:20261224", "DTEND;VALUE=DATE:20261225"]),
+            ("outlook", vec!["DTSTART;VALUE=DATE:20261224", "DTEND;VALUE=DATE:20261225", "X-MICROSOFT-CDO-ALLDAYEVENT:TRUE"]),
+            ("apple", vec!["DTSTART;VALUE=DATE:20261224", "X-APPLE-TRAVEL-ADVISORY-BEHAVIOR:AUTOMATIC"]),
+            (
+                "outlook-datetime",
+                vec![
+                    "DTSTART;TZID=\"W. Europe Standard Time\":20261224T000000",
+                    "DTEND;TZID=\"W. Europe Standard Time\":20261225T000000",
+                    "X-MICROSOFT-CDO-ALLDAYEVENT:TRUE",
+                ],
+            ),
+        ] {
+            let mut l = vec!["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:d", "SUMMARY:Nochebuena"];
+            l.extend(text);
+            l.extend(["END:VEVENT", "END:VCALENDAR"]);
+            let e = parse(&lines(&l)).unwrap().events.remove(0);
+            assert_eq!(e.when, When::all_day(Date::new(2026, 12, 24).unwrap(), Date::new(2026, 12, 25).unwrap()).unwrap(), "{label}");
+        }
     }
 }
