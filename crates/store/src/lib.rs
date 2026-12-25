@@ -720,6 +720,12 @@ impl Store {
         self.messages.iter().find(|m| m.remote.as_ref().is_some_and(|r| r.folder == folder && r.uid == uid)).map(|m| m.id)
     }
 
+    /// The messages of `folder` that the server holds, by UID: what [`Store::find_remote`] finds
+    /// one at a time, in a single pass for a sync that looks up thousands.
+    pub fn remote_uids(&self, folder: FolderId) -> std::collections::HashMap<u32, MessageId> {
+        self.messages.iter().filter_map(|m| m.remote.as_ref().filter(|r| r.folder == folder).map(|r| (r.uid, m.id))).collect()
+    }
+
     /// Synced messages deleted here and not yet on the server.
     pub fn tombstones(&self) -> &[RemoteRef] {
         &self.tombstones

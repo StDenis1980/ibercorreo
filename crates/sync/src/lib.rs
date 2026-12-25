@@ -575,6 +575,7 @@ fn unlink_gone(store: &mut Store, account: AccountId, mailboxes: &[Mailbox], rep
 pub fn apply(store: &mut Store, account: AccountId, batch: Batch) -> Report {
     let mut report = Report { errors: batch.errors, ..Report::default() };
 
+    let mut pushed_flags: std::collections::HashMap<FolderId, std::collections::HashMap<u32, MessageId>> = std::collections::HashMap::new();
     for (p, outcome) in &batch.pushed {
         match outcome {
             Ok(()) => report.pushed = report.pushed.saturating_add(1),
@@ -586,7 +587,9 @@ pub fn apply(store: &mut Store, account: AccountId, batch: Batch) -> Report {
             store.forget_tombstone(folder, *uid);
         }
         if let (Push::Flags { path, uid, seen, flagged }, Ok(())) = (p, outcome)
-            && let Some(id) = store.folder_by_path(account, path).and_then(|f| store.find_remote(f, *uid))
+            && let Some(folder) = store.folder_by_path(account, path)
+            // One pass per folder, not one per message: "mark all as read" in a big folder sends thousands.
+            && let Some(id) = pushed_flags.entry(folder).or_insert_with(|| store.remote_uids(folder)).get(uid).copied()
             && let Ok(m) = store.message_mut(id)
             && let Some(r) = m.remote.as_mut()
         {
@@ -643,6 +646,9 @@ pub fn apply(store: &mut Store, account: AccountId, batch: Batch) -> Report {
             local.remote = Some(RemoteFolder { path: f.path.clone(), uid_validity: f.uid_validity });
         }
         report.remaining = report.remaining.saturating_add(f.remaining);
+        // Tinta: looked up once. A folder of 50,000 messages answers with 50,000 flags a sync, and a
+        // scan of the whole store for each froze the window for seconds (the "finish_sync" reports).
+        let mut held = if f.reset { std::collections::HashMap::new() } else { store.remote_uids(folder) };
         if f.reset {
             let void: Vec<MessageId> = store.all_messages().filter(|m| m.remote.as_ref().is_some_and(|r| r.folder == folder)).map(|m| m.id).collect();
             for id in void {
@@ -657,7 +663,7 @@ pub fn apply(store: &mut Store, account: AccountId, batch: Batch) -> Report {
         }
         for uid in f.vanished {
             store.forget_tombstone(folder, uid);
-            if let Some(id) = store.find_remote(folder, uid)
+            if let Some(id) = held.remove(&uid)
                 && store.drop_message(id).is_ok()
             {
                 report.removed = report.removed.saturating_add(1);
@@ -665,7 +671,7 @@ pub fn apply(store: &mut Store, account: AccountId, batch: Batch) -> Report {
         }
         for (uid, flags) in f.flags {
             let (seen, flagged) = (has(&flags, "\\Seen"), has(&flags, "\\Flagged"));
-            let Some(id) = store.find_remote(folder, uid) else { continue };
+            let Some(&id) = held.get(&uid) else { continue };
             let Ok(m) = store.message_mut(id) else { continue };
             let Some(r) = m.remote.as_mut() else { continue };
             if (r.seen, r.flagged) == (seen, flagged) {
@@ -684,7 +690,7 @@ pub fn apply(store: &mut Store, account: AccountId, batch: Batch) -> Report {
         }
         // Tinta: a header-only message gets its text.
         for (uid, raw) in f.bodies {
-            let Some(id) = store.find_remote(folder, uid) else { continue };
+            let Some(&id) = held.get(&uid) else { continue };
             match store.parse_mail(&raw, folder) {
                 Ok(full) => {
                     if let Ok(m) = store.message_mut(id) {
@@ -696,7 +702,7 @@ pub fn apply(store: &mut Store, account: AccountId, batch: Batch) -> Report {
             }
         }
         for n in f.new {
-            if store.find_remote(folder, n.uid).is_some() {
+            if held.contains_key(&n.uid) {
                 continue;
             }
             let mut m = match store.parse_mail(&n.raw, folder) {
@@ -712,6 +718,7 @@ pub fn apply(store: &mut Store, account: AccountId, batch: Batch) -> Report {
             m.partial = n.partial;
             m.remote = Some(RemoteRef { folder, uid: n.uid, seen, flagged, id: n.id });
             if let Ok(id) = store.add_message(m) {
+                held.insert(n.uid, id);
                 report.added = report.added.saturating_add(1);
                 if inbox_seen_before && n.arrived {
                     report.arrived.push(id);
