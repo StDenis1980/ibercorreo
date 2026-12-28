@@ -1880,6 +1880,33 @@ fn a_sender_becomes_a_contact_and_addresses_are_suggested() {
 }
 
 #[test]
+fn a_group_is_offered_by_its_name_and_puts_in_all_its_addresses() {
+    let mut s = Session::new(Store::new(), Date::EPOCH);
+    s.run("contact.add", &json!({"name": "Equipo de ventas", "email": "ana@example.es, luis@example.es", "group": true})).unwrap();
+    s.run("contact.add", &json!({"name": "Ana Torres", "email": "ana@example.es"})).unwrap();
+    let found = s.run("contact.suggest", &json!({"text": "equi"})).unwrap();
+    let found = found.as_array().unwrap();
+    assert_eq!(found.len(), 1);
+    let text = found[0]["text"].as_str().unwrap();
+    assert!(text.contains("ana@example.es") && text.contains("luis@example.es"), "{text}");
+    assert_eq!(found[0]["members"], json!(2));
+    // Its members are not hidden behind it, and the group does not claim their addresses.
+    let one = s.run("contact.suggest", &json!({"text": "ana"})).unwrap();
+    assert_eq!(one.as_array().unwrap().len(), 1);
+    assert_eq!(one[0]["members"], json!(0));
+    // It stays a group through a vCard file (KIND:group, RFC 6350).
+    let card = ibercorreo_vcard::write_card(s.store.contact(found[0]["contact"].as_u64().unwrap()).unwrap());
+    let back = ibercorreo_vcard::parse(&card).unwrap();
+    assert!(back.contacts.first().is_some_and(|c| c.is_group() && c.emails.len() == 2), "{card}");
+    // It stays a group through an edit, and can stop being one.
+    let id = found[0]["contact"].as_u64().unwrap();
+    s.run("contact.update", &json!({"id": id, "note": "x"})).unwrap();
+    assert_eq!(s.run("contact.suggest", &json!({"text": "equi"})).unwrap().as_array().unwrap().len(), 1);
+    s.run("contact.update", &json!({"id": id, "group": false})).unwrap();
+    assert!(s.run("contact.suggest", &json!({"text": "equi"})).unwrap().as_array().unwrap().iter().all(|f| f["members"] == json!(0)));
+}
+
+#[test]
 fn one_occurrence_or_the_whole_series_moves_and_changes() {
     let mut s = session();
     s.run("calendar.timeZone", &json!({ "zone": "Europe/Madrid" })).unwrap();

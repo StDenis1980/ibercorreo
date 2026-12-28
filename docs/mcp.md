@@ -137,7 +137,7 @@ with `"partial": true` and has no text yet; `message.download` asks for it at th
 | `move_event` (`id`, `start`, `end?`: keeps the length without one; dates for an all-day event; `occurrence` for a repeating one, `series?`) | `event.move` | no |
 | `update_event` (`id`, `summary?`, `location?`, `description?`, `start?`, `end?`, `reminder?`, `occurrence?`, `series?`) | `event.update` | no |
 | `list_contacts` (`query?`, `book?`), `get_contact` (`id`) | `contact.list`, `contact.get` | yes |
-| `add_contact` (`name`, …), `update_contact` (`id`, …) | `contact.add`, `contact.update` | no |
+| `add_contact` (`name`, …, `group?`: a name for several addresses), `update_contact` (`id`, …) | `contact.add`, `contact.update` | no |
 | `add_sender_to_contacts` (`id`, `book?`: a sender already there is not added again) | `contact.addSender` | no |
 | `suggest_addresses` (`text`, `limit?`: contacts first, then the people written to) | `contact.suggest` | yes |
 | `forget_suggested_address` (`email`: stop offering someone only written to) | `contact.forgetSuggestion` | no |

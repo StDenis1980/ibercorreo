@@ -8,7 +8,7 @@ use ibercorreo_engine::Session;
 use ibercorreo_engine::addresses::{self, Suggestion};
 
 use crate::chrome;
-use crate::i18n::tl;
+use crate::i18n::{tf, tl};
 use crate::theme::Tokens;
 
 pub(crate) const ADD: &str = "Add to contacts";
@@ -138,6 +138,9 @@ pub(crate) fn field(
                 ui.set_min_width(resp.rect.width().clamp(220.0, 420.0));
                 for (i, s) in c.items.iter().enumerate() {
                     let label = match &s.name {
+                        Some(n) if !s.members.is_empty() => {
+                            RichText::new(format!("👥 {n}   {}", tf("{n} addresses", &[("n", &s.members.len().to_string())])))
+                        }
                         Some(n) => RichText::new(format!("{n}   {}", s.email)),
                         None => RichText::new(&s.email),
                     };
@@ -224,12 +227,12 @@ mod tests {
 
     #[test]
     fn the_last_part_is_replaced_and_the_rest_kept() {
-        let s = Suggestion { name: Some("Marta Iglesias".into()), email: "marta@example.es".into(), contact: Some(1) };
+        let s = Suggestion { name: Some("Marta Iglesias".into()), email: "marta@example.es".into(), contact: Some(1), members: Vec::new() };
         assert_eq!(split_last("ana@example.org, mar"), ("ana@example.org,", "mar"));
         assert_eq!(split_last("  mar"), ("", "mar"));
         assert_eq!(accept("mar", &s), "Marta Iglesias <marta@example.es>, ");
         assert_eq!(accept("ana@example.org;  mar", &s), "ana@example.org; Marta Iglesias <marta@example.es>, ");
-        let bare = Suggestion { name: None, email: "x@example.org".into(), contact: None };
+        let bare = Suggestion { name: None, email: "x@example.org".into(), contact: None, members: Vec::new() };
         assert_eq!(accept("Ana <a@b.c>, x", &bare), "Ana <a@b.c>, x@example.org, ");
     }
 }

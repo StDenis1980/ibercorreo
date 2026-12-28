@@ -21,11 +21,16 @@ pub struct Suggestion {
     pub email: String,
     /// The contact it comes from; `None` for someone only written to.
     pub contact: Option<u64>,
+    /// For a group: the addresses it stands for; empty for one address.
+    pub members: Vec<Address>,
 }
 
 impl Suggestion {
     /// As it goes into a recipient field: `Name <address>`, or the bare address.
     pub fn field_text(&self) -> String {
+        if !self.members.is_empty() {
+            return self.members.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+        }
         match &self.name {
             Some(n) if !n.trim().is_empty() => Address { name: Some(n.clone()), email: self.email.clone() }.to_string(),
             _ => self.email.clone(),
@@ -60,6 +65,16 @@ pub fn suggest(s: &Session, typed: &str, limit: usize) -> Vec<Suggestion> {
     let mut contacts: Vec<&Contact> = s.store.all_contacts().iter().collect();
     contacts.sort_by_key(|c| fold(&c.name));
     for c in contacts {
+        // A group is offered once, by its name, and puts in all its addresses.
+        if c.is_group() {
+            if !c.emails.is_empty() && matches(&typed, Some(&c.name), "") {
+                out.push(Suggestion { name: Some(c.name.clone()), email: String::new(), contact: Some(c.id), members: c.emails.clone() });
+                if out.len() >= limit {
+                    return out;
+                }
+            }
+            continue;
+        }
         for a in &c.emails {
             let key = a.email.to_lowercase();
             if seen.contains(&key) || !matches(&typed, Some(&c.name), &a.email) {
@@ -67,7 +82,7 @@ pub fn suggest(s: &Session, typed: &str, limit: usize) -> Vec<Suggestion> {
             }
             seen.push(key);
             let name = if c.name.trim().is_empty() { a.name.clone() } else { Some(c.name.clone()) };
-            out.push(Suggestion { name, email: a.email.clone(), contact: Some(c.id) });
+            out.push(Suggestion { name, email: a.email.clone(), contact: Some(c.id), members: Vec::new() });
             if out.len() >= limit {
                 return out;
             }
@@ -95,7 +110,12 @@ pub fn suggest(s: &Session, typed: &str, limit: usize) -> Vec<Suggestion> {
     }
     let mut written: Vec<_> = written.into_values().collect();
     written.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.2.to_lowercase().cmp(&b.2.to_lowercase())));
-    out.extend(written.into_iter().take(limit.saturating_sub(out.len())).map(|(_, name, email)| Suggestion { name, email, contact: None }));
+    out.extend(written.into_iter().take(limit.saturating_sub(out.len())).map(|(_, name, email)| Suggestion {
+        name,
+        email,
+        contact: None,
+        members: Vec::new(),
+    }));
     out
 }
 
@@ -122,7 +142,7 @@ pub fn forget(s: &mut Session, email: &str) -> Result<bool> {
 /// The contact holding `email`, if any.
 pub fn contact_with(s: &Session, email: &str) -> Option<u64> {
     let key = email.to_lowercase();
-    s.store.all_contacts().iter().find(|c| c.emails.iter().any(|a| a.email.to_lowercase() == key)).map(|c| c.id)
+    s.store.all_contacts().iter().find(|c| !c.is_group() && c.emails.iter().any(|a| a.email.to_lowercase() == key)).map(|c| c.id)
 }
 
 /// The sender of message `id`, as a name for a new contact and the address.

@@ -3477,7 +3477,7 @@ fn contact_json(c: &Contact) -> Value {
         "id": c.id, "uid": c.uid, "name": c.name, "emails": c.emails.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "phones": c.phones.iter().map(|p| json!({ "kind": p.kind, "number": p.number })).collect::<Vec<_>>(),
         "organization": c.organization, "title": c.title, "note": c.note, "birthday": c.birthday.map(|b| b.to_string()),
-        "kept": c.kept.len(), "book": c.book, "synced": c.remote.is_some(),
+        "kept": c.kept.len(), "book": c.book, "synced": c.remote.is_some(), "group": c.is_group(),
     })
 }
 
@@ -3530,6 +3530,11 @@ fn apply_contact_fields(c: &mut Contact, p: &Value) -> Result<()> {
     let organization = str_param(p, "organization")?;
     let title = str_param(p, "title")?;
     let note = str_param(p, "note")?;
+    let group = match p.get("group") {
+        None | Some(Value::Null) => None,
+        Some(Value::Bool(b)) => Some(*b),
+        Some(_) => return Err(Error::invalid("group", "true or false")),
+    };
     let birthday = match str_param(p, "birthday")?.map(str::trim) {
         None => None,
         Some("") => Some(None),
@@ -3561,6 +3566,9 @@ fn apply_contact_fields(c: &mut Contact, p: &Value) -> Result<()> {
     }
     if let Some(b) = birthday {
         c.birthday = b;
+    }
+    if let Some(g) = group {
+        c.set_group(g);
     }
     Ok(())
 }
@@ -3666,7 +3674,12 @@ fn contact_suggest(s: &mut Session, p: &Value) -> Result<Value> {
     let text = required_str(p, "text")?;
     let limit = usize::try_from(u64_param(p, "limit")?.unwrap_or(8)).unwrap_or(crate::addresses::MAX_SUGGESTIONS);
     let found = crate::addresses::suggest(s, text, limit);
-    Ok(Value::Array(found.iter().map(|f| json!({ "name": f.name, "email": f.email, "text": f.field_text(), "contact": f.contact })).collect()))
+    Ok(Value::Array(
+        found
+            .iter()
+            .map(|f| json!({ "name": f.name, "email": f.email, "text": f.field_text(), "contact": f.contact, "members": f.members.len() }))
+            .collect(),
+    ))
 }
 
 fn contact_birthdays(s: &mut Session, p: &Value) -> Result<Value> {

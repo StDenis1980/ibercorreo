@@ -166,7 +166,7 @@ Status: 2026-11-24 · Pick from the top.
     Add to contacts sits beside a message's sender (and on its context menu, with Copy address),
     and a sender already there is not added twice (`contact.addSender`); To, Cc and Bcc offer
     addresses while they are typed, contacts first, then the people written to (`contact.suggest`,
-    2026-11-24). A person only written to can be forgotten (✕ beside the address, or Shift+Delete on it; `contact.forgetSuggestion`, 2026-12-28; contacts are deleted as contacts). Missing there: contact groups offered as one recipient. Birthdays show in the calendar as Outlook's Birthdays calendar does
+    2026-11-24). A person only written to can be forgotten (✕ beside the address, or Shift+Delete on it; `contact.forgetSuggestion`, 2026-12-28; contacts are deleted as contacts). A contact marked as a group (the checkbox on its card, `group` on `contact.add`/`contact.update`, `KIND:group` in the vCard) is offered by its name and puts in all its addresses (2026-12-28; at most 50). Missing there: a group made from selected contacts or from a message's recipients, and groups inside groups. Birthdays show in the calendar as Outlook's Birthdays calendar does
     (2026-11-24): a rose chip with a cake and confetti and the age turned, in the month's cells, a
     ribbon over the day and week views, a dot in the small month, a card in the agenda with Send
     wishes, and in My Day; the calendar list shows or hides them (`calendar.birthdays`,

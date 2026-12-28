@@ -169,6 +169,8 @@ struct ContactForm {
     title: String,
     birthday: String,
     note: String,
+    /// A group: a name for several addresses, offered as one recipient.
+    group: bool,
     /// The address book it is in, or goes to.
     book: u32,
 }
@@ -189,6 +191,7 @@ impl ContactForm {
             title: c.title.clone().unwrap_or_default(),
             birthday: c.birthday.map(|b| b.to_string()).unwrap_or_default(),
             note: c.note.clone(),
+            group: c.is_group(),
             book: c.book,
         }
     }
@@ -197,7 +200,7 @@ impl ContactForm {
         let phones: Vec<Value> = self.phones.iter().filter(|(_, n)| !n.trim().is_empty()).map(|(k, n)| json!({ "kind": k, "number": n })).collect();
         let mut p = json!({
             "name": self.name, "email": self.email, "phones": phones, "organization": self.organization,
-            "title": self.title, "birthday": self.birthday, "note": self.note, "book": self.book,
+            "title": self.title, "birthday": self.birthday, "note": self.note, "book": self.book, "group": self.group,
         });
         if let (Some(id), Some(o)) = (self.id, p.as_object_mut()) {
             o.insert("id".into(), json!(id));
@@ -4456,6 +4459,8 @@ impl App {
         }
         form_row(ui, &t, "Name", None, |ui| theme::field(ui, line(&mut f.name, "")));
         form_row(ui, &t, "Email", None, |ui| theme::field(ui, line(&mut f.email, tl("one or more, comma-separated"))));
+        // Tinta: a group is written to as one recipient: its name stands for all its addresses.
+        ui.checkbox(&mut f.group, tl("A group: its name puts in all these addresses"));
         ui.add_space(10.0);
         ui.label(RichText::new(tl("Phone")).color(t.text_weak));
         let mut remove = None;
