@@ -105,7 +105,11 @@ fn read_again<'a>(parsed: &mail_parser::Message<'_>, part: &mail_parser::Message
     // The part's own bytes, which are the text only when it was sent as 7bit, 8bit or binary.
     let plain = part.content_transfer_encoding().is_none_or(|e| ["7bit", "8bit", "binary"].iter().any(|p| e.eq_ignore_ascii_case(p)));
     let bytes = parsed.raw_message().get(part.raw_body_offset() as usize..part.raw_end_offset() as usize).unwrap_or_default();
-    if plain && text.contains('\u{fffd}') && std::str::from_utf8(bytes).is_err() {
+    // A part that says it is UTF-8 is that, with a damaged byte or two: the rest stays as read (a
+    // Latin-1 reading of it would turn all of its Cyrillic into noise).
+    let says_utf8 =
+        part.content_type().and_then(|c| c.attribute("charset")).is_some_and(|c| c.eq_ignore_ascii_case("utf-8") || c.eq_ignore_ascii_case("utf8"));
+    if plain && !says_utf8 && text.contains('\u{fffd}') && std::str::from_utf8(bytes).is_err() {
         let latin: String = bytes.iter().map(|&b| char::from(b)).collect();
         return unmangled(&latin).into_owned().into();
     }
@@ -1067,6 +1071,17 @@ mod odd_mail_tests {
         let (latin1, _) = (b"D\xe9j\xe0 vu: caf\xe9, cr\xe8me br\xfbl\xe9e, o\xf9 \xeates-vous ?", ());
         let m = read_raw(&with_body("Subject: x\r\nContent-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: 8bit", latin1));
         assert!(m.content().unwrap().body.contains("café") && m.content().unwrap().body.contains("brûlée"));
+    }
+
+    #[test]
+    fn utf8_text_with_a_damaged_byte_stays_readable() {
+        let mut body = "Привіт, це лист про квартальний план".as_bytes().to_vec();
+        body.insert(20, 0xFF);
+        for headers in ["Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit", "Content-Type: text/plain; charset=UTF-8"] {
+            let m = read_raw(&with_body(&format!("Subject: x\r\n{headers}"), &body));
+            let text = m.content().unwrap().body.clone();
+            assert!(text.contains("Привіт") && text.contains("квартальний план"), "{headers}: {text:?}");
+        }
     }
 
     fn names_of(raw: &str) -> Vec<String> {
