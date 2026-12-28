@@ -3485,10 +3485,13 @@ impl App {
                         birthdays_ui::chip(&p, chip, &t, b);
                         y += 22.0;
                     }
-                    for o in self.session.store.shown_events_on(day, self.session.zone()) {
+                    let day_events: Vec<_> = self.session.store.shown_events_on(day, self.session.zone()).into_iter().collect();
+                    for (n, o) in day_events.iter().enumerate() {
                         let e = o.event;
                         if y + 20.0 > rect.bottom() {
-                            p.text(egui::pos2(rect.left() + 8.0, y), egui::Align2::LEFT_TOP, "…", egui::FontId::proportional(12.0), t.text_weak);
+                            // Tinta: how many are left out, so a busy day is not read as a short one.
+                            let more = tf("+{n} more", &[("n", &day_events.len().saturating_sub(n).to_string())]);
+                            p.text(egui::pos2(rect.left() + 8.0, y), egui::Align2::LEFT_TOP, more, egui::FontId::proportional(12.0), t.text_weak);
                             break;
                         }
                         let chip = egui::Rect::from_min_size(egui::pos2(rect.left() + 4.0, y), vec2(rect.width() - 8.0, 20.0));
