@@ -52,6 +52,7 @@ impl IcsEvent {
             attendees: Vec::new(),
             organizer: None,
             sequence: 0,
+            tentative: false,
         }
     }
 }

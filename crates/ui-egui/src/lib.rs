@@ -3345,13 +3345,21 @@ impl App {
                             }
                             chip_clicked |= r.clicked();
                         }
-                        p.rect_filled(chip, 3.0, self.calendar_color(e.calendar).gamma_multiply(0.85));
+                        // Tinta: a "maybe" meeting is an outline with a "?", not a solid chip.
+                        let (label, ink) = if e.tentative {
+                            p.rect_filled(chip, 3.0, t.card);
+                            p.rect_stroke(chip, 3.0, Stroke::new(1.5, self.calendar_color(e.calendar)), egui::StrokeKind::Inside);
+                            (format!("? {label}"), t.text)
+                        } else {
+                            p.rect_filled(chip, 3.0, self.calendar_color(e.calendar).gamma_multiply(0.85));
+                            (label, Color32::WHITE)
+                        };
                         p.with_clip_rect(chip).text(
                             chip.left_center() + vec2(6.0, 0.0),
                             egui::Align2::LEFT_CENTER,
                             label,
                             egui::FontId::proportional(12.0),
-                            Color32::WHITE,
+                            ink,
                         );
                         y += 22.0;
                     }
@@ -3650,11 +3658,18 @@ impl App {
                         }
                     }
                     let color = self.calendar_color(e.calendar);
-                    p.rect_filled(rect, 3.0, soft(color, t.card));
+                    if e.tentative {
+                        // Tinta: a "maybe" meeting is an outline with a "?", not a filled block.
+                        p.rect_filled(rect, 3.0, t.card);
+                        p.rect_stroke(rect, 3.0, Stroke::new(1.5, color), egui::StrokeKind::Inside);
+                    } else {
+                        p.rect_filled(rect, 3.0, soft(color, t.card));
+                    }
                     p.rect_filled(egui::Rect::from_min_size(rect.left_top(), vec2(3.0, rect.height())), 1.0, color);
                     let clip = p.with_clip_rect(rect.shrink(1.0));
                     let repeat = if e.rrule.is_some() { "⟳ " } else { "" };
-                    let title = format!("{repeat}{}", e.summary);
+                    let maybe = if e.tentative { "? " } else { "" };
+                    let title = format!("{maybe}{repeat}{}", e.summary);
                     if rect.height() < 36.0 {
                         clip.text(rect.left_center() + vec2(8.0, 0.0), egui::Align2::LEFT_CENTER, title, egui::FontId::proportional(13.0), t.text);
                     } else {

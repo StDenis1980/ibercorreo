@@ -2552,6 +2552,9 @@ fn invite_respond(s: &mut Session, p: &Value) -> Result<Value> {
         }
         answer = Some(mid);
     }
+    for e in &events {
+        s.store.event_mut(*e)?.tentative = status == "TENTATIVE";
+    }
     s.status = match (answer, reply.as_str()) {
         (Some(_), "send") => format!("{verb}: the answer is sent at the next sync"),
         (Some(_), _) => format!("{verb}: edit the answer, then send it"),
@@ -3025,6 +3028,7 @@ fn event_add(s: &mut Session, p: &Value) -> Result<Value> {
         attendees: Vec::new(),
         organizer: None,
         sequence: 0,
+        tentative: false,
     };
     let id = s.store.add_event(e)?;
     s.event = Some(id);

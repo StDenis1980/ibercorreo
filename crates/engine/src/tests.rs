@@ -683,6 +683,9 @@ fn invitations_are_accepted_answered_updated_and_cancelled() {
     assert_eq!(e.when.minutes_on(e.when.start_date()), Some((18 * 60, 19 * 60)));
     assert_eq!(e.reminders, [30], "your own reminder stays");
     assert_eq!(s.store.events().iter().filter(|e| e.uid == "sample-budget-review@example.es").count(), 1);
+    assert!(e.tentative, "a maybe is remembered, so the calendar can show it as uncertain");
+    s.run("invite.respond", &json!({"id": id.0, "response": "accept", "reply": "none"})).unwrap();
+    assert!(!s.store.event(event).unwrap().tentative, "a later yes clears it");
 
     // Cancelled: it can be removed, not accepted.
     let cancel = s.store.content(id).unwrap().invite.clone().unwrap().replace("METHOD:REQUEST", "METHOD:CANCEL");
