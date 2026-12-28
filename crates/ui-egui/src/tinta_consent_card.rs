@@ -21,8 +21,11 @@ pub struct Card<'a> {
     pub lang: &'a str,
     /// The app's name, as in its title bar.
     pub app: &'a str,
-    /// The app's colour, light or dark as the window is.
-    pub accent: Color32,
+    /// The app's accent when its theme has one at hand; `None` takes the theme's selection colour
+    /// from the window's visuals. The card's other colours always come from the visuals, which
+    /// each app sets from its theme, and are corrected where they fall short of the contrast
+    /// the card needs (4.5:1 for text, 3:1 for outlines and drawings).
+    pub accent: Option<Color32>,
     /// The question.
     pub title: &'a str,
     /// The yes button's text.
@@ -227,227 +230,6 @@ const TRANSLATIONS: &[(&str, [&str; 8])] = &[
         ],
     ),
     (
-        "zh-hans",
-        [
-            "这是可选的，您可以随时更改。",
-            "问题能更快得到修复",
-            "如果应用崩溃或停止响应，我们会知道并修复，即使您没有联系我们。",
-            "只有技术信息",
-            "应用版本、系统、语言，以及出错的代码位置。",
-            "应用版本、系统、语言、出错的代码位置和技术日志的最后几行。",
-            "绝不包含您的内容",
-            "绝不包含文档文字、文件名、文件夹、电子邮件地址或密码。",
-        ],
-    ),
-    (
-        "zh-hant",
-        [
-            "這是選擇性的，您可以隨時變更。",
-            "問題能更快獲得修復",
-            "如果應用程式當機或停止回應，我們會知道並修復，即使您沒有聯絡我們。",
-            "只有技術資訊",
-            "應用程式版本、系統、語言，以及發生錯誤的程式碼位置。",
-            "應用程式版本、系統、語言、發生錯誤的程式碼位置和技術記錄的最後幾行。",
-            "絕不包含您的內容",
-            "絕不包含文件文字、檔案名稱、資料夾、電子郵件地址或密碼。",
-        ],
-    ),
-    (
-        "ja",
-        [
-            "任意の設定です。いつでも変更できます。",
-            "問題が早く直ります",
-            "アプリが終了したり応答しなくなったりしたとき、ご連絡がなくてもこちらで把握して修正できます。",
-            "技術的な情報だけ",
-            "アプリのバージョン、システム、言語、エラーが起きたコード上の場所。",
-            "アプリのバージョン、システム、言語、エラーが起きたコード上の場所、技術ログの最後の数行。",
-            "あなたの内容は送られません",
-            "文書の本文、ファイル名、フォルダー、メールアドレス、パスワードは決して送られません。",
-        ],
-    ),
-    (
-        "ko",
-        [
-            "선택 사항이며 언제든지 바꿀 수 있습니다.",
-            "문제가 더 빨리 고쳐집니다",
-            "앱이 종료되거나 응답하지 않으면 연락하지 않으셔도 저희가 알고 수정합니다.",
-            "기술 정보만",
-            "앱 버전, 시스템, 언어, 오류가 발생한 코드 위치.",
-            "앱 버전, 시스템, 언어, 오류가 발생한 코드 위치, 기술 로그의 마지막 몇 줄.",
-            "내용은 절대 보내지 않습니다",
-            "문서 내용, 파일 이름, 폴더, 이메일 주소, 비밀번호는 절대 보내지 않습니다.",
-        ],
-    ),
-    (
-        "sr",
-        [
-            "Ово је необавезно и можете то у сваком тренутку променити.",
-            "Проблеми се брже исправљају",
-            "Ако се апликација затвори или престане да одговара, сазнаћемо и исправити, чак и ако нам не пишете.",
-            "Само технички подаци",
-            "Верзија апликације, систем, језик и место у коду где је дошло до грешке.",
-            "Верзија апликације, систем, језик, место у коду где је дошло до грешке и последњи редови техничког дневника.",
-            "Никада ваш садржај",
-            "Никада текст ваших докумената, имена датотека, фасцикле, адресе е-поште или лозинке.",
-        ],
-    ),
-    (
-        "sr-latn",
-        [
-            "Ovo je neobavezno i možete to u svakom trenutku promeniti.",
-            "Problemi se brže ispravljaju",
-            "Ako se aplikacija zatvori ili prestane da odgovara, saznaćemo i ispraviti, čak i ako nam ne pišete.",
-            "Samo tehnički podaci",
-            "Verzija aplikacije, sistem, jezik i mesto u kodu gde je došlo do greške.",
-            "Verzija aplikacije, sistem, jezik, mesto u kodu gde je došlo do greške i poslednji redovi tehničkog dnevnika.",
-            "Nikada vaš sadržaj",
-            "Nikada tekst vaših dokumenata, imena datoteka, fascikle, adrese e-pošte ili lozinke.",
-        ],
-    ),
-    (
-        "et",
-        [
-            "See on vabatahtlik ja te saate seda alati muuta.",
-            "Probleemid parandatakse kiiremini",
-            "Kui rakendus sulgub või lakkab vastamast, saame sellest teada ja parandame selle, isegi kui te meile ei kirjuta.",
-            "Ainult tehnilised andmed",
-            "Rakenduse versioon, süsteem, keel ja koodikoht, kus viga tekkis.",
-            "Rakenduse versioon, süsteem, keel, koodikoht, kus viga tekkis, ja tehnilise logi viimased read.",
-            "Mitte kunagi teie sisu",
-            "Mitte kunagi teie dokumentide teksti, failinimesid, kaustu, e-posti aadresse ega paroole.",
-        ],
-    ),
-    (
-        "ru",
-        [
-            "Это необязательно, и вы можете изменить выбор в любой момент.",
-            "Проблемы исправляются быстрее",
-            "Если приложение закроется или перестанет отвечать, мы узнаем об этом и исправим, даже если вы нам не напишете.",
-            "Только технические данные",
-            "Версия приложения, система, язык и место в коде, где возникла ошибка.",
-            "Версия приложения, система, язык, место в коде, где возникла ошибка, и последние строки технического журнала.",
-            "Никогда ваше содержимое",
-            "Никогда не отправляются текст ваших документов, имена файлов, папки, адреса электронной почты и пароли.",
-        ],
-    ),
-    (
-        "tr",
-        [
-            "Bu isteğe bağlıdır ve istediğiniz zaman değiştirebilirsiniz.",
-            "Sorunlar daha çabuk düzeltilir",
-            "Uygulama kapanırsa veya yanıt vermezse, bize yazmasanız bile bunu öğrenir ve düzeltiriz.",
-            "Yalnızca teknik bilgiler",
-            "Uygulama sürümü, sistem, dil ve hatanın oluştuğu kod konumu.",
-            "Uygulama sürümü, sistem, dil, hatanın oluştuğu kod konumu ve teknik günlüğün son satırları.",
-            "Asla içeriğiniz",
-            "Belgelerinizin metni, dosya adları, klasörler, e-posta adresleri veya parolalar asla gönderilmez.",
-        ],
-    ),
-    (
-        "hu",
-        [
-            "Ez nem kötelező, és bármikor megváltoztathatja.",
-            "A hibák hamarabb megoldódnak",
-            "Ha az alkalmazás összeomlik vagy nem válaszol, mi értesülünk róla és kijavítjuk, akkor is, ha nem ír nekünk.",
-            "Csak technikai adatok",
-            "Az alkalmazás verziója, a rendszer, a nyelv és a kód azon helye, ahol a hiba történt.",
-            "Az alkalmazás verziója, a rendszer, a nyelv, a kód azon helye, ahol a hiba történt, és a technikai napló utolsó sorai.",
-            "Soha nem az Ön tartalma",
-            "Soha nem küldjük el a dokumentumai szövegét, a fájlneveket, a mappákat, az e-mail-címeket és a jelszavakat.",
-        ],
-    ),
-    (
-        "bg",
-        [
-            "Това е по избор и можете да го промените по всяко време.",
-            "Проблемите се поправят по-бързо",
-            "Ако приложението се затвори или спре да отговаря, ще разберем и ще го поправим, дори да не ни пишете.",
-            "Само технически данни",
-            "Версията на приложението, системата, езикът и мястото в кода, където е възникнала грешката.",
-            "Версията на приложението, системата, езикът, мястото в кода, където е възникнала грешката, и последните редове на техническия дневник.",
-            "Никога вашето съдържание",
-            "Никога текстът на документите ви, имената на файлове, папките, имейл адресите или паролите.",
-        ],
-    ),
-    (
-        "vi",
-        [
-            "Đây là tùy chọn và bạn có thể thay đổi bất cứ lúc nào.",
-            "Sự cố được sửa nhanh hơn",
-            "Nếu ứng dụng đóng hoặc ngừng phản hồi, chúng tôi sẽ biết và sửa, ngay cả khi bạn không viết cho chúng tôi.",
-            "Chỉ thông tin kỹ thuật",
-            "Phiên bản ứng dụng, hệ thống, ngôn ngữ và vị trí trong mã nơi xảy ra lỗi.",
-            "Phiên bản ứng dụng, hệ thống, ngôn ngữ, vị trí trong mã nơi xảy ra lỗi và những dòng cuối của nhật ký kỹ thuật.",
-            "Không bao giờ gửi nội dung của bạn",
-            "Không bao giờ gửi nội dung tài liệu, tên tệp, thư mục, địa chỉ email hay mật khẩu.",
-        ],
-    ),
-    (
-        "sv",
-        [
-            "Det är valfritt och du kan ändra det när som helst.",
-            "Problem åtgärdas snabbare",
-            "Om appen kraschar eller slutar svara får vi veta det och åtgärdar det, även om du inte skriver till oss.",
-            "Bara tekniska uppgifter",
-            "Appens version, systemet, språket och platsen i koden där felet uppstod.",
-            "Appens version, systemet, språket, platsen i koden där felet uppstod och de sista raderna i den tekniska loggen.",
-            "Aldrig ditt innehåll",
-            "Aldrig texten i dina dokument, filnamn, mappar, e-postadresser eller lösenord.",
-        ],
-    ),
-    (
-        "hr",
-        [
-            "Ovo je neobavezno i možete to u svakom trenutku promijeniti.",
-            "Problemi se brže ispravljaju",
-            "Ako se aplikacija zatvori ili prestane odgovarati, saznat ćemo i ispraviti, čak i ako nam ne pišete.",
-            "Samo tehnički podaci",
-            "Verzija aplikacije, sustav, jezik i mjesto u kodu gdje je došlo do pogreške.",
-            "Verzija aplikacije, sustav, jezik, mjesto u kodu gdje je došlo do pogreške i posljednji retci tehničkog dnevnika.",
-            "Nikada vaš sadržaj",
-            "Nikada tekst vaših dokumenata, nazivi datoteka, mape, adrese e-pošte ili lozinke.",
-        ],
-    ),
-    (
-        "nl",
-        [
-            "Dit is optioneel en u kunt het op elk moment wijzigen.",
-            "Problemen worden sneller opgelost",
-            "Als de app crasht of niet meer reageert, horen wij dat en lossen we het op, ook als u ons niet schrijft.",
-            "Alleen technische gegevens",
-            "De appversie, het systeem, de taal en de plek in de code waar de fout optrad.",
-            "De appversie, het systeem, de taal, de plek in de code waar de fout optrad en de laatste regels van het technische logboek.",
-            "Nooit uw inhoud",
-            "Nooit de tekst van uw documenten, bestandsnamen, mappen, e-mailadressen of wachtwoorden.",
-        ],
-    ),
-    (
-        "da",
-        [
-            "Det er valgfrit, og du kan ændre det når som helst.",
-            "Problemer bliver rettet hurtigere",
-            "Hvis appen går ned eller holder op med at svare, får vi det at vide og retter det, selv om du ikke skriver til os.",
-            "Kun tekniske oplysninger",
-            "Appens version, systemet, sproget og stedet i koden, hvor fejlen opstod.",
-            "Appens version, systemet, sproget, stedet i koden, hvor fejlen opstod, og de sidste linjer i den tekniske log.",
-            "Aldrig dit indhold",
-            "Aldrig teksten i dine dokumenter, filnavne, mapper, e-mailadresser eller adgangskoder.",
-        ],
-    ),
-    (
-        "sl",
-        [
-            "To je neobvezno in lahko kadar koli spremenite.",
-            "Težave se odpravijo hitreje",
-            "Če se aplikacija zapre ali preneha odzivati, to izvemo in popravimo, tudi če nam ne pišete.",
-            "Samo tehnični podatki",
-            "Različica aplikacije, sistem, jezik in mesto v kodi, kjer je prišlo do napake.",
-            "Različica aplikacije, sistem, jezik, mesto v kodi, kjer je prišlo do napake, in zadnje vrstice tehničnega dnevnika.",
-            "Nikoli vaša vsebina",
-            "Nikoli besedilo vaših dokumentov, imena datotek, mape, e-poštni naslovi ali gesla.",
-        ],
-    ),
-    (
         "pt",
         [
             "É opcional e pode alterá-lo quando quiser.",
@@ -476,7 +258,7 @@ pub fn ask(ctx: &egui::Context, card: &Card<'_>) -> Option<bool> {
 /// `ui`. `Some(answer)` on the frame a button is pressed.
 pub fn contents(ui: &mut egui::Ui, card: &Card<'_>) -> Option<bool> {
     let style = ui.ctx().global_style();
-    let c = Look::new(style.visuals.dark_mode, card.accent);
+    let c = Look::new(&style.visuals, card.accent);
     let screen = ui.ctx().content_rect();
     let width = MAX_WIDTH.min(screen.width() - 48.0).max(260.0);
     let frame = Frame::new()
@@ -500,7 +282,20 @@ pub fn contents(ui: &mut egui::Ui, card: &Card<'_>) -> Option<bool> {
                     ui.label(RichText::new(card.app).size(13.5).color(c.accent_text));
                 });
                 ui.add_space(12.0);
-                ui.add(egui::Label::new(RichText::new(card.title).size(23.0).color(c.text)).wrap());
+                // The title takes the first focus: it answers nothing, so an Enter pressed just as
+                // the window appears cannot consent or refuse. Tab then reaches No, then Yes. A
+                // screen reader reads it as soon as it appears (a polite live region).
+                let title =
+                    ui.add(egui::Label::new(RichText::new(card.title).size(23.0).color(c.text)).wrap().sense(Sense::focusable_noninteractive()));
+                let key = Id::new("tinta.errorReportsCard.shown");
+                if !ui.ctx().data(|d| d.get_temp::<bool>(key).unwrap_or(false)) {
+                    ui.ctx().data_mut(|d| d.insert_temp(key, true));
+                    title.request_focus();
+                }
+                ui.ctx().accesskit_node_builder(title.id, |node| node.set_live(egui::accesskit::Live::Polite));
+                if title.has_focus() {
+                    ui.painter().rect_stroke(title.rect.expand(3.0), 6.0, Stroke::new(2.0, c.accent_text), StrokeKind::Outside);
+                }
                 ui.add_space(10.0);
                 Frame::new().fill(c.pill).corner_radius(CornerRadius::same(10)).inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| {
                     ui.add(egui::Label::new(RichText::new(tr(lang, SUB)).size(12.5).color(c.accent_text)).wrap());
@@ -521,15 +316,17 @@ pub fn contents(ui: &mut egui::Ui, card: &Card<'_>) -> Option<bool> {
             ui.painter().hline(ui.max_rect().x_range(), line, Stroke::new(1.0, c.border));
             Frame::new().inner_margin(Margin { left: 24, right: 24, top: 14, bottom: 16 }).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                // Laid out from the right: the second one drawn is the one on the left. Yes is the
+                // No, then Yes, in the order Tab takes them, pushed to the right edge. Yes is the
                 // app's colour, No an outline of the same size, so neither hides.
-                ui.allocate_ui_with_layout(vec2(ui.available_width(), 38.0), Layout::right_to_left(Align::Center), |ui| {
-                    if button(ui, &c, card.yes, true).clicked() {
-                        answer = Some(true);
-                    }
-                    ui.add_space(10.0);
+                ui.allocate_ui_with_layout(vec2(ui.available_width(), 38.0), Layout::left_to_right(Align::Center), |ui| {
+                    let (wn, wy) = (button_width(ui, card.no), button_width(ui, card.yes));
+                    ui.add_space((ui.available_width() - wn - wy - 10.0).max(0.0));
                     if button(ui, &c, card.no, false).clicked() {
                         answer = Some(false);
+                    }
+                    ui.add_space(10.0);
+                    if button(ui, &c, card.yes, true).clicked() {
+                        answer = Some(true);
                     }
                 });
             });
@@ -553,30 +350,69 @@ struct Look {
 }
 
 impl Look {
-    fn new(dark: bool, accent: Color32) -> Self {
-        let (card, text, weak, border) = if dark {
-            (
-                Color32::from_rgb(0x2A, 0x26, 0x27),
-                Color32::from_rgb(0xEC, 0xE8, 0xDF),
-                Color32::from_rgb(0xB8, 0xB3, 0xB0),
-                Color32::from_rgb(0x45, 0x3E, 0x3E),
-            )
-        } else {
-            (Color32::WHITE, Color32::from_rgb(0x1F, 0x24, 0x30), Color32::from_rgb(0x5C, 0x5E, 0x66), Color32::from_rgb(0xE6, 0xE1, 0xE0))
+    /// The theme's colours from `visuals`, each corrected to the contrast it needs.
+    fn new(v: &egui::Visuals, accent: Option<Color32>) -> Self {
+        let dark = v.dark_mode;
+        let opaque = |c: Color32| Color32::from_rgb(c.r(), c.g(), c.b());
+        let card = opaque(v.window_fill);
+        let text =
+            fix(opaque(v.text_color()), &[card, mix(card, opaque(accent.unwrap_or(v.selection.bg_fill)), if dark { 0.14 } else { 0.08 })], 7.0);
+        let weak = fix(opaque(v.weak_text_color()), &[card], 4.5);
+        let border = opaque(v.window_stroke.color);
+        let raw = opaque(accent.unwrap_or(v.selection.bg_fill));
+        let header = mix(card, raw, if dark { 0.14 } else { 0.08 });
+        let pill = mix(card, raw, if dark { 0.26 } else { 0.15 });
+        let accent_soft = mix(card, raw, if dark { 0.28 } else { 0.14 });
+        // Written on the accent: the one of white and near-black that reads better; the accent
+        // itself moves away from it when even that is under 4.5.
+        let light = Color32::WHITE;
+        let ink = Color32::from_rgb(0x14, 0x12, 0x12);
+        let on_accent = if ratio(light, raw) >= ratio(ink, raw) { light } else { ink };
+        let accent = fix(raw, &[on_accent], 4.5);
+        // The accent as text and lines: on the header, the pill, the soft circle and the card.
+        let accent_text = fix(raw, &[header, pill, card, accent_soft], 4.5);
+        let border = fix(border, &[card], 1.0);
+        Look { card, header, pill, text, weak, border, accent, accent_text, accent_soft, on_accent }
+    }
+}
+
+/// WCAG contrast ratio of two opaque colours, 1 to 21.
+pub fn ratio(a: Color32, b: Color32) -> f32 {
+    let lum = |c: Color32| {
+        let ch = |v: u8| {
+            let v = f32::from(v) / 255.0;
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
         };
-        Look {
-            card,
-            header: mix(card, accent, if dark { 0.14 } else { 0.08 }),
-            pill: mix(card, accent, if dark { 0.26 } else { 0.15 }),
-            text,
-            weak,
-            border,
-            accent,
-            accent_text: if dark { mix(accent, Color32::WHITE, 0.25) } else { mix(accent, Color32::BLACK, 0.12) },
-            accent_soft: mix(card, accent, if dark { 0.28 } else { 0.14 }),
-            on_accent: if dark { Color32::from_rgb(0x14, 0x12, 0x12) } else { Color32::WHITE },
+        0.2126 * ch(c.r()) + 0.7152 * ch(c.g()) + 0.0722 * ch(c.b())
+    };
+    let (x, y) = (lum(a), lum(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+/// `fg` moved toward black or white (whichever reaches it) until it has `min` contrast against
+/// every colour in `on`; unchanged when it already has.
+fn fix(fg: Color32, on: &[Color32], min: f32) -> Color32 {
+    let ok = |c: Color32| on.iter().all(|b| ratio(c, *b) >= min);
+    if ok(fg) {
+        return fg;
+    }
+    let darker = on.iter().all(|b| ratio(Color32::BLACK, *b) >= min)
+        && on.iter().map(|b| ratio(Color32::BLACK, *b)).sum::<f32>() >= on.iter().map(|b| ratio(Color32::WHITE, *b)).sum::<f32>();
+    let toward = if darker || !on.iter().all(|b| ratio(Color32::WHITE, *b) >= min) { Color32::BLACK } else { Color32::WHITE };
+    let toward = if on.iter().all(|b| ratio(toward, *b) >= min) {
+        toward
+    } else if toward == Color32::BLACK {
+        Color32::WHITE
+    } else {
+        Color32::BLACK
+    };
+    for step in 1..=20 {
+        let c = mix(fg, toward, step as f32 / 20.0);
+        if ok(c) {
+            return c;
         }
     }
+    toward
 }
 
 /// `a` moved `share` (0 to 1) of the way to `b`.
@@ -650,11 +486,17 @@ fn point(ui: &mut egui::Ui, c: &Look, mark: Mark, title: &str, text: &str) {
     });
 }
 
+/// A button's width: its text and some air, at least 110 points.
+fn button_width(ui: &egui::Ui, label: &str) -> f32 {
+    let galley = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(14.0), Color32::BLACK);
+    (galley.size().x + 40.0).max(110.0)
+}
+
 /// A button 40 points high: the app's colour when `filled`, otherwise an outline of that colour.
 fn button(ui: &mut egui::Ui, c: &Look, label: &str, filled: bool) -> egui::Response {
     let ink = if filled { c.on_accent } else { c.accent_text };
     let galley = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(14.0), ink);
-    let (rect, resp) = ui.allocate_exact_size(vec2((galley.size().x + 40.0).max(110.0), 38.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(button_width(ui, label), 38.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     if filled {
         let toward = if c.on_accent == Color32::WHITE { Color32::BLACK } else { Color32::WHITE };
@@ -666,6 +508,7 @@ fn button(ui: &mut egui::Ui, c: &Look, label: &str, filled: bool) -> egui::Respo
             c.accent
         };
         ui.painter().rect_filled(rect, 8.0, fill);
+        ui.painter().rect_stroke(rect, 8.0, Stroke::new(1.0, c.accent_text), StrokeKind::Inside);
     } else {
         let fill = if resp.is_pointer_button_down_on() {
             c.pill
@@ -675,10 +518,10 @@ fn button(ui: &mut egui::Ui, c: &Look, label: &str, filled: bool) -> egui::Respo
             c.card
         };
         ui.painter().rect_filled(rect, 8.0, fill);
-        ui.painter().rect_stroke(rect, 8.0, Stroke::new(1.5, c.accent), StrokeKind::Inside);
+        ui.painter().rect_stroke(rect, 8.0, Stroke::new(1.5, c.accent_text), StrokeKind::Inside);
     }
     if resp.has_focus() {
-        ui.painter().rect_stroke(rect.expand(2.5), 10.0, Stroke::new(2.0, c.accent_soft), StrokeKind::Outside);
+        ui.painter().rect_stroke(rect.expand(2.5), 10.0, Stroke::new(2.0, c.accent_text), StrokeKind::Outside);
     }
     ui.painter().galley(rect.center() - galley.size() / 2.0, galley, ink);
     resp
@@ -699,7 +542,37 @@ mod tests {
         }
     }
 
-    /// The card draws in light and dark, and answers nothing until a button is pressed (Esc is not an answer).
+    /// Whatever the theme's colours, the card's text has 4.5:1 against what it is written on, and
+    /// its outlines and drawings 3:1.
+    #[test]
+    fn the_colours_keep_their_contrast_in_any_theme() {
+        let accents = [
+            Color32::from_rgb(0x2D, 0x4B, 0xA0),
+            Color32::from_rgb(0x8F, 0xA5, 0xE8),
+            Color32::from_rgb(0xFF, 0xE0, 0x30),
+            Color32::from_rgb(0x80, 0x80, 0x80),
+            Color32::WHITE,
+            Color32::BLACK,
+            Color32::from_rgb(0xA8, 0x35, 0x2A),
+            Color32::from_rgb(0x46, 0x6E, 0x28),
+        ];
+        for visuals in [egui::Visuals::light(), egui::Visuals::dark()] {
+            for accent in accents {
+                let c = Look::new(&visuals, Some(accent));
+                let at = |fg: Color32, bg: Color32, min: f32, what: &str| assert!(ratio(fg, bg) >= min, "{what}: {} on {:?}", ratio(fg, bg), accent);
+                at(c.text, c.card, 4.5, "title on card");
+                at(c.text, c.header, 4.5, "title on header");
+                at(c.weak, c.card, 4.5, "sentences");
+                for bg in [c.header, c.pill, c.card, c.accent_soft] {
+                    at(c.accent_text, bg, 4.5, "accent text");
+                }
+                at(c.on_accent, c.accent, 4.5, "Yes label");
+                at(c.accent_text, c.card, 3.0, "outline of No");
+            }
+        }
+    }
+
+    /// The card draws in light and dark, and answers nothing until a button is pressed (Esc, Enter and Space right after it appears are not answers: the first focus is on the title).
     #[test]
     fn it_draws_and_waits_for_a_button() {
         for dark in [false, true] {
@@ -708,7 +581,7 @@ mod tests {
             let card = Card {
                 lang: "uk",
                 app: "Tinta Test",
-                accent: Color32::from_rgb(0x2D, 0x4B, 0xA0),
+                accent: Some(Color32::from_rgb(0x2D, 0x4B, 0xA0)),
                 title: "T",
                 yes: "Y",
                 no: "N",
@@ -719,13 +592,10 @@ mod tests {
                 let mut answer = None;
                 let input = egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 768.0))),
-                    events: vec![egui::Event::Key {
-                        key: egui::Key::Escape,
-                        physical_key: None,
-                        pressed: true,
-                        repeat: false,
-                        modifiers: egui::Modifiers::NONE,
-                    }],
+                    events: [egui::Key::Escape, egui::Key::Enter, egui::Key::Space]
+                        .into_iter()
+                        .map(|key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE })
+                        .collect(),
                     ..Default::default()
                 };
                 let mut out = ctx.run_ui(input, |ui| {

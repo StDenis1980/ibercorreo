@@ -38,7 +38,7 @@ pub(crate) fn first_start(app: &mut App, ctx: &egui::Context) {
     let card = crate::tinta_consent_card::Card {
         lang: crate::i18n::current().code(),
         app: "Tinta Correo",
-        accent: app.tokens.accent,
+        accent: Some(app.tokens.accent),
         title: tl(TITLE),
         yes: tl(YES),
         no: tl(NO),
