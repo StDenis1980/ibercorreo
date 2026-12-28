@@ -518,3 +518,4 @@
 	Delete conversation	Elimina conversazione
 	Archive conversation	Archivia conversazione
 	Updating the search index…	Aggiornamento dell’indice di ricerca…
+	Overlaps with {events}	Si sovrappone a: {events}
