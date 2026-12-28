@@ -1897,9 +1897,10 @@ fn message_detach(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// `m`, which says `body`, quoted under a reply or forward.
-fn quote(m: &Message, body: &str) -> String {
+/// The time is the computer's local one, as the list shows it, written `2026-12-28 08:07`.
+fn quote(s: &Session, m: &Message, body: &str) -> String {
     let who = m.from.as_ref().map(ToString::to_string).unwrap_or_default();
-    let when = m.date.map(|d| d.to_string()).unwrap_or_default();
+    let when = m.date.map(|d| s.zone().from_utc(d).to_string().replace('T', " ")).unwrap_or_default();
     let quoted: String = body.lines().map(|l| format!("> {l}\n")).collect();
     format!("\n\nOn {when}, {who} wrote:\n{quoted}")
 }
@@ -1938,7 +1939,7 @@ fn reply(s: &mut Session, p: &Value, all: bool) -> Result<Value> {
     new_draft(
         s,
         account,
-        DraftParts { to, cc, bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text), answering: Some(&answered) },
+        DraftParts { to, cc, bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(s, &orig, &text), answering: Some(&answered) },
     )
 }
 
@@ -1953,7 +1954,7 @@ fn forward(s: &mut Session, p: &Value) -> Result<Value> {
     let out = new_draft(
         s,
         account,
-        DraftParts { to, cc: Vec::new(), bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text), answering: None },
+        DraftParts { to, cc: Vec::new(), bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(s, &orig, &text), answering: None },
     )?;
     // Tinta: the attachments go with it, as in Outlook; ones whose contents are not kept here
     // (mail that arrived before Correo kept them) cannot.

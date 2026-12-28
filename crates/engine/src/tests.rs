@@ -952,6 +952,8 @@ fn each_account_signs_its_own_mail_above_the_quote() {
     let reply = body(&s, v);
     let at = |needle: &str| reply.find(needle).unwrap();
     assert!(at("Tinta Office") < at("wrote:"), "the signature sits above the quote: {reply}");
+    let on_line = reply.lines().find(|l| l.starts_with("On ")).unwrap();
+    assert!(!on_line.as_bytes().windows(2).any(|w| w[0].is_ascii_digit() && w[1] == b'T'), "a date a person can read: {on_line}");
 
     // The other account has none; changing other settings keeps a signature.
     let personal = s.store.accounts.get(1).unwrap().id;
