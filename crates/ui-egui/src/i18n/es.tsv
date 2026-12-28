@@ -557,13 +557,13 @@
 	Clear	Borrar
 	Send later	Enviar más tarde
 	Change send time	Cambiar la hora de envío
-	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	La carta espera en la Bandeja de salida y se envía a esta hora, mientras Tinta Correo esté abierta.
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	El mensaje espera en la Bandeja de salida y se envía a esta hora, mientras Tinta Correo esté abierta.
 	Choose a time that has not passed.	Elija una hora que no haya pasado.
 	Change time	Cambiar la hora
 	Send now	Enviar ahora
 	Back to Drafts	Volver a Borradores
-	Scheduled: it is sent on {time}, while Tinta Correo is open.	Programada: se envía el {time}, mientras Tinta Correo esté abierta.
-	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	No enviada: su hora ({time}) pasó mientras Tinta Correo estaba cerrada. Envíela ahora, elija otra hora o vuélvala a Borradores.
-	Not sent	No enviada
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Programado: se envía el {time}, mientras Tinta Correo esté abierta.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	No enviado: su hora ({time}) pasó mientras Tinta Correo estaba cerrada. Envíelo ahora, elija otra hora o vuélvalo a Borradores.
+	Not sent	No enviado
 	On {when}, {who} wrote:	El {when}, {who} escribió:
-	The time of a letter has come: sending it	Ha llegado la hora de una carta: se envía
+	The time of a letter has come: sending it	Ha llegado la hora de un mensaje: se envía

@@ -518,3 +518,38 @@
 	Archive conversation	Arhivează conversația
 	Updating the search index…	Se actualizează indexul de căutare…
 	Overlaps with {events}	Se suprapune cu: {events}
+	Stop offering this address	Nu mai propune această adresă
+	Address no longer offered	Adresa nu mai este propusă
+	A group: its name puts in all these addresses	Un grup: numele lui inserează toate aceste adrese
+	{n} addresses	{n} adrese
+	Save this search	Salvează această căutare
+	Remove this search from the saved ones	Elimină această căutare din cele salvate
+	Saved searches	Căutări salvate
+	Recent searches	Căutări recente
+	Clear recent searches	Șterge căutările recente
+	Search saved	Căutare salvată
+	Search removed	Căutare eliminată
+	Categorize as	Atribuie categoria
+	categorize as {name}	atribuie categoria {name}
+	(none)	(niciuna)
+	dd	zz
+	mm	ll
+	yyyy	aaaa
+	hh:mm	oo:mm
+	Pick a date	Alege o dată
+	Write it like	Scrie-o așa:
+	Write the date like {pattern}	Scrie data așa: {pattern}
+	Time	Ora
+	Clear	Șterge
+	Send later	Trimite mai târziu
+	Change send time	Schimbă ora de trimitere
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Mesajul așteaptă în Outbox și este trimis la această oră, cât timp Tinta Correo este deschisă.
+	Choose a time that has not passed.	Alege o oră care nu a trecut.
+	Change time	Schimbă ora
+	Send now	Trimite acum
+	Back to Drafts	Înapoi la ciorne
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Programat: se trimite pe {time}, cât timp Tinta Correo este deschisă.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Netrimis: ora lui ({time}) a trecut cât timp Tinta Correo era închisă. Trimite-l acum, alege altă oră sau pune-l înapoi în ciorne.
+	Not sent	Netrimis
+	On {when}, {who} wrote:	Pe {when}, {who} a scris:
+	The time of a letter has come: sending it	A venit ora unui mesaj: se trimite

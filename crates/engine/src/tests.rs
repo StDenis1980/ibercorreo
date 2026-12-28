@@ -2436,7 +2436,16 @@ fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_che
     let reply = s.run("message.reply", &json!({"id": first.0})).unwrap();
     let body = s.run("message.read", &json!({"id": reply["id"].as_u64().unwrap()})).unwrap()["body"].as_str().unwrap().to_string();
     assert!(body.contains("escribió:") && !body.contains("wrote:"), "{body}");
-    for line in ["El 28.12.2026 09:00, Ana escribió:", "28.12.2026 09:00, Ana написав(ла):"] {
+    for line in [
+        "El 28.12.2026 09:00, Ana escribió:",
+        "28.12.2026 09:00, Ana написав(ла):",
+        "28.12.2026, Ana napsal(a):",
+        "28.12.2026, Ana napisał(a):",
+        "28.12.2026, Ana a scris:",
+        "28.12.2026, Ana escreveu:",
+        "28.12.2026, Ana rašė:",
+        "28.12.2026, Ana idatzi zuen:",
+    ] {
         let said = format!("Gracias.\n\n{line}\n> Te adjunto la factura.");
         assert!(!crate::attach_reminder::mentions_attachment("", &said), "the quote is not the person's own words: {said}");
     }

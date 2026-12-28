@@ -519,3 +519,38 @@
 	Archive conversation	Archivia conversazione
 	Updating the search index…	Aggiornamento dell’indice di ricerca…
 	Overlaps with {events}	Si sovrappone a: {events}
+	Stop offering this address	Non proporre più questo indirizzo
+	Address no longer offered	L'indirizzo non viene più proposto
+	A group: its name puts in all these addresses	Un gruppo: il suo nome inserisce tutti questi indirizzi
+	{n} addresses	{n} indirizzi
+	Save this search	Salva questa ricerca
+	Remove this search from the saved ones	Rimuovi questa ricerca da quelle salvate
+	Saved searches	Ricerche salvate
+	Recent searches	Ricerche recenti
+	Clear recent searches	Cancella le ricerche recenti
+	Search saved	Ricerca salvata
+	Search removed	Ricerca rimossa
+	Categorize as	Assegna la categoria
+	categorize as {name}	assegna la categoria {name}
+	(none)	(nessuna)
+	dd	gg
+	mm	mm
+	yyyy	aaaa
+	hh:mm	hh:mm
+	Pick a date	Scegli una data
+	Write it like	Scrivila così:
+	Write the date like {pattern}	Scrivi la data così: {pattern}
+	Time	Ora
+	Clear	Cancella
+	Send later	Invia più tardi
+	Change send time	Cambia l'ora di invio
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Il messaggio attende nella posta in uscita e viene inviato a quest'ora, finché Tinta Correo è aperta.
+	Choose a time that has not passed.	Scegli un'ora che non sia già passata.
+	Change time	Cambia l'ora
+	Send now	Invia ora
+	Back to Drafts	Torna alle bozze
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Programmato: viene inviato il {time}, finché Tinta Correo è aperta.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Non inviato: la sua ora ({time}) è passata mentre Tinta Correo era chiusa. Invialo ora, scegli un'altra ora o rimettilo nelle bozze.
+	Not sent	Non inviato
+	On {when}, {who} wrote:	Il {when}, {who} ha scritto:
+	The time of a letter has come: sending it	È arrivata l'ora di un messaggio: lo sto inviando

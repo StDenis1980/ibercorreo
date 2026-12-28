@@ -72,8 +72,24 @@ const QUOTE_HEADS: &[&str] = &[
     "---------- mensaje reenviado",
 ];
 /// Ends of the "On …, … wrote:" line before a quote.
-const WROTE: &[&str] =
-    &["wrote:", "escribió:", "написав:", "написала:", "написав(ла):", "a écrit :", "schrieb:", "ha scritto:", "va escriure:", "escribiu:"];
+const WROTE: &[&str] = &[
+    "wrote:",
+    "escribió:",
+    "написав:",
+    "написала:",
+    "написав(ла):",
+    "a écrit :",
+    "schrieb:",
+    "ha scritto:",
+    "va escriure:",
+    "escribiu:",
+    "escreveu:",
+    "napsal(a):",
+    "napisał(a):",
+    "a scris:",
+    "rašė:",
+    "idatzi zuen:",
+];
 
 /// Most bytes of the text looked at: a reminder is about the words at the top.
 const MAX_BYTES: usize = 20_000;

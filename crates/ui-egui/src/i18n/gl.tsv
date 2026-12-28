@@ -517,3 +517,38 @@
 	Archive conversation	Arquivar a conversa
 	Updating the search index…	Actualizando o índice de busca…
 	Overlaps with {events}	Coincide con: {events}
+	Stop offering this address	Deixar de ofrecer este enderezo
+	Address no longer offered	Xa non se ofrece o enderezo
+	A group: its name puts in all these addresses	Un grupo: o seu nome pon todos estes enderezos
+	{n} addresses	{n} enderezos
+	Save this search	Gardar esta busca
+	Remove this search from the saved ones	Quitar esta busca das gardadas
+	Saved searches	Buscas gardadas
+	Recent searches	Buscas recentes
+	Clear recent searches	Borrar as buscas recentes
+	Search saved	Busca gardada
+	Search removed	Busca quitada
+	Categorize as	Asignar categoría
+	categorize as {name}	asignar a categoría {name}
+	(none)	(ningunha)
+	dd	dd
+	mm	mm
+	yyyy	aaaa
+	hh:mm	hh:mm
+	Pick a date	Escoller data
+	Write it like	Escríbea así:
+	Write the date like {pattern}	Escribe a data así: {pattern}
+	Time	Hora
+	Clear	Borrar
+	Send later	Enviar máis tarde
+	Change send time	Cambiar a hora de envío
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	A mensaxe agarda na caixa de saída e envíase a esta hora, mentres Tinta Correo estea aberta.
+	Choose a time that has not passed.	Escolle unha hora que non pasase.
+	Change time	Cambiar a hora
+	Send now	Enviar agora
+	Back to Drafts	Volver a Borradores
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Programada: envíase o {time}, mentres Tinta Correo estea aberta.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Non enviada: a súa hora ({time}) pasou mentres Tinta Correo estaba pechada. Envíaa agora, escolle outra hora ou volve metela en Borradores.
+	Not sent	Non enviada
+	On {when}, {who} wrote:	O {when}, {who} escribiu:
+	The time of a letter has come: sending it	Chegou a hora dunha mensaxe: envíase

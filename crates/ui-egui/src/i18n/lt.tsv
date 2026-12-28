@@ -518,3 +518,38 @@
 	Archive conversation	Archyvuoti pokalbį
 	Updating the search index…	Atnaujinamas paieškos indeksas…
 	Overlaps with {events}	Sutampa su: {events}
+	Stop offering this address	Nebesiūlyti šio adreso
+	Address no longer offered	Adresas nebesiūlomas
+	A group: its name puts in all these addresses	Grupė: jos pavadinimas įrašo visus šiuos adresus
+	{n} addresses	Adresų: {n}
+	Save this search	Įrašyti šią paiešką
+	Remove this search from the saved ones	Pašalinti šią paiešką iš įrašytųjų
+	Saved searches	Įrašytos paieškos
+	Recent searches	Naujausios paieškos
+	Clear recent searches	Išvalyti naujausias paieškas
+	Search saved	Paieška įrašyta
+	Search removed	Paieška pašalinta
+	Categorize as	Priskirti kategoriją
+	categorize as {name}	priskirti kategoriją {name}
+	(none)	(nėra)
+	dd	dd
+	mm	mm
+	yyyy	mmmm
+	hh:mm	vv:mm
+	Pick a date	Pasirinkti datą
+	Write it like	Rašykite taip:
+	Write the date like {pattern}	Datą rašykite taip: {pattern}
+	Time	Laikas
+	Clear	Išvalyti
+	Send later	Siųsti vėliau
+	Change send time	Pakeisti siuntimo laiką
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Laiškas laukia siunčiamųjų aplanke ir bus išsiųstas šiuo laiku, kol Tinta Correo atidaryta.
+	Choose a time that has not passed.	Pasirinkite laiką, kuris dar nepraėjo.
+	Change time	Pakeisti laiką
+	Send now	Siųsti dabar
+	Back to Drafts	Grįžti į juodraščius
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Suplanuota: bus išsiųsta {time}, kol Tinta Correo atidaryta.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Neišsiųsta: jo laikas ({time}) praėjo, kol Tinta Correo buvo uždaryta. Išsiųskite dabar, pasirinkite kitą laiką arba grąžinkite į juodraščius.
+	Not sent	Neišsiųsta
+	On {when}, {who} wrote:	{when} {who} rašė:
+	The time of a letter has come: sending it	Atėjo laiško laikas: siunčiama

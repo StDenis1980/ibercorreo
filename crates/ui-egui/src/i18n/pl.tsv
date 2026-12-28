@@ -519,3 +519,38 @@
 	Archive conversation	Archiwizuj konwersację
 	Updating the search index…	Aktualizowanie indeksu wyszukiwania…
 	Overlaps with {events}	Nakłada się na: {events}
+	Stop offering this address	Nie podpowiadaj już tego adresu
+	Address no longer offered	Adres nie jest już podpowiadany
+	A group: its name puts in all these addresses	Grupa: jej nazwa wstawia wszystkie te adresy
+	{n} addresses	Adresów: {n}
+	Save this search	Zapisz to wyszukiwanie
+	Remove this search from the saved ones	Usuń to wyszukiwanie z zapisanych
+	Saved searches	Zapisane wyszukiwania
+	Recent searches	Ostatnie wyszukiwania
+	Clear recent searches	Wyczyść ostatnie wyszukiwania
+	Search saved	Wyszukiwanie zapisane
+	Search removed	Wyszukiwanie usunięte
+	Categorize as	Przypisz kategorię
+	categorize as {name}	przypisz kategorię {name}
+	(none)	(brak)
+	dd	dd
+	mm	mm
+	yyyy	rrrr
+	hh:mm	gg:mm
+	Pick a date	Wybierz datę
+	Write it like	Wpisz to tak:
+	Write the date like {pattern}	Wpisz datę tak: {pattern}
+	Time	Godzina
+	Clear	Wyczyść
+	Send later	Wyślij później
+	Change send time	Zmień czas wysłania
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Wiadomość czeka w skrzynce nadawczej i zostanie wysłana o tej porze, dopóki Tinta Correo jest otwarta.
+	Choose a time that has not passed.	Wybierz godzinę, która jeszcze nie minęła.
+	Change time	Zmień godzinę
+	Send now	Wyślij teraz
+	Back to Drafts	Wróć do wersji roboczych
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Zaplanowano: zostanie wysłana {time}, dopóki Tinta Correo jest otwarta.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Nie wysłano: jej czas ({time}) minął, gdy Tinta Correo była zamknięta. Wyślij ją teraz, wybierz inną godzinę albo wróć do wersji roboczych.
+	Not sent	Nie wysłano
+	On {when}, {who} wrote:	{when}, {who} napisał(a):
+	The time of a letter has come: sending it	Nadeszła pora wiadomości: wysyłanie
