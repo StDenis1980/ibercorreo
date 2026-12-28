@@ -109,7 +109,7 @@ Status: 2026-11-24 · Pick from the top.
     opens an hour before they start and shades the rest), with the working days (the Work Week
     view) and the first day of the week; all-day events drag in the strip above the hours, and any
     appointment drags to another day in the month. A repeating appointment dragged asks "this
-    occurrence or the whole series" (2026-11-24). Missing: a second time-zone column.
+    occurrence or the whole series" (2026-11-24). A second time-zone column (`calendar.secondTimeZone`, the 🌐 menu › Second time column) sits beside the hours of the day and week views; it shows the hours of the first day shown, so a clock change inside the week is not drawn. Missing: more than two columns.
 11. **Reminders** fire in the window (Dismiss, Snooze, Dismiss All; dismissals saved, missed ones
     kept two days) and travel in `.ics` as `VALARM`. Missing: a system notification and a sound
     when the window is in the background or closed (needs a tray/background process), and

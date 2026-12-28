@@ -121,6 +121,10 @@ pub struct Store {
     /// The zone the calendar is shown in, chosen by the person; `None` follows the computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_zone: Option<String>,
+    /// Tinta: a second zone shown beside the hours of the day and week views (an IANA id), chosen
+    /// by the person; `None` no second column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_zone: Option<String>,
     /// The interface language (a lowercase language code, `uk`), chosen by the person; `None`
     /// follows the computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]

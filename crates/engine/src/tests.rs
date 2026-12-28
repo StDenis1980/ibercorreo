@@ -1311,6 +1311,18 @@ fn an_appointment_moves_to_another_calendar_with_its_series_and_the_server_is_to
 }
 
 #[test]
+fn a_second_time_zone_is_chosen_checked_and_cleared() {
+    let mut s = session();
+    assert_eq!(s.run("calendar.secondTimeZone", &json!({})).unwrap()["zone"], Value::Null, "none by default");
+    let out = s.run("calendar.secondTimeZone", &json!({"zone": "Europe/Lisbon"})).unwrap();
+    assert_eq!(out["zone"], "Europe/Lisbon");
+    assert!(s.run("calendar.secondTimeZone", &json!({"zone": "Nowhere/Land"})).is_err());
+    assert_eq!(s.store.second_zone.as_deref(), Some("Europe/Lisbon"), "a bad zone changes nothing");
+    s.run("calendar.secondTimeZone", &json!({"zone": "none"})).unwrap();
+    assert!(s.store.second_zone.is_none());
+}
+
+#[test]
 fn the_default_reminder_is_chosen_and_new_timed_events_use_it() {
     let mut s = session();
     assert_eq!(s.run("calendar.defaultReminder", &json!({})).unwrap()["reminders"], json!([15]));

@@ -479,6 +479,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: default_reminder,
     },
     CommandSpec {
+        id: "calendar.secondTimeZone",
+        label: "Second time zone",
+        group: "File/Options",
+        shortcut: None,
+        params: "zone?: an IANA id (Europe/Lisbon), a Windows name or \"none\" — a second column of hours in the day and week views; leave it out to just say which is chosen",
+        edits: true,
+        run: second_time_zone,
+    },
+    CommandSpec {
         id: "calendar.workHours",
         label: "Work hours",
         group: "File/Options",
@@ -2626,6 +2635,21 @@ fn time_zone(s: &mut Session, p: &Value) -> Result<Value> {
         "system": s.system_zone().name(),
         "followsSystem": s.store.time_zone.is_none(),
     }))
+}
+
+/// Tinta: a second column of hours beside the day and week views (`Store::second_zone`).
+fn second_time_zone(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(z) = str_param(p, "zone")? {
+        s.store.second_zone = if z.eq_ignore_ascii_case("none") {
+            None
+        } else {
+            let zone = Zone::named(z).ok_or_else(|| Error::not_found("time zone", ibercorreo_core::clamp_text(z, 64)))?;
+            Some(zone.name().to_string())
+        };
+        s.status = "Second time zone changed".into();
+    }
+    let zone = s.store.second_zone.as_deref().and_then(Zone::named);
+    Ok(json!({ "zone": zone.as_ref().map(Zone::name), "offset": zone.as_ref().map(|z| z.offset_label(s.now())) }))
 }
 
 const WEEKDAY_NAMES: [&str; 7] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];

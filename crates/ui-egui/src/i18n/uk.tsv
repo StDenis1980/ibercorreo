@@ -525,3 +525,6 @@
 	Big messages are downloaded whole	Великі листи завантажуються повністю
 	Big messages are downloaded as their header, and their text when opened	Великі листи завантажуються заголовком, а текст — коли їх відкрити
 	More in this conversation: {n}	У цій розмові ще: {n}
+	Second time zone changed	Друга часова зона змінена
+	Second time column	Друга колонка часу
+	Calendar time zone	Часова зона календаря

@@ -42,6 +42,8 @@ pub struct Preferences {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time_zone: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub second_zone: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sync_minutes: Option<u32>,
@@ -111,6 +113,7 @@ impl Store {
     pub fn export_preferences(&self) -> String {
         let prefs = Preferences {
             time_zone: self.time_zone.clone(),
+            second_zone: self.second_zone.clone(),
             language: self.language.clone(),
             sync_minutes: self.sync_minutes,
             work_hours: self.work_hours,
@@ -179,6 +182,10 @@ impl Store {
         }
         take!("time_zone", String, |v| {
             self.time_zone = Some(v.chars().take(64).collect());
+            true
+        });
+        take!("second_zone", String, |v| {
+            self.second_zone = Some(v.chars().take(64).collect());
             true
         });
         take!("language", String, |v| {

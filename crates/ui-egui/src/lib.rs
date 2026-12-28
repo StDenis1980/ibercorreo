@@ -556,6 +556,8 @@ pub struct App {
     scroll_to_morning: bool,
     /// The time zone picker's search text, and every zone id (read once, when first opened).
     zone_filter: String,
+    /// The zone list sets the second time column, not the calendar's zone.
+    zone_second: bool,
     zone_names: Vec<String>,
     /// Reminders due, as `reminder.list` gave them, and when (egui time) that was asked.
     due: Vec<Value>,
@@ -857,6 +859,7 @@ impl App {
             search_waiting: false,
             scroll_to_morning: true,
             zone_filter: String::new(),
+            zone_second: false,
             zone_names: Vec::new(),
             due: Vec::new(),
             due_checked: None,
@@ -2216,8 +2219,18 @@ impl App {
                 self.zone_names = ibercorreo_core::zone::all_names();
             }
             let system = self.session.system_zone().name().to_string();
-            let follows = self.session.store.time_zone.is_none();
-            if ui.selectable_label(follows, tf("Same as this computer ({zone})", &[("zone", &system.replace('_', " "))])).clicked() {
+            let second_name = self.session.store.second_zone.clone();
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.zone_second, false, tl("Calendar time zone"));
+                ui.selectable_value(&mut self.zone_second, true, tl("Second time column"));
+            });
+            ui.separator();
+            let follows = if self.zone_second { second_name.is_none() } else { self.session.store.time_zone.is_none() };
+            if self.zone_second {
+                if ui.selectable_label(follows, tl("None")).clicked() {
+                    chosen = Some("none".into());
+                }
+            } else if ui.selectable_label(follows, tf("Same as this computer ({zone})", &[("zone", &system.replace('_', " "))])).clicked() {
                 chosen = Some("system".into());
             }
             ui.separator();
@@ -2225,7 +2238,8 @@ impl App {
             let needle = self.zone_filter.to_lowercase().replace(' ', "_");
             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                 for name in self.zone_names.iter().filter(|n| needle.is_empty() || n.to_lowercase().contains(&needle)).take(400) {
-                    if ui.selectable_label(!follows && name == zone.name(), name.replace('_', " ")).clicked() {
+                    let current = if self.zone_second { second_name.as_deref() == Some(name.as_str()) } else { name == zone.name() };
+                    if ui.selectable_label(!follows && current, name.replace('_', " ")).clicked() {
                         chosen = Some(name.clone());
                     }
                 }
@@ -2235,7 +2249,7 @@ impl App {
             }
         });
         if let Some(z) = chosen {
-            self.run("calendar.timeZone", json!({ "zone": z }));
+            self.run(if self.zone_second { "calendar.secondTimeZone" } else { "calendar.timeZone" }, json!({ "zone": z }));
         }
     }
 
@@ -3483,18 +3497,30 @@ impl App {
     /// Day, work week and week: a column per day, an all-day strip on top and the hours below,
     /// with overlapping appointments side by side.
     fn time_grid(&mut self, ui: &mut Ui) {
-        const GUTTER: f32 = 56.0;
         const HOUR: f32 = 52.0;
         const ALL_DAY_ROW: f32 = 24.0;
         let t = self.tokens;
+        // Tinta: a second column of hours, in the zone the person chose, doubles the gutter.
+        let second = self.session.store.second_zone.as_deref().and_then(ibercorreo_core::Zone::named);
+        let gutter: f32 = if second.is_some() { 112.0 } else { 56.0 };
         let days: Vec<Date> = self.session.calendar_days();
         let now = self.session.local_now();
-        let col_w = ((ui.available_width() - GUTTER) / days.len().max(1) as f32).max(60.0);
-        let x_of = |left: f32, n: usize| left + GUTTER + col_w * n as f32;
+        let col_w = ((ui.available_width() - gutter) / days.len().max(1) as f32).max(60.0);
+        let x_of = |left: f32, n: usize| left + gutter + col_w * n as f32;
 
         // Day headings.
         let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 50.0), Sense::hover());
         let p = ui.painter_at(head);
+        if let Some(zone) = &second {
+            let name = zone.name().rsplit('/').next().unwrap_or("").replace('_', " ");
+            p.text(
+                egui::pos2(head.left() + 4.0, head.bottom() - 6.0),
+                egui::Align2::LEFT_BOTTOM,
+                name,
+                egui::FontId::proportional(theme::CAPTION),
+                t.text_weak,
+            );
+        }
         for (n, day) in days.iter().enumerate() {
             let x = x_of(head.left(), n);
             let is_today = *day == now.date;
@@ -3578,7 +3604,7 @@ impl App {
             // The column under the pointer, outlined while a chip is dragged; dropped there.
             if self.calendar_day_drag.is_some() {
                 let target = ui.input(|i| i.pointer.latest_pos()).and_then(|pos| {
-                    let n = ((pos.x - strip.left() - GUTTER) / col_w).floor();
+                    let n = ((pos.x - strip.left() - gutter) / col_w).floor();
                     (n >= 0.0).then(|| days.get(n as usize).map(|d| (n as usize, *d))).flatten()
                 });
                 if let Some((n, _)) = target {
@@ -3626,28 +3652,41 @@ impl App {
             }
             for hour in 0..24u8 {
                 let y = grid.top() + HOUR * f32::from(hour);
-                p.line_segment([egui::pos2(grid.left() + GUTTER, y), egui::pos2(grid.right(), y)], Stroke::new(0.5, t.border));
+                p.line_segment([egui::pos2(grid.left() + gutter, y), egui::pos2(grid.right(), y)], Stroke::new(0.5, t.border));
                 p.line_segment(
-                    [egui::pos2(grid.left() + GUTTER, y + HOUR / 2.0), egui::pos2(grid.right(), y + HOUR / 2.0)],
+                    [egui::pos2(grid.left() + gutter, y + HOUR / 2.0), egui::pos2(grid.right(), y + HOUR / 2.0)],
                     Stroke::new(0.5, t.border.gamma_multiply(0.4)),
                 );
                 if hour > 0 {
                     p.text(
-                        egui::pos2(grid.left() + GUTTER - 6.0, y),
+                        egui::pos2(grid.left() + gutter - 6.0, y),
                         egui::Align2::RIGHT_CENTER,
                         format!("{hour:02}:00"),
                         egui::FontId::proportional(theme::CAPTION),
                         t.text_weak,
                     );
+                    // Tinta: the same moment in the second zone (the first day shown decides summer time).
+                    if let (Some(zone), Some(day)) = (&second, days.first())
+                        && let Ok(here) = ibercorreo_core::DateTime::new(*day, hour, 0, 0)
+                    {
+                        let there = zone.from_utc(self.session.zone().to_utc(here));
+                        p.text(
+                            egui::pos2(grid.left() + gutter - 62.0, y),
+                            egui::Align2::RIGHT_CENTER,
+                            format!("{:02}:{:02}", there.hour(), there.minute()),
+                            egui::FontId::proportional(theme::CAPTION),
+                            t.text_weak,
+                        );
+                    }
                 }
             }
             let y_of = |minute: u16| grid.top() + HOUR * f32::from(minute) / 60.0;
 
             // Clicking a free slot picks its day; double-clicking starts an appointment there.
             if let Some(pos) = resp.interact_pointer_pos()
-                && pos.x >= grid.left() + GUTTER
+                && pos.x >= grid.left() + gutter
             {
-                let n = ((pos.x - grid.left() - GUTTER) / col_w).floor();
+                let n = ((pos.x - grid.left() - gutter) / col_w).floor();
                 let half_hours = ((pos.y - grid.top()) / (HOUR / 2.0)).floor().clamp(0.0, 47.0);
                 if let Some(day) = days.get(n.max(0.0) as usize) {
                     if resp.double_clicked() {
@@ -3755,7 +3794,7 @@ impl App {
                     p.line_segment([egui::pos2(x, y), egui::pos2(x + col_w, y)], Stroke::new(1.5, t.flag));
                 }
             }
-            self.calendar_drag_preview(ui, &p, grid, &days, col_w, HOUR, GUTTER);
+            self.calendar_drag_preview(ui, &p, grid, &days, col_w, HOUR, gutter);
         });
     }
 
