@@ -905,6 +905,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: contact_add_sender,
     },
     CommandSpec {
+        id: "contact.forgetSuggestion",
+        label: "Forget a suggested address",
+        group: "People/Find",
+        shortcut: None,
+        params: "email: string — an address offered because it was written to; it is no longer offered (a contact's address cannot be forgotten this way)",
+        edits: true,
+        run: contact_forget_suggestion,
+    },
+    CommandSpec {
         id: "contact.suggest",
         label: "Suggest addresses",
         group: "People/Find",
@@ -3644,6 +3653,13 @@ fn contact_add_sender(s: &mut Session, p: &Value) -> Result<Value> {
         params.insert("book".into(), book.clone());
     }
     Ok(with_existing(contact_add(s, &Value::Object(params))?, false))
+}
+
+fn contact_forget_suggestion(s: &mut Session, p: &Value) -> Result<Value> {
+    let email = required_str(p, "email")?;
+    let was = crate::addresses::forget(s, email)?;
+    s.status = "Address no longer offered".into();
+    Ok(json!({ "forgotten": was }))
 }
 
 fn contact_suggest(s: &mut Session, p: &Value) -> Result<Value> {

@@ -3187,6 +3187,11 @@ impl App {
     fn compose(&mut self, ui: &mut Ui) {
         let t = self.tokens;
         let hint = self.letter_hint();
+        // Tinta: an address the person asked to stop being offered (set in the frame before).
+        if let Some(email) = self.completion.forget.take() {
+            self.run("contact.forgetSuggestion", serde_json::json!({ "email": email }));
+            self.completion.refresh();
+        }
         let Some(d) = self.draft.as_mut() else { return };
         let mut send = false;
         let mut discard = false;

@@ -1870,6 +1870,13 @@ fn a_sender_becomes_a_contact_and_addresses_are_suggested() {
     assert!(text(&s.run("contact.suggest", &json!({"text": "denys"})).unwrap()).is_empty(), "own address left out");
     assert_eq!(text(&s.run("contact.suggest", &json!({"text": "mar", "limit": 1})).unwrap()).len(), 1);
     assert!(s.run("contact.suggest", &json!({})).is_err());
+    // A person only written to can be forgotten; a contact cannot, and the choice is kept.
+    s.run("contact.forgetSuggestion", &json!({"email": "MARIA@example.es"})).unwrap();
+    let after = text(&s.run("contact.suggest", &json!({"text": "MAR"})).unwrap());
+    assert_eq!(after, ["Marta Iglesias <marta@example.es>", "Martín Ruiz <martin@example.es>"]);
+    assert!(s.run("contact.forgetSuggestion", &json!({"email": "marta@example.es"})).is_err(), "contacts stay");
+    assert_eq!(s.run("contact.forgetSuggestion", &json!({"email": "maria@example.es"})).unwrap()["forgotten"], json!(false));
+    assert!(s.store.export_preferences().contains("maria@example.es"));
 }
 
 #[test]

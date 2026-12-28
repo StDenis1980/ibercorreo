@@ -79,7 +79,11 @@ pub fn suggest(s: &Session, typed: &str, limit: usize) -> Vec<Suggestion> {
     for m in s.store.all_messages().filter(|m| sent.contains(&m.folder)) {
         for a in m.to.iter().chain(&m.cc) {
             let key = a.email.to_lowercase();
-            if seen.contains(&key) || own.contains(&key) || !matches(&typed, a.name.as_deref(), &a.email) {
+            if seen.contains(&key)
+                || own.contains(&key)
+                || s.store.forgotten_addresses.contains(&key)
+                || !matches(&typed, a.name.as_deref(), &a.email)
+            {
                 continue;
             }
             let e = written.entry(key).or_insert_with(|| (0, None, a.email.clone()));
@@ -93,6 +97,26 @@ pub fn suggest(s: &Session, typed: &str, limit: usize) -> Vec<Suggestion> {
     written.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.2.to_lowercase().cmp(&b.2.to_lowercase())));
     out.extend(written.into_iter().take(limit.saturating_sub(out.len())).map(|(_, name, email)| Suggestion { name, email, contact: None }));
     out
+}
+
+/// Stop offering `email` among the people written to; returns whether it was offered before
+/// (a contact's address stays, so does one already forgotten).
+pub fn forget(s: &mut Session, email: &str) -> Result<bool> {
+    let key = email.trim().to_lowercase();
+    if key.is_empty() {
+        return Err(Error::invalid("email", "an address"));
+    }
+    if contact_with(s, &key).is_some() {
+        return Err(Error::invalid("email", "it belongs to a contact; delete the contact instead"));
+    }
+    if s.store.forgotten_addresses.contains(&key) {
+        return Ok(false);
+    }
+    if s.store.forgotten_addresses.len() >= ibercorreo_store::MAX_FORGOTTEN {
+        s.store.forgotten_addresses.remove(0);
+    }
+    s.store.forgotten_addresses.push(key);
+    Ok(true)
 }
 
 /// The contact holding `email`, if any.

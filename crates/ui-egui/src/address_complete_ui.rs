@@ -35,6 +35,19 @@ pub(crate) struct Completion {
     typed: String,
     items: Vec<Suggestion>,
     selected: usize,
+    /// An address the person asked to forget (the ✕ beside it, or Delete); the app runs
+    /// `contact.forgetSuggestion` for it.
+    pub(crate) forget: Option<String>,
+}
+
+/// Tooltip of the ✕ beside an address that was only written to.
+pub(crate) const FORGET: &str = "Stop offering this address";
+
+impl Completion {
+    /// Look the list up again at the next frame.
+    pub(crate) fn refresh(&mut self) {
+        self.typed = "\u{0}".into();
+    }
 }
 
 /// The field's text before its last part (up to and including the last comma or semicolon) and
@@ -67,15 +80,19 @@ fn keys(ui: &Ui, c: &mut Completion) -> Option<Suggestion> {
     if n == 0 {
         return None;
     }
-    let (down, up, enter, tab, esc) = ui.input_mut(|i| {
+    let (down, up, enter, tab, esc, del) = ui.input_mut(|i| {
         (
             i.consume_key(egui::Modifiers::NONE, Key::ArrowDown),
             i.consume_key(egui::Modifiers::NONE, Key::ArrowUp),
             i.consume_key(egui::Modifiers::NONE, Key::Enter),
             i.consume_key(egui::Modifiers::NONE, Key::Tab),
             i.consume_key(egui::Modifiers::NONE, Key::Escape),
+            i.consume_key(egui::Modifiers::SHIFT, Key::Delete),
         )
     });
+    if del && let Some(s) = c.items.get(c.selected).filter(|s| s.contact.is_none()) {
+        c.forget = Some(s.email.clone());
+    }
     if down {
         c.selected = (c.selected + 1) % n;
     }
@@ -124,13 +141,19 @@ pub(crate) fn field(
                         Some(n) => RichText::new(format!("{n}   {}", s.email)),
                         None => RichText::new(&s.email),
                     };
-                    let r = ui.selectable_label(i == c.selected, label.color(t.text));
-                    if r.hovered() {
-                        c.selected = i;
-                    }
-                    if r.clicked() {
-                        chosen = Some(s.clone());
-                    }
+                    ui.horizontal(|ui| {
+                        let r = ui.selectable_label(i == c.selected, label.color(t.text));
+                        if r.hovered() {
+                            c.selected = i;
+                        }
+                        if r.clicked() {
+                            chosen = Some(s.clone());
+                        }
+                        // Only someone merely written to can be forgotten here.
+                        if s.contact.is_none() && ui.small_button("✕").on_hover_text(tl(FORGET)).clicked() {
+                            c.forget = Some(s.email.clone());
+                        }
+                    });
                 }
                 ui.label(RichText::new(tl(HOW)).small().color(t.text_weak));
             });

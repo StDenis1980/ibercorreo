@@ -67,6 +67,8 @@ pub const DEFAULT_ZOOM: u16 = 110;
 pub const MAX_FOLDED: usize = 2000;
 /// Most senders in [`Store::pictures_from`].
 pub const MAX_PICTURE_SENDERS: usize = 5000;
+/// Most addresses in [`Store::forgotten_addresses`].
+pub const MAX_FORGOTTEN: usize = 5000;
 pub const MAX_FOLDED_LEN: usize = 1024;
 
 /// The smallest and largest interface sizes, in percent.
@@ -186,6 +188,10 @@ pub struct Store {
     /// Tinta: the contacts' birthdays are left out of the calendar views.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hide_birthdays: bool,
+    /// Tinta: addresses (lowercase) of people written to that the address list no longer offers;
+    /// [`MAX_FORGOTTEN`] at most. Contacts are never forgotten this way.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub forgotten_addresses: Vec<String>,
     /// Tinta: senders (lowercase addresses) whose mail loads its pictures from the web without
     /// asking; [`MAX_PICTURE_SENDERS`] at most.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
