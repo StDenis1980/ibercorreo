@@ -2157,7 +2157,14 @@ pub struct InviteInfo {
     pub replier: Option<String>,
     /// Whether the meeting (its UID) is in a calendar here.
     pub in_calendar: bool,
+    /// For a request: what already in the calendars overlaps the meeting's time (other meetings
+    /// and appointments with a time, not the ones this person declined), as `Title (10:00–11:00)`,
+    /// at most [`MAX_CONFLICTS`], in time order.
+    pub conflicts: Vec<String>,
 }
+
+/// Most conflicts named in the strip.
+pub const MAX_CONFLICTS: usize = 3;
 
 impl InviteInfo {
     pub fn to_json(&self) -> Value {
@@ -2169,7 +2176,7 @@ impl InviteInfo {
         json!({
             "method": self.method, "summary": self.summary, "location": self.location, "start": start, "end": end,
             "allDay": all_day, "repeats": self.repeats, "organizer": self.organizer, "status": self.status,
-            "replier": self.replier, "inCalendar": self.in_calendar,
+            "replier": self.replier, "inCalendar": self.in_calendar, "conflicts": self.conflicts,
         })
     }
 }
@@ -2207,7 +2214,32 @@ pub(crate) fn invite_info(s: &Session, m: &Message, content: &Content) -> Option
         status,
         replier,
         in_calendar: uid.is_some_and(|u| s.store.events().iter().any(|e| e.uid == u)),
+        conflicts: match (inv.method.as_str(), when, uid) {
+            ("REQUEST" | "PUBLISH", Some(when), Some(uid)) => meeting_conflicts(s, &me.email, uid, when),
+            _ => Vec::new(),
+        },
     })
+}
+
+/// What in the calendars overlaps `when` (the meeting `uid`, in the calendar's zone): timed events
+/// of other meetings, each occurrence of a series counted on its own, less the ones `me` declined.
+fn meeting_conflicts(s: &Session, me: &str, uid: &str, when: When) -> Vec<String> {
+    let When::Timed { start, end, .. } = when else { return Vec::new() };
+    let mut found: Vec<(DateTime, String)> = Vec::new();
+    for e in s.store.events().iter().filter(|e| e.uid != uid) {
+        if e.attendees.iter().any(|a| a.email.eq_ignore_ascii_case(me) && a.status.eq_ignore_ascii_case("DECLINED")) {
+            continue;
+        }
+        for (_, shown) in e.occurrences_in(start.date, end.date, s.zone()) {
+            let When::Timed { start: from, end: to, .. } = shown else { continue };
+            if from < end && start < to {
+                let label = format!("{} ({:02}:{:02}–{:02}:{:02})", e.summary, from.hour(), from.minute(), to.hour(), to.minute());
+                found.push((from, label));
+            }
+        }
+    }
+    found.sort();
+    found.into_iter().map(|(_, label)| label).take(MAX_CONFLICTS).collect()
 }
 
 /// The open (or `id`) message's invitation, read.

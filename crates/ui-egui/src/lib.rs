@@ -4430,6 +4430,9 @@ fn invite_banner(ui: &mut Ui, t: &Tokens, info: &ibercorreo_engine::commands::In
         {
             ui.label(RichText::new(tf("You have {status} it", &[("status", answered(status))])).small().color(t.text_weak));
         }
+        if !info.conflicts.is_empty() && matches!(info.method.as_str(), "REQUEST" | "PUBLISH") {
+            ui.label(RichText::new(tf("⚠ Overlaps with {events}", &[("events", &info.conflicts.join("; "))])).small().color(t.flag));
+        }
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| match info.method.as_str() {
             "REQUEST" | "PUBLISH" => {
