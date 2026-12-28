@@ -98,6 +98,8 @@ struct RuleForm {
     query: String,
     mark_read: bool,
     flag: bool,
+    /// The category the rule gives; empty: none.
+    category: String,
     move_on: bool,
     move_to: Option<u32>,
     delete: bool,
@@ -124,6 +126,7 @@ impl RuleForm {
             query: r.get("query").and_then(Value::as_str).unwrap_or("").into(),
             mark_read: flag("markRead"),
             flag: flag("flag"),
+            category: r.get("category").and_then(Value::as_str).unwrap_or("").into(),
             move_on: move_to.is_some(),
             move_to,
             delete: flag("delete"),
@@ -149,6 +152,7 @@ impl RuleForm {
             "query": self.query,
             "markRead": self.mark_read,
             "flag": self.flag,
+            "category": if self.category.is_empty() { json!(false) } else { json!(self.category) },
             "moveTo": move_to,
             "delete": self.delete,
             "stop": self.stop,
@@ -223,6 +227,9 @@ fn rule_summary(r: &Value) -> String {
     }
     if r["flag"].as_bool() == Some(true) {
         actions.push(tl("flag").into());
+    }
+    if let Some(name) = r["category"].as_str() {
+        actions.push(tf("categorize as {name}", &[("name", name)]));
     }
     if let Some(name) = r["moveToName"].as_str() {
         actions.push(tf("move to {folder}", &[("folder", tl(name))]));
@@ -1560,6 +1567,7 @@ impl App {
         let account = self.session.current_account();
         let folders: Vec<(u32, String)> = self.session.store.folders_of(account).iter().map(|f| (f.id.0, folder_label(f))).collect();
         let archive = self.session.store.folder_by_role(account, FolderRole::Archive).ok().map(|f| f.0);
+        let category_names: Vec<String> = self.session.store.categories.iter().map(|c| c.name.clone()).collect();
         chrome::dialog(ui.ctx(), &t, "rules", tl("Rules"), 640.0, &mut open, |ui, part| {
             use chrome::{Kind, Part, form_row};
             let f = &mut self.rule_form;
@@ -1668,6 +1676,18 @@ impl App {
                 ui.vertical(|ui| {
                     ui.checkbox(&mut f.mark_read, tl("Mark as read"));
                     ui.checkbox(&mut f.flag, tl("Flag"));
+                    if !category_names.is_empty() || !f.category.is_empty() {
+                        ui.horizontal(|ui| {
+                            ui.label(tl("Categorize as"));
+                            let shown = if f.category.is_empty() { tl("(none)").to_string() } else { f.category.clone() };
+                            egui::ComboBox::from_id_salt("rule-category").selected_text(shown).show_ui(ui, |ui| {
+                                ui.selectable_value(&mut f.category, String::new(), tl("(none)"));
+                                for n in &category_names {
+                                    ui.selectable_value(&mut f.category, n.clone(), n);
+                                }
+                            });
+                        });
+                    }
                     ui.horizontal(|ui| {
                         if ui.checkbox(&mut f.move_on, tl("Move to")).changed() && f.move_on {
                             f.delete = false;

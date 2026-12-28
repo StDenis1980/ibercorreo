@@ -1469,6 +1469,25 @@ fn search_takes_date_words_and_folders() {
 }
 
 #[test]
+fn a_rule_can_give_a_category_that_exists() {
+    let mut s = session();
+    assert!(s.run("rule.add", &json!({"query": "presupuesto", "category": "Clients"})).is_err(), "no such category yet");
+    s.run("category.create", &json!({"name": "Clients"})).unwrap();
+    let r = s.run("rule.add", &json!({"query": "presupuesto", "category": "clients"})).unwrap();
+    assert_eq!(r["category"], "Clients");
+    s.run("folder.select", &json!({"folder": "inbox"})).unwrap();
+    let report = s.run("rule.run", &Value::Null).unwrap();
+    assert!(report["categorized"].as_u64().unwrap() >= 1);
+    let tagged: Vec<_> = s.store.all_messages().filter(|m| m.has_category("Clients")).collect();
+    assert!(!tagged.is_empty() && tagged.iter().all(|m| m.subject.to_lowercase().contains("presupuesto")));
+    // Running again changes nothing: the category is not given twice.
+    let again = s.run("rule.run", &Value::Null).unwrap();
+    assert_eq!(again["categorized"], 0);
+    let id = r["id"].as_u64().unwrap();
+    assert!(s.run("rule.set", &json!({"id": id, "category": false})).is_err(), "a rule needs an action");
+}
+
+#[test]
 fn rules_are_made_listed_reordered_and_run_on_a_folder_with_undo() {
     let mut s = session();
     let a = s.run("rule.add", &json!({"query": "presupuesto", "flag": true, "markRead": true})).unwrap();

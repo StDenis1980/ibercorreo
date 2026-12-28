@@ -1127,7 +1127,7 @@ pub static REGISTRY: &[CommandSpec] = &[
 
 // ---- rules ----
 
-const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
+const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\ncategory?: string | false — give this colour category; false: none\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
 
 fn rule_json(s: &Session, r: &Rule) -> Value {
     let move_to = r.actions.iter().find_map(|a| match a {
@@ -1142,6 +1142,10 @@ fn rule_json(s: &Session, r: &Rule) -> Value {
         "query": r.query,
         "markRead": r.actions.contains(&RuleAction::MarkRead),
         "flag": r.actions.contains(&RuleAction::Flag),
+        "category": r.actions.iter().find_map(|a| match a {
+            RuleAction::Categorize { name } => Some(name.clone()),
+            _ => None,
+        }),
         "moveTo": move_to.map(|f| f.0),
         "moveToName": move_to.and_then(|f| s.store.folder(f).ok()).map(|f| f.name.clone()),
         "delete": r.actions.contains(&RuleAction::Delete),
@@ -1170,6 +1174,20 @@ fn rule_from_params(s: &Session, p: &Value, mut base: Rule) -> Result<Rule> {
             Some(false) => base.actions.retain(|a| *a != action),
             _ => {}
         }
+    }
+    match p.get("category") {
+        None | Some(Value::Null) => {}
+        Some(Value::Bool(false)) => base.actions.retain(|a| !matches!(a, RuleAction::Categorize { .. })),
+        Some(Value::String(raw)) => {
+            let name = ibercorreo_core::mail::category_name(raw).ok_or_else(|| Error::invalid("category", "a category name"))?;
+            // The category's own spelling, so the rule shows and gives it as made.
+            let Some(name) = s.store.categories.iter().find(|c| c.name.eq_ignore_ascii_case(&name)).map(|c| c.name.clone()) else {
+                return Err(Error::invalid("category", "no such category; make it first with category.create"));
+            };
+            base.actions.retain(|a| !matches!(a, RuleAction::Categorize { .. }));
+            base.actions.push(RuleAction::Categorize { name });
+        }
+        Some(_) => return Err(Error::invalid("category", "a category name or false")),
     }
     match p.get("moveTo") {
         None | Some(Value::Null) => {}
@@ -1244,7 +1262,9 @@ fn rule_run(s: &mut Session, p: &Value) -> Result<Value> {
 /// The status line for what rules did.
 pub(crate) fn rules_status(r: &ibercorreo_store::rules::RulesReport) -> String {
     let mut parts = Vec::new();
-    for (n, what) in [(r.moved, "moved"), (r.deleted, "deleted"), (r.marked_read, "marked read"), (r.flagged, "flagged")] {
+    for (n, what) in
+        [(r.moved, "moved"), (r.deleted, "deleted"), (r.marked_read, "marked read"), (r.flagged, "flagged"), (r.categorized, "categorized")]
+    {
         if n > 0 {
             parts.push(format!("{n} {what}"));
         }

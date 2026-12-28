@@ -181,9 +181,9 @@ Status: 2026-11-24 · Pick from the top.
     message is not kept). The words found are marked in the list rows (sender, subject, preview) since 2026-12-28; the reading pane does not mark them yet. Date words (`received:yesterday`, `"last week"`, `"минулого місяця"`,
     `"semana pasada"`…) and `in:` a folder by name or role came 2026-11-24; in rules they are
     still words.16. **Rules (M3.5).** Client-side rules on new Inbox mail and on demand: a search-syntax
-    condition; mark read, flag, move, delete, stop. Missing: server-side rules (Sieve,
+    condition; mark read, flag, categorize (2026-12-28; a category that exists), move, delete, stop. Missing: server-side rules (Sieve,
     ManageSieve RFC 5804; Exchange inbox rules with M4) so mail is sorted while the app is closed,
-    forward/redirect and auto-reply actions, categories, "except if" conditions as their own
+    forward/redirect and auto-reply actions, "except if" conditions as their own
     field (`-word` covers simple cases), rules on sent mail, rules on mail arriving in folders
     other than the Inbox, import of Outlook rules (`.rwz`), and moves pushed to the server at
     once (they go at the next Send/Receive).
@@ -206,7 +206,7 @@ Status: 2026-11-24 · Pick from the top.
     gives them to mail, the list shows a dot per category and the reading pane their names, and
     search finds them with `category:`. Missing: keeping them on the server (IMAP keywords,
     Exchange and Microsoft 365 categories) so other devices see them, importing Outlook's
-    categories from `.pst` and `.msg`, a rule action that categorizes, a quick-click category,
+    categories from `.pst` and `.msg`, a quick-click category,
     and categories on appointments and contacts.
 19. **Conversations (M6.2g).** View › Conversations (the button beside the folder's name,
     `view.conversations`) groups a folder's mail one row per conversation with its newest message
