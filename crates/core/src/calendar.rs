@@ -262,6 +262,14 @@ pub struct Event {
     /// Tinta: the `SEQUENCE` of the last invitation sent; an update has a higher one.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub sequence: u32,
+    /// Tinta: the account's own answer to the invitation was "maybe", so the calendar shows the
+    /// meeting as not certain.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tentative: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 fn is_zero(n: &u32) -> bool {
