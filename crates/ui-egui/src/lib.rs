@@ -2112,78 +2112,68 @@ impl App {
         let mut reset = false;
         let mut week: Option<Value> = None;
         let mut reminder: Option<Value> = None;
-        ui.menu_button(format!("🕘 {} – {}", clock(start), clock(end)), |ui| {
-            ui.label(RichText::new(tl(WORK_HOURS)).strong());
-            egui::Grid::new("work-hours").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-                for (label, value, id, range) in
-                    [(WORK_START, &mut new_start, "work-start", 0..=47u16), (WORK_END, &mut new_end, "work-end", 1..=48u16)]
-                {
-                    ui.label(tl(label));
-                    egui::ComboBox::from_id_salt(id).selected_text(clock(*value)).show_ui(ui, |ui| {
-                        for half in range {
-                            ui.selectable_value(value, half * 30, clock(half * 30));
-                        }
-                    });
-                    ui.end_row();
-                }
-            });
-            if self.session.store.work_hours.is_some() && ui.button(tl(WORK_DEFAULT)).clicked() {
-                reset = true;
-                ui.close();
-            }
-            ui.separator();
-            // Tinta: the working days (the Work Week view) and the day weeks start on.
-            ui.label(RichText::new(tl(WORK_DAYS)).strong());
-            let store = &self.session.store;
-            let mut days = store.work_days();
-            ui.horizontal(|ui| {
-                for i in 0..7u8 {
-                    let d = (store.week_start() + i) % 7;
-                    let mut on = days & (1 << d) != 0;
-                    let name = WEEKDAYS.get(usize::from(d)).copied().map_or("", tl);
-                    if ui.checkbox(&mut on, name).changed() {
-                        days = if on { days | 1 << d } else { days & !(1 << d) };
+        // Its drop-down lists and check boxes are inside the menu: a click on them must not close it.
+        let config = egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        egui::containers::menu::MenuButton::new(format!("🕘 {} – {}", clock(start), clock(end)))
+            .config(config)
+            .ui(ui, |ui| {
+                ui.label(RichText::new(tl(WORK_HOURS)).strong());
+                egui::Grid::new("work-hours").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                    for (label, value, id, range) in
+                        [(WORK_START, &mut new_start, "work-start", 0..=47u16), (WORK_END, &mut new_end, "work-end", 1..=48u16)]
+                    {
+                        ui.label(tl(label));
+                        menu_choice(ui, id, clock(*value), value, range.map(|half| (half * 30, clock(half * 30))));
+                        ui.end_row();
                     }
+                });
+                if self.session.store.work_hours.is_some() && ui.button(tl(WORK_DEFAULT)).clicked() {
+                    reset = true;
+                    ui.close();
                 }
-            });
-            if days != store.work_days() && days != 0 {
-                let names: Vec<&str> = (0..7u8).filter(|d| days & (1 << d) != 0).filter_map(|d| WEEKDAY_IDS.get(usize::from(d)).copied()).collect();
-                week = Some(json!({ "days": names }));
-            }
-            // Tinta: the reminder a new appointment starts with.
-            let chosen = store.default_reminders();
-            let mut pick = reminder_id(&chosen);
-            ui.horizontal(|ui| {
-                ui.label(tl(DEFAULT_REMINDER));
-                egui::ComboBox::from_id_salt("default-reminder")
-                    .selected_text(tl(REMINDERS.iter().find(|(id, _)| *id == pick).map_or("15 minutes", |(_, label)| *label)))
-                    .show_ui(ui, |ui| {
-                        for (id, label) in REMINDERS {
-                            ui.selectable_value(&mut pick, id, tl(label));
+                ui.separator();
+                // Tinta: the working days (the Work Week view) and the day weeks start on.
+                ui.label(RichText::new(tl(WORK_DAYS)).strong());
+                let store = &self.session.store;
+                let mut days = store.work_days();
+                ui.horizontal(|ui| {
+                    for i in 0..7u8 {
+                        let d = (store.week_start() + i) % 7;
+                        let mut on = days & (1 << d) != 0;
+                        let name = WEEKDAYS.get(usize::from(d)).copied().map_or("", tl);
+                        if ui.checkbox(&mut on, name).changed() {
+                            days = if on { days | 1 << d } else { days & !(1 << d) };
                         }
-                    });
-            });
-            if pick != reminder_id(&chosen) {
-                reminder = Some(json!({ "reminder": if pick.is_empty() { "default" } else { pick } }));
-            }
-            let mut first = store.week_start();
-            ui.horizontal(|ui| {
-                ui.label(tl(WEEK_STARTS));
-                egui::ComboBox::from_id_salt("week-start").selected_text(WEEKDAYS.get(usize::from(first)).copied().map_or("", tl)).show_ui(
-                    ui,
-                    |ui| {
-                        for d in 0..7u8 {
-                            ui.selectable_value(&mut first, d, WEEKDAYS.get(usize::from(d)).copied().map_or("", tl));
-                        }
-                    },
-                );
-            });
-            if first != store.week_start() {
-                week = WEEKDAY_IDS.get(usize::from(first)).map(|id| json!({ "firstDay": id }));
-            }
-        })
-        .response
-        .on_hover_text(tl(WORK_HOURS));
+                    }
+                });
+                if days != store.work_days() && days != 0 {
+                    let names: Vec<&str> =
+                        (0..7u8).filter(|d| days & (1 << d) != 0).filter_map(|d| WEEKDAY_IDS.get(usize::from(d)).copied()).collect();
+                    week = Some(json!({ "days": names }));
+                }
+                // Tinta: the reminder a new appointment starts with.
+                let chosen = store.default_reminders();
+                let mut pick = reminder_id(&chosen);
+                ui.horizontal(|ui| {
+                    ui.label(tl(DEFAULT_REMINDER));
+                    let shown = tl(REMINDERS.iter().find(|(id, _)| *id == pick).map_or("15 minutes", |(_, label)| *label));
+                    menu_choice(ui, "default-reminder", shown, &mut pick, REMINDERS.iter().map(|(id, label)| (*id, tl(label))));
+                });
+                if pick != reminder_id(&chosen) {
+                    reminder = Some(json!({ "reminder": if pick.is_empty() { "default" } else { pick } }));
+                }
+                let mut first = store.week_start();
+                ui.horizontal(|ui| {
+                    ui.label(tl(WEEK_STARTS));
+                    let shown = WEEKDAYS.get(usize::from(first)).copied().map_or("", tl);
+                    menu_choice(ui, "week-start", shown, &mut first, (0..7u8).map(|d| (d, WEEKDAYS.get(usize::from(d)).copied().map_or("", tl))));
+                });
+                if first != store.week_start() {
+                    week = WEEKDAY_IDS.get(usize::from(first)).map(|id| json!({ "firstDay": id }));
+                }
+            })
+            .0
+            .on_hover_text(tl(WORK_HOURS));
         if let Some(params) = week {
             self.run("calendar.workWeek", params);
         }
@@ -5508,6 +5498,30 @@ const REMINDERS: [(&str, &str); 8] = [
 ];
 
 /// The `REMINDERS` entry for a reminder list: "" for the usual 15 minutes, "none", or minutes.
+/// A choice from a list inside a menu: a button with the choice, opening a sub-menu. (A drop-down
+/// list cannot be used there: egui keeps one popup open at a time, so opening it closes the menu.)
+fn menu_choice<T: PartialEq + Copy>(
+    ui: &mut Ui,
+    id: &str,
+    shown: impl Into<String>,
+    value: &mut T,
+    options: impl Iterator<Item = (T, impl Into<String>)>,
+) {
+    let shown: String = shown.into();
+    ui.push_id(id, |ui| {
+        ui.menu_button(shown, |ui| {
+            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                for (v, label) in options {
+                    if ui.selectable_label(*value == v, label.into()).clicked() {
+                        *value = v;
+                        ui.close();
+                    }
+                }
+            });
+        });
+    });
+}
+
 /// A length the list does not have (only a command can set one) reads as the usual 15 minutes.
 fn reminder_id(reminders: &[i32]) -> &'static str {
     match reminders.first() {
