@@ -20,6 +20,7 @@ mod compose_files_ui;
 mod conversations_ui;
 mod delete_ui;
 mod export_ui;
+mod found_ui;
 pub mod i18n;
 pub mod icons;
 mod inline_images;
@@ -2836,6 +2837,9 @@ impl App {
         };
         // Only the rows in view are laid out: a folder can hold tens of thousands of messages.
         egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW_HEIGHT, rows.len(), |ui, range| {
+            // Tinta: the words the search found, marked in each row.
+            let found = ibercorreo_engine::found_words(&self.search);
+            let mark_tint = t.accent.gamma_multiply(0.28);
             for row in rows.get(range).unwrap_or_default() {
                 let id = row.id;
                 let Ok(m) = self.session.store.message(id) else { continue };
@@ -2875,6 +2879,7 @@ impl App {
                 let when_w = painter.layout_no_wrap(when.clone(), font(theme::CAPTION), t.text_weak).size().x;
                 let name_galley = one_line(&painter, &who, font(15.0), strong, rect.right() - 14.0 - when_w - 10.0 - x);
                 let name = Rect::from_min_size(egui::pos2(x, rect.top() + 12.0), name_galley.size());
+                found_ui::paint(&painter, name.min, &name_galley, &ibercorreo_engine::found_marks(&who, &found), mark_tint, t.accent);
                 painter.galley(name.min, name_galley, strong);
                 if let conversations_ui::Kind::Head { count, open, .. } = row.kind {
                     // A small arrow, right when closed and down when open, drawn (the font has none).
@@ -2900,17 +2905,25 @@ impl App {
                 }
                 let subj_color = if seen { t.text } else { strong };
                 let subj_room = rect.right() - 14.0 - if flagged { 22.0 } else { 0.0 } - x;
-                painter.galley(egui::pos2(x, rect.top() + 35.0), one_line(&painter, &subj, font(theme::BODY), subj_color, subj_room), subj_color);
+                let subj_galley = one_line(&painter, &subj, font(theme::BODY), subj_color, subj_room);
+                let subj_pos = egui::pos2(x, rect.top() + 35.0);
+                found_ui::paint(&painter, subj_pos, &subj_galley, &ibercorreo_engine::found_marks(&subj, &found), mark_tint, t.accent);
+                painter.galley(subj_pos, subj_galley, subj_color);
                 // Tinta: the preview stops short of the category dots.
                 let dots_room = if category_colors.is_empty() { 0.0 } else { 14.0 + 13.0 * category_colors.len().min(6) as f32 };
                 let preview_clip = Rect::from_min_max(rect.min, egui::pos2(rect.right() - dots_room, rect.bottom()));
-                painter.with_clip_rect(preview_clip).text(
-                    egui::pos2(x, rect.top() + 57.0),
-                    egui::Align2::LEFT_TOP,
-                    &preview,
-                    font(13.0),
-                    t.text_weak,
+                let preview_painter = painter.with_clip_rect(preview_clip);
+                let preview_galley = preview_painter.layout_no_wrap(preview.clone(), font(13.0), t.text_weak);
+                let preview_pos = egui::pos2(x, rect.top() + 57.0);
+                found_ui::paint(
+                    &preview_painter,
+                    preview_pos,
+                    &preview_galley,
+                    &ibercorreo_engine::found_marks(&preview, &found),
+                    mark_tint,
+                    t.accent,
                 );
+                preview_painter.galley(preview_pos, preview_galley, t.text_weak);
                 categories_ui::dots(&painter, egui::pos2(rect.right() - 14.0, rect.top() + 65.0), &category_colors);
                 if flagged {
                     painter.text(egui::pos2(rect.right() - 14.0, rect.top() + 35.0), egui::Align2::RIGHT_TOP, "⚑", font(14.0), t.flag);

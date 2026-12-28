@@ -695,3 +695,54 @@ impl Session {
 
 #[cfg(test)]
 mod tests;
+
+/// Tinta: the words of the search `query` a message list marks as found.
+pub fn found_words(query: &str) -> Vec<String> {
+    ibercorreo_store::search::highlight_words(query)
+}
+
+/// Tinta: the character ranges of `text` where one of `words` (already folded) occurs.
+pub fn found_marks(text: &str, words: &[String]) -> Vec<(usize, usize)> {
+    if words.is_empty() {
+        return Vec::new();
+    }
+    // The folded characters, and which character of `text` each came from (a fold can make two).
+    let mut folded: Vec<char> = Vec::new();
+    let mut owner: Vec<usize> = Vec::new();
+    for (i, c) in text.chars().take(400).enumerate() {
+        for f in ibercorreo_store::search::fold(&c.to_string()).chars() {
+            folded.push(f);
+            owner.push(i);
+        }
+    }
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for word in words {
+        let w: Vec<char> = word.chars().collect();
+        if w.is_empty() || w.len() > folded.len() {
+            continue;
+        }
+        for start in 0..=folded.len() - w.len() {
+            if folded.get(start..start + w.len()) == Some(w.as_slice())
+                && let (Some(&a), Some(&b)) = (owner.get(start), owner.get(start + w.len() - 1))
+            {
+                out.push((a, b + 1));
+            }
+        }
+    }
+    out.sort_unstable();
+    out
+}
+
+#[cfg(test)]
+mod found_tests {
+    use super::*;
+
+    #[test]
+    fn accents_and_case_do_not_hide_a_word_and_the_range_is_in_the_original_text() {
+        let found = found_marks("Hola José, nos vemos", &["jose".to_string()]);
+        assert_eq!(found, [(5, 9)]);
+        assert!(found_marks("nothing here", &["jose".to_string()]).is_empty());
+        assert_eq!(found_marks("ana y Ana", &["ana".to_string()]).len(), 2);
+        assert_eq!(found_words("from:Ana -spam is:unread José"), ["ana", "jose"]);
+    }
+}

@@ -753,6 +753,31 @@ fn lex(text: &str) -> Vec<Item> {
     items
 }
 
+/// Tinta: the words of `text` a list can mark as found: what is written plainly or after a
+/// field name (`from:ana`), folded, not what is excluded (`-spam`), and not the other conditions
+/// (`is:unread`, `after:`…). At most [`MAX_CLAUSES`] of them.
+pub fn highlight_words(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for item in lex(text) {
+        let plain = match item.name.as_deref() {
+            None => true,
+            Some(n) => Field::named(n).is_some(),
+        };
+        if item.not || !plain {
+            continue;
+        }
+        for w in words(&item.value).parts {
+            if !w.is_empty() && !out.contains(&w) {
+                out.push(w);
+            }
+        }
+        if out.len() >= MAX_CLAUSES {
+            break;
+        }
+    }
+    out
+}
+
 /// Tinta: `received:` and its other names, which mean `on:`.
 fn is_date_key(key: &str) -> bool {
     matches!(key, "received" | "sent" | "date" | "отримано" | "надіслано" | "дата" | "recibido" | "enviado" | "fecha")
