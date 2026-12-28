@@ -2333,3 +2333,26 @@ fn mail_that_only_shares_a_subject_is_not_one_conversation_and_a_reply_joins_wha
         "the id itself goes with the text, for the header it will be sent with"
     );
 }
+
+#[test]
+fn searches_are_remembered_newest_first_and_can_be_saved() {
+    let mut s = Session::new(Store::new(), Date::EPOCH);
+    for q in ["uno", "dos", "uno"] {
+        s.run("search.remember", &json!({"query": format!(" {q} ")})).unwrap();
+    }
+    let h = s.run("search.history", &json!({})).unwrap();
+    assert_eq!(h["recent"], json!(["uno", "dos"]));
+    for i in 0..20 {
+        s.run("search.remember", &json!({"query": format!("q{i}")})).unwrap();
+    }
+    assert!(s.run("search.history", &json!({})).unwrap()["recent"].as_array().unwrap().len() < 20, "the list is capped");
+    assert!(s.run("search.remember", &json!({"query": "  "})).is_err());
+    s.run("search.save", &json!({"query": "from:ana is:unread"})).unwrap();
+    s.run("search.save", &json!({"query": "from:ana is:unread"})).unwrap();
+    assert_eq!(s.run("search.history", &json!({"clear": true})).unwrap()["saved"], json!(["from:ana is:unread"]));
+    assert!(s.run("search.history", &json!({})).unwrap()["recent"].as_array().unwrap().is_empty());
+    assert!(s.store.export_preferences().contains("from:ana is:unread"));
+    s.run("search.save", &json!({"query": "from:ana is:unread", "saved": false})).unwrap();
+    assert!(s.run("search.history", &json!({})).unwrap()["saved"].as_array().unwrap().is_empty());
+    assert!(!s.can_undo(), "no undo step for a list of searches");
+}

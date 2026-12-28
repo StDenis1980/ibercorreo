@@ -551,6 +551,8 @@ pub struct App {
     /// The address book People shows; `None`: all of them.
     contact_book: Option<u32>,
     search: String,
+    /// The pointer is over the list of saved and recent searches under the search box.
+    search_list_hover: bool,
     /// Tinta: the results last listed for `search`, shown while the search index is busy on
     /// another thread (#108), and whether it is: the window then asks for the index to be warmed
     /// ([`App::search_waiting`]) and lists again on a later frame.
@@ -859,6 +861,7 @@ impl App {
             contact_query: String::new(),
             contact_book: None,
             search: String::new(),
+            search_list_hover: false,
             search_found: Vec::new(),
             search_waiting: false,
             scroll_to_morning: true,

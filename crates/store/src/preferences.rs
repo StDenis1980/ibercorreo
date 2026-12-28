@@ -16,7 +16,7 @@ use ibercorreo_core::Category;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{MAX_FORGOTTEN, MAX_PICTURE_SENDERS, MAX_SYNC_MINUTES, MAX_WHOLE_KB};
+use crate::{MAX_FORGOTTEN, MAX_PICTURE_SENDERS, MAX_SAVED_SEARCHES, MAX_SEARCH_TEXT, MAX_SYNC_MINUTES, MAX_WHOLE_KB};
 use crate::{Store, THEMES, ZOOM_RANGE};
 
 /// The bundle's `format`.
@@ -76,6 +76,8 @@ pub struct Preferences {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub forgotten_addresses: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub saved_searches: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub pictures_from: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<Category>>,
@@ -132,6 +134,7 @@ impl Store {
             zoom: self.zoom,
             hide_birthdays: Some(self.hide_birthdays),
             forgotten_addresses: Some(self.forgotten_addresses.clone()),
+            saved_searches: Some(self.saved_searches.clone()),
             pictures_from: Some(self.pictures_from.clone()),
             categories: Some(self.categories.clone()),
             shortcuts: Some(self.shortcuts.clone()),
@@ -261,6 +264,10 @@ impl Store {
         });
         take!("hide_birthdays", bool, |v| {
             self.hide_birthdays = v;
+            true
+        });
+        take!("saved_searches", Vec<String>, |v| {
+            self.saved_searches = v.into_iter().map(|q| q.chars().take(MAX_SEARCH_TEXT).collect()).take(MAX_SAVED_SEARCHES).collect();
             true
         });
         take!("forgotten_addresses", Vec<String>, |v| {

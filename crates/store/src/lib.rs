@@ -67,6 +67,12 @@ pub const DEFAULT_ZOOM: u16 = 110;
 pub const MAX_FOLDED: usize = 2000;
 /// Most senders in [`Store::pictures_from`].
 pub const MAX_PICTURE_SENDERS: usize = 5000;
+/// Most searches kept in [`Store::recent_searches`].
+pub const MAX_RECENT_SEARCHES: usize = 10;
+/// Most searches kept in [`Store::saved_searches`].
+pub const MAX_SAVED_SEARCHES: usize = 50;
+/// Longest search text kept, in characters.
+pub const MAX_SEARCH_TEXT: usize = 500;
 /// Most addresses in [`Store::forgotten_addresses`].
 pub const MAX_FORGOTTEN: usize = 5000;
 pub const MAX_FOLDED_LEN: usize = 1024;
@@ -188,6 +194,12 @@ pub struct Store {
     /// Tinta: the contacts' birthdays are left out of the calendar views.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hide_birthdays: bool,
+    /// Tinta: the last searches run, newest first ([`MAX_RECENT_SEARCHES`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recent_searches: Vec<String>,
+    /// Tinta: searches kept by name of their text, in the order saved ([`MAX_SAVED_SEARCHES`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub saved_searches: Vec<String>,
     /// Tinta: addresses (lowercase) of people written to that the address list no longer offers;
     /// [`MAX_FORGOTTEN`] at most. Contacts are never forgotten this way.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

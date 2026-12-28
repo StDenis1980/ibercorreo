@@ -905,6 +905,33 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: contact_add_sender,
     },
     CommandSpec {
+        id: "search.remember",
+        label: "Remember a search",
+        group: "Search/Options",
+        shortcut: None,
+        params: "query: string — a search that was run; the last 10 are offered when the box is empty (no undo step)",
+        edits: false,
+        run: search_remember,
+    },
+    CommandSpec {
+        id: "search.save",
+        label: "Save a search",
+        group: "Search/Options",
+        shortcut: None,
+        params: "query: string — the search text\nsaved?: boolean — true (default) keeps it, false removes it (at most 50; no undo step)",
+        edits: false,
+        run: search_save,
+    },
+    CommandSpec {
+        id: "search.history",
+        label: "Saved and recent searches",
+        group: "Search/Options",
+        shortcut: None,
+        params: "clear?: boolean — true forgets the recent searches (saved ones stay)\n(returns {saved, recent})",
+        edits: false,
+        run: search_history,
+    },
+    CommandSpec {
         id: "contact.forgetSuggestion",
         label: "Forget a suggested address",
         group: "People/Find",
@@ -3661,6 +3688,51 @@ fn contact_add_sender(s: &mut Session, p: &Value) -> Result<Value> {
         params.insert("book".into(), book.clone());
     }
     Ok(with_existing(contact_add(s, &Value::Object(params))?, false))
+}
+
+/// The search text of `p`: trimmed, not empty, at most [`ibercorreo_store::MAX_SEARCH_TEXT`] characters.
+fn search_text(p: &Value) -> Result<String> {
+    let q = required_str(p, "query")?.trim();
+    if q.is_empty() {
+        return Err(Error::invalid("query", "a search to remember"));
+    }
+    Ok(q.chars().take(ibercorreo_store::MAX_SEARCH_TEXT).collect())
+}
+
+fn search_remember(s: &mut Session, p: &Value) -> Result<Value> {
+    let q = search_text(p)?;
+    s.store.recent_searches.retain(|r| *r != q);
+    s.store.recent_searches.insert(0, q);
+    s.store.recent_searches.truncate(ibercorreo_store::MAX_RECENT_SEARCHES);
+    s.dirty = true;
+    Ok(json!({ "recent": s.store.recent_searches }))
+}
+
+fn search_save(s: &mut Session, p: &Value) -> Result<Value> {
+    let q = search_text(p)?;
+    let keep = match p.get("saved") {
+        None | Some(Value::Null) => true,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err(Error::invalid("saved", "true or false")),
+    };
+    s.store.saved_searches.retain(|r| *r != q);
+    if keep {
+        if s.store.saved_searches.len() >= ibercorreo_store::MAX_SAVED_SEARCHES {
+            return Err(Error::invalid("query", "too many saved searches; remove one first"));
+        }
+        s.store.saved_searches.push(q);
+    }
+    s.dirty = true;
+    s.status = if keep { "Search saved" } else { "Search removed" }.into();
+    Ok(json!({ "saved": s.store.saved_searches }))
+}
+
+fn search_history(s: &mut Session, p: &Value) -> Result<Value> {
+    if matches!(p.get("clear"), Some(Value::Bool(true))) {
+        s.store.recent_searches.clear();
+        s.dirty = true;
+    }
+    Ok(json!({ "saved": s.store.saved_searches, "recent": s.store.recent_searches }))
 }
 
 fn contact_forget_suggestion(s: &mut Session, p: &Value) -> Result<Value> {

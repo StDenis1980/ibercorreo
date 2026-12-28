@@ -140,6 +140,7 @@ with `"partial": true` and has no text yet; `message.download` asks for it at th
 | `add_contact` (`name`, …, `group?`: a name for several addresses), `update_contact` (`id`, …) | `contact.add`, `contact.update` | no |
 | `add_sender_to_contacts` (`id`, `book?`: a sender already there is not added again) | `contact.addSender` | no |
 | `suggest_addresses` (`text`, `limit?`: contacts first, then the people written to) | `contact.suggest` | yes |
+| `search_history` (`clear?`), `remember_search` (`query`), `save_search` (`query`, `saved?`: false removes it) | `search.history`, `search.remember`, `search.save` | `search_history` yes |
 | `forget_suggested_address` (`email`: stop offering someone only written to) | `contact.forgetSuggestion` | no |
 | `list_birthdays` (`from?`, `to?`: default the next 30 days) | `contact.birthdays` | yes |
 
