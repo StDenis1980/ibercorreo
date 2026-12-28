@@ -9,6 +9,7 @@ use ibercorreo_engine::addresses::{self, Suggestion};
 
 use crate::chrome;
 use crate::i18n::{tf, tl};
+use crate::icons::Icon;
 use crate::theme::Tokens;
 
 pub(crate) const ADD: &str = "Add to contacts";
@@ -153,7 +154,7 @@ pub(crate) fn field(
                             chosen = Some(s.clone());
                         }
                         // Only someone merely written to can be forgotten here.
-                        if s.contact.is_none() && ui.small_button("✕").on_hover_text(tl(FORGET)).clicked() {
+                        if s.contact.is_none() && chrome::icon_action(ui, t, Icon::Close, FORGET, true).clicked() {
                             c.forget = Some(s.email.clone());
                         }
                     });
