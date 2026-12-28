@@ -689,6 +689,38 @@ a8 OK fetched
     assert!(filled.remote.as_ref().is_some_and(|r| r.uid == 2));
 }
 
+/// Tinta: a message over the size limit comes as its header, however new; the others come whole.
+#[test]
+fn a_message_over_the_size_limit_comes_as_its_header() {
+    let mut c = client(
+        "* OK [CAPABILITY IMAP4rev1] hi
+* LIST () \"/\" INBOX
+a1 OK listed
+* 2 EXISTS
+* OK [UIDVALIDITY 3] ok
+a2 OK examined
+* SEARCH 4 5
+a3 OK searched
+* 1 FETCH (UID 4 FLAGS () RFC822.SIZE 50)
+* 2 FETCH (UID 5 FLAGS () RFC822.SIZE 5000)
+a4 OK sizes
+* 1 FETCH (UID 4 FLAGS () BODY[] {5}
+small)
+a5 OK fetched
+* 1 FETCH (UID 5 FLAGS () BODY[HEADER] {3}
+big)
+a6 OK fetched
+",
+    );
+    let limits = Limits { max_whole_bytes: Some(1000), ..Limits::default() };
+    let batch = run(&mut c, &State::default(), &limits).unwrap();
+    let new: Vec<_> = batch.folders.first().unwrap().new.iter().map(|n| (n.uid, n.partial)).collect();
+    assert_eq!(new, [(4, false), (5, true)]);
+    let asked = sent(c);
+    assert!(asked.contains("UID FETCH 4:5 (UID FLAGS RFC822.SIZE INTERNALDATE)"), "{asked}");
+    assert!(asked.contains("UID FETCH 5 (UID FLAGS RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER])"), "{asked}");
+}
+
 #[test]
 fn a_message_the_server_moved_keeps_its_download() {
     let mut store = Store::new();

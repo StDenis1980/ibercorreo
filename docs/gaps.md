@@ -227,8 +227,10 @@ Status: 2026-11-24 · Pick from the top.
     and Microsoft Graph a header built from the message's fields, M6.2i), so From, To, the
     subject, the date and the flags are there and search finds them, and its text and
     attachments come when it is opened (`message.download`, which starts a Send/Receive; on its
-    own the first time the message is opened). Missing: a size limit (Outlook's "download only headers
-    for messages over N KB"); dropping the text of old mail already downloaded to free space;
+    own the first time the message is opened). A size limit (Outlook's "download only headers for
+    messages over N KB", `account.fullMail` `maxKb`) works over IMAP, which tells a message's
+    size before it is fetched; Graph and Exchange lists give no size here yet. Missing: dropping
+    the text of old mail already downloaded to free space;
     and search inside the text of mail not downloaded (the server's `SEARCH BODY`).
 
 ## Revision history

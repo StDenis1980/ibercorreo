@@ -16,7 +16,7 @@ use ibercorreo_core::Category;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{MAX_PICTURE_SENDERS, MAX_SYNC_MINUTES};
+use crate::{MAX_PICTURE_SENDERS, MAX_SYNC_MINUTES, MAX_WHOLE_KB};
 use crate::{Store, THEMES, ZOOM_RANGE};
 
 /// The bundle's `format`.
@@ -61,6 +61,10 @@ pub struct Preferences {
     pub hide_my_day: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub full_months: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub whole_max_kb: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_reminder: Option<Vec<i32>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conversations: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -117,6 +121,8 @@ impl Store {
             hide_folder_pane: Some(self.hide_folder_pane),
             hide_my_day: Some(self.hide_my_day),
             full_months: self.full_months,
+            whole_max_kb: self.whole_max_kb,
+            default_reminder: self.default_reminder.clone(),
             conversations: Some(self.conversations),
             zoom: self.zoom,
             hide_birthdays: Some(self.hide_birthdays),
@@ -222,6 +228,14 @@ impl Store {
         });
         take!("full_months", u32, |v| {
             self.full_months = Some(v);
+            true
+        });
+        take!("whole_max_kb", u32, |v| {
+            self.whole_max_kb = Some(v.min(MAX_WHOLE_KB));
+            true
+        });
+        take!("default_reminder", Vec<i32>, |v| {
+            self.default_reminder = Some(ibercorreo_core::calendar::clean_reminders(v.into_iter().map(i64::from).collect()));
             true
         });
         take!("conversations", bool, |v| {

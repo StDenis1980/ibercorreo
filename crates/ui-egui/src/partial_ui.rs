@@ -20,6 +20,11 @@ pub(crate) const DOWNLOAD: &str = "Download message";
 pub(crate) const CHOICES: [(u32, &str); 6] =
     [(0, "All mail"), (1, "Last month"), (3, "Last 3 months"), (6, "Last 6 months"), (12, "Last year"), (24, "Last 2 years")];
 
+/// The size limits, in kilobytes (0: none), and their names.
+pub(crate) const SIZE_CHOICES: [(u32, &str); 6] =
+    [(0, "No size limit"), (500, "Over 500 KB"), (1024, "Over 1 MB"), (5120, "Over 5 MB"), (10240, "Over 10 MB"), (25600, "Over 25 MB")];
+pub(crate) const SIZE_LABEL: &str = "Bigger messages come as their header only";
+
 /// The strings this module shows, for the translation test.
 #[cfg(test)]
 const STRINGS: &[&str] = &[
@@ -41,6 +46,18 @@ const STRINGS: &[&str] = &[
 /// The name of a choice of months; one set by a script shows as a number.
 fn label(months: u32) -> String {
     CHOICES.iter().find(|(m, _)| *m == months).map_or_else(|| months.to_string(), |(_, name)| tl(name).to_string())
+}
+
+/// The size limit, in Account settings; returns the kilobytes chosen when they changed.
+pub(crate) fn size_choice(ui: &mut Ui, current: u32) -> Option<u32> {
+    let mut chosen = current;
+    let name = |kb: u32| SIZE_CHOICES.iter().find(|(k, _)| *k == kb).map_or_else(|| format!("{kb} KB"), |(_, n)| tl(n).to_string());
+    egui::ComboBox::from_id_salt("full-mail-size").selected_text(name(current)).show_ui(ui, |ui| {
+        for (k, _) in SIZE_CHOICES {
+            ui.selectable_value(&mut chosen, k, name(k));
+        }
+    });
+    (chosen != current).then_some(chosen)
 }
 
 /// The choice, in Account settings; returns the months chosen when they changed.

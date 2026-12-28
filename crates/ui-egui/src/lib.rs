@@ -1031,6 +1031,8 @@ impl App {
         let dav_free = !self.session.store.accounts.iter().any(|a| !a.caldav.is_empty() && Some(a.id) != editing);
         let full_now = self.session.store.full_months.unwrap_or(0);
         let mut full_chosen = None;
+        let size_now = self.session.store.whole_max_kb.unwrap_or(0);
+        let mut size_chosen = None;
         chrome::dialog(ui.ctx(), &t, "account-settings", title, 640.0, &mut open, |ui, part| {
             use chrome::{Kind, Part, form_row, section};
             let f = &mut self.account_form;
@@ -1271,6 +1273,9 @@ impl App {
                     };
                     ui.add(egui::Label::new(RichText::new(tl(note)).small().color(t.text_weak)).truncate());
                 });
+                form_row(ui, &t, partial_ui::SIZE_LABEL, None, |ui| {
+                    size_chosen = partial_ui::size_choice(ui, size_now);
+                });
             }
 
             section(ui, &t, "Calendars and contacts", Some("A CalDAV and CardDAV server, such as Nextcloud, Radicale or Fastmail"), false);
@@ -1300,6 +1305,9 @@ impl App {
         });
         if let Some(months) = full_chosen {
             self.run("account.fullMail", json!({ "months": months }));
+        }
+        if let Some(kb) = size_chosen {
+            self.run("account.fullMail", json!({ "maxKb": kb }));
         }
         if cancel {
             open = false;

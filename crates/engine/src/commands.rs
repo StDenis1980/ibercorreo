@@ -510,7 +510,7 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Download whole messages",
         group: "Send-Receive/Send & Receive",
         shortcut: None,
-        params: "months?: number — download whole only the mail of the last this many months (1 to 120); older mail comes as its header, and its text when it is opened; 0 for all mail whole (the default) — leave it out to just say which is chosen. IMAP accounts only.",
+        params: "months?: number — download whole only the mail of the last this many months (1 to 120); older mail comes as its header, and its text when it is opened; 0 for all mail whole (the default) — maxKb?: number — a message of more than this many kilobytes comes as its header whatever its age, and its text when it is opened (IMAP accounts only); 0 for no limit (the default). Leave both out to just say which are chosen. IMAP accounts only.",
         edits: true,
         run: full_mail,
     },
@@ -2743,8 +2743,20 @@ fn full_mail(s: &mut Session, p: &Value) -> Result<Value> {
         s.status =
             if m == 0 { "All mail is downloaded whole".into() } else { "Older mail is downloaded as its header, and its text when opened".into() };
     }
+    if let Some(k) = u64_param(p, "maxKb")? {
+        let k = u32::try_from(k)
+            .ok()
+            .filter(|k| *k <= ibercorreo_store::MAX_WHOLE_KB)
+            .ok_or_else(|| Error::invalid("maxKb", format!("from 0 (no limit) to {} kilobytes", ibercorreo_store::MAX_WHOLE_KB)))?;
+        s.store.whole_max_kb = (k > 0).then_some(k);
+        s.status = if k == 0 {
+            "Big messages are downloaded whole".into()
+        } else {
+            "Big messages are downloaded as their header, and their text when opened".into()
+        };
+    }
     let months = s.store.full_months.unwrap_or(0);
-    Ok(json!({ "months": months, "since": s.full_since().map(|d| d.to_string()) }))
+    Ok(json!({ "months": months, "since": s.full_since().map(|d| d.to_string()), "maxKb": s.store.whole_max_kb.unwrap_or(0) }))
 }
 
 /// Tinta: ask for the text of a message that came as its header only.

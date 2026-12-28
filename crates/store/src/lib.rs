@@ -82,6 +82,8 @@ pub const DEFAULT_WORK_HOURS: (u16, u16) = (8 * 60, 17 * 60);
 pub const DEFAULT_WORK_DAYS: u8 = 0b001_1111;
 /// The longest period that can be chosen: a day.
 pub const MAX_SYNC_MINUTES: u32 = 24 * 60;
+/// The most the size limit for whole messages can be set to, in kilobytes (1 GB).
+pub const MAX_WHOLE_KB: u32 = 1_000_000;
 
 /// Where a favorite folder goes ([`Store::move_favorite`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,6 +161,10 @@ pub struct Store {
     /// its header, and its text when it is opened. `None` or 0: all mail whole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub full_months: Option<u32>,
+    /// Tinta: a message of more than this many kilobytes comes as its header only, whatever its
+    /// age (over IMAP); `None` no limit. Its text is downloaded when it is opened.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whole_max_kb: Option<u32>,
     /// Tinta: the message list shows mail grouped by conversation (View › Conversations).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub conversations: bool,

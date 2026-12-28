@@ -1663,6 +1663,13 @@ fn header_only_mail_gets_its_text_on_request() {
     assert!(s.run("account.fullMail", &json!({ "months": 500 })).is_err());
     s.run("account.fullMail", &json!({ "months": 0 })).unwrap();
     assert!(s.full_since().is_none());
+
+    assert_eq!(s.sync_limits().max_whole_bytes, None, "no size limit by default");
+    assert_eq!(s.run("account.fullMail", &json!({ "maxKb": 500 })).unwrap()["maxKb"], 500);
+    assert_eq!(s.sync_limits().max_whole_bytes, Some(500 * 1024), "the sync is told, in bytes");
+    assert!(s.run("account.fullMail", &json!({ "maxKb": 5_000_000_000u64 })).is_err());
+    s.run("account.fullMail", &json!({ "maxKb": 0 })).unwrap();
+    assert_eq!(s.sync_limits().max_whole_bytes, None);
 }
 
 #[test]

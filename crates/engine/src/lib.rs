@@ -481,7 +481,8 @@ impl Session {
 
     /// The limits of a sync: [`Self::full_since`] over the defaults.
     pub fn sync_limits(&self) -> ibercorreo_sync::Limits {
-        ibercorreo_sync::Limits { full_since: self.full_since(), ..ibercorreo_sync::Limits::default() }
+        let max_whole_bytes = self.store.whole_max_kb.filter(|k| *k > 0).map(|k| k.saturating_mul(1024));
+        ibercorreo_sync::Limits { full_since: self.full_since(), max_whole_bytes, ..ibercorreo_sync::Limits::default() }
     }
 
     /// Fold `account`'s sync result into the store. Undo history is cleared: stepping back past a

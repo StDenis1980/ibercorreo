@@ -519,3 +519,12 @@
 	Overlaps with {events}	Coincide con: {events}
 	Default reminder	Recordatorio predeterminado
 	Default reminder changed	Recordatorio predeterminado cambiado
+	Bigger messages come as their header only	Los mensajes grandes llegan solo con la cabecera
+	No size limit	Sin límite de tamaño
+	Over 500 KB	Más de 500 KB
+	Over 1 MB	Más de 1 MB
+	Over 5 MB	Más de 5 MB
+	Over 10 MB	Más de 10 MB
+	Over 25 MB	Más de 25 MB
+	Big messages are downloaded whole	Los mensajes grandes se descargan enteros
+	Big messages are downloaded as their header, and their text when opened	Los mensajes grandes se descargan con la cabecera, y el texto al abrirlos
