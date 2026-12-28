@@ -110,6 +110,11 @@ pub struct Session {
     /// Tinta: how dates are written in what the engine composes (a reply's quote line); the front
     /// end sets it from the language. Default: `2026-12-29`.
     pub date_style: ibercorreo_core::DateStyle,
+    /// The line above a quoted message, with `{when}` and `{who}`: set by the front end in the
+    /// language of the interface.
+    pub quote_line: String,
+    /// What `{time}` stands for in `status`, when it says so.
+    pub status_time: String,
     /// Where `search` looks.
     pub search_scope: SearchScope,
     /// Set by commands that change the store; cleared by `file.save`.
@@ -162,6 +167,8 @@ impl Session {
             calendar_mode: CalendarMode::Month,
             search: String::new(),
             date_style: ibercorreo_core::DateStyle::ISO,
+            quote_line: "On {when}, {who} wrote:".into(),
+            status_time: String::new(),
             search_scope: SearchScope::All,
             dirty: false,
             status: String::new(),

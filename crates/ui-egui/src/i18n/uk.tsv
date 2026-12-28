@@ -561,3 +561,5 @@
 	Scheduled: it is sent on {time}, while Tinta Correo is open.	Заплановано: піде {time}, поки Tinta Correo відкрита.
 	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Не надіслано: його час ({time}) минув, поки Tinta Correo була закрита. Надішліть зараз, оберіть інший час або поверніть у чернетки.
 	Not sent	Не надіслано
+	On {when}, {who} wrote:	{when}, {who} написав(ла):
+	The time of a letter has come: sending it	Настав час листа: надсилаю його

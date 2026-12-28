@@ -1476,6 +1476,7 @@ impl App {
     pub fn ui(&mut self, ui: &mut Ui) {
         i18n::set_current(i18n::resolve(self.session.store.language.as_deref()));
         self.session.date_style = i18n::date_style();
+        self.session.quote_line = tl("On {when}, {who} wrote:").to_string();
         let preference = match self.session.store.appearance.as_deref() {
             Some("light") => egui::ThemePreference::Light,
             Some("dark") => egui::ThemePreference::Dark,
@@ -2311,7 +2312,12 @@ impl App {
                 ui.add(egui::Label::new(RichText::new(what).small().color(self.tokens.text_weak)).truncate());
                 ui.separator();
             }
-            ui.add(egui::Label::new(RichText::new(tl(&self.session.status)).small().color(self.tokens.text_weak)).truncate());
+            ui.add(
+                egui::Label::new(
+                    RichText::new(tl(&self.session.status).replace("{time}", &self.session.status_time)).small().color(self.tokens.text_weak),
+                )
+                .truncate(),
+            );
         });
     }
 

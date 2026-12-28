@@ -1921,7 +1921,8 @@ fn quote(s: &Session, m: &Message, body: &str) -> String {
     let who = m.from.as_ref().map(ToString::to_string).unwrap_or_default();
     let when = m.date.map(|d| s.date_style.date_time(s.zone().from_utc(d))).unwrap_or_default();
     let quoted: String = body.lines().map(|l| format!("> {l}\n")).collect();
-    format!("\n\nOn {when}, {who} wrote:\n{quoted}")
+    let line = s.quote_line.replace("{when}", &when).replace("{who}", &who);
+    format!("\n\n{line}\n{quoted}")
 }
 
 fn prefixed(prefix: &str, subject: &str) -> String {
@@ -2066,7 +2067,7 @@ fn message_send(s: &mut Session, p: &Value) -> Result<Value> {
     s.store.move_message(id, outbox)?;
     s.fix_selection();
     if let Some(at) = later {
-        s.status = tf_status("Scheduled: it is sent at {time}, while Tinta Correo is open", s.zone().from_utc(at), &s.date_style);
+        scheduled_status(s, at);
         return Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true, "sendAt": format!("{at}Z") }));
     }
     // The window starts a Send/Receive for it now, or right after the one running.
@@ -2075,9 +2076,11 @@ fn message_send(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true }))
 }
 
-/// The status line for a letter with a time: `template` holds `{time}`.
-fn tf_status(template: &str, local: ibercorreo_core::DateTime, style: &ibercorreo_core::DateStyle) -> String {
-    template.replace("{time}", &style.date_time(local))
+/// The status line for a letter that waits for `at` (UTC): the front end translates the line and
+/// puts `status_time` where it says `{time}`.
+fn scheduled_status(s: &mut Session, at: ibercorreo_core::DateTime) {
+    s.status_time = s.date_style.date_time(s.zone().from_utc(at));
+    s.status = "Scheduled: it is sent on {time}, while Tinta Correo is open.".into();
 }
 
 /// Where a scheduled letter stands (see [`Session::schedule_of`]).
@@ -2122,7 +2125,7 @@ fn message_reschedule(s: &mut Session, p: &Value) -> Result<Value> {
     let later = send_time(s, p)?;
     s.store.message_mut(id)?.send_at = later;
     if let Some(at) = later {
-        s.status = tf_status("Scheduled: it is sent at {time}, while Tinta Correo is open", s.zone().from_utc(at), &s.date_style);
+        scheduled_status(s, at);
         return Ok(json!({ "id": id.0, "sendAt": format!("{at}Z") }));
     }
     s.sync_requested = true;

@@ -565,3 +565,5 @@
 	Scheduled: it is sent on {time}, while Tinta Correo is open.	Programada: se envía el {time}, mientras Tinta Correo esté abierta.
 	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	No enviada: su hora ({time}) pasó mientras Tinta Correo estaba cerrada. Envíela ahora, elija otra hora o vuélvala a Borradores.
 	Not sent	No enviada
+	On {when}, {who} wrote:	El {when}, {who} escribió:
+	The time of a letter has come: sending it	Ha llegado la hora de una carta: se envía

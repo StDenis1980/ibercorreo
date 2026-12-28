@@ -2427,3 +2427,17 @@ fn a_letter_with_a_time_waits_and_one_that_missed_it_is_not_sent_silently() {
     let drafts = s.store.folder_by_role(AccountId(0), FolderRole::Drafts).unwrap();
     assert_eq!(s.store.message(MessageId(id3)).unwrap().folder, drafts);
 }
+
+#[test]
+fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_check() {
+    let mut s = session();
+    s.quote_line = "El {when}, {who} escribió:".into();
+    let first = s.store.all_messages().find(|m| m.from.is_some()).map(|m| m.id).unwrap();
+    let reply = s.run("message.reply", &json!({"id": first.0})).unwrap();
+    let body = s.run("message.read", &json!({"id": reply["id"].as_u64().unwrap()})).unwrap()["body"].as_str().unwrap().to_string();
+    assert!(body.contains("escribió:") && !body.contains("wrote:"), "{body}");
+    for line in ["El 28.12.2026 09:00, Ana escribió:", "28.12.2026 09:00, Ana написав(ла):"] {
+        let said = format!("Gracias.\n\n{line}\n> Te adjunto la factura.");
+        assert!(!crate::attach_reminder::mentions_attachment("", &said), "the quote is not the person's own words: {said}");
+    }
+}
