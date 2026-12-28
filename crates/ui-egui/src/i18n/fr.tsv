@@ -518,3 +518,4 @@
 	Delete conversation	Supprimer la conversation
 	Archive conversation	Archiver la conversation
 	Updating the search index…	Mise à jour de l’index de recherche…
+	Overlaps with {events}	Chevauche : {events}
