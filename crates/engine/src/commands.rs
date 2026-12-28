@@ -470,6 +470,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: time_zone,
     },
     CommandSpec {
+        id: "calendar.defaultReminder",
+        label: "Default reminder",
+        group: "File/Options",
+        shortcut: None,
+        params: "reminder?: minutes before the start | \"none\" | \"default\" (15 minutes) — what a new timed appointment, or a meeting you accept, reminds you with; leave it out to just say which is chosen. All-day events get none.",
+        edits: true,
+        run: default_reminder,
+    },
+    CommandSpec {
         id: "calendar.workHours",
         label: "Work hours",
         group: "File/Options",
@@ -2284,7 +2293,7 @@ fn add_meeting(s: &mut Session, inv: &ibercorreo_ical::Invite, calendar: Option<
                 let mut ev = ie.clone().into_event(EventId(0), calendar);
                 // As Outlook: an accepted meeting reminds 15 minutes before unless it says otherwise.
                 if ev.reminders.is_empty() && matches!(ev.when, When::Timed { .. }) {
-                    ev.reminders = vec![15];
+                    ev.reminders = s.store.default_reminders();
                 }
                 ids.push(s.store.add_event(ev)?);
             }
@@ -2691,6 +2700,18 @@ fn clock(minutes: u16) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
+/// Tinta: the reminder new appointments get (`Store::default_reminders`).
+fn default_reminder(s: &mut Session, p: &Value) -> Result<Value> {
+    if matches!(p.get("reminder"), Some(Value::String(v)) if v.trim().eq_ignore_ascii_case("default")) {
+        s.store.default_reminder = None;
+        s.status = "Default reminder changed".into();
+    } else if let Some(r) = reminder_param(p)? {
+        s.store.default_reminder = Some(r);
+        s.status = "Default reminder changed".into();
+    }
+    Ok(json!({ "reminders": s.store.default_reminders(), "default": s.store.default_reminder.is_none() }))
+}
+
 /// Tinta: the working day in the calendar (`Store::work_hours`), as Outlook's "Work time".
 fn work_hours(s: &mut Session, p: &Value) -> Result<Value> {
     let start = str_param(p, "start")?;
@@ -3018,10 +3039,10 @@ fn event_add(s: &mut Session, p: &Value) -> Result<Value> {
         rrule: repeat_param(p, when)?,
         exdates: Vec::new(),
         recurrence_id: None,
-        // As Outlook: 15 minutes before an appointment, none for an all-day event.
+        // As Outlook: the default reminder (15 minutes unless chosen) for an appointment, none for an all-day event.
         reminders: match reminder_param(p)? {
             Some(r) => r,
-            None if matches!(when, When::Timed { .. }) => vec![15],
+            None if matches!(when, When::Timed { .. }) => s.store.default_reminders(),
             None => Vec::new(),
         },
         remote: None,

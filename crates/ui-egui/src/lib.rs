@@ -247,6 +247,7 @@ const WORK_START: &str = "Day starts at";
 const WORK_END: &str = "Day ends at";
 const WORK_DEFAULT: &str = "Back to 08:00 – 17:00";
 const WORK_DAYS: &str = "Working days";
+const DEFAULT_REMINDER: &str = "Default reminder";
 const WEEK_STARTS: &str = "First day of the week";
 /// The weekdays as `calendar.workWeek` takes them.
 const WEEKDAY_IDS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -2110,6 +2111,7 @@ impl App {
         let (mut new_start, mut new_end) = (start, end);
         let mut reset = false;
         let mut week: Option<Value> = None;
+        let mut reminder: Option<Value> = None;
         ui.menu_button(format!("🕘 {} – {}", clock(start), clock(end)), |ui| {
             ui.label(RichText::new(tl(WORK_HOURS)).strong());
             egui::Grid::new("work-hours").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
@@ -2148,6 +2150,22 @@ impl App {
                 let names: Vec<&str> = (0..7u8).filter(|d| days & (1 << d) != 0).filter_map(|d| WEEKDAY_IDS.get(usize::from(d)).copied()).collect();
                 week = Some(json!({ "days": names }));
             }
+            // Tinta: the reminder a new appointment starts with.
+            let chosen = store.default_reminders();
+            let mut pick = reminder_id(&chosen);
+            ui.horizontal(|ui| {
+                ui.label(tl(DEFAULT_REMINDER));
+                egui::ComboBox::from_id_salt("default-reminder")
+                    .selected_text(tl(REMINDERS.iter().find(|(id, _)| *id == pick).map_or("15 minutes", |(_, label)| *label)))
+                    .show_ui(ui, |ui| {
+                        for (id, label) in REMINDERS {
+                            ui.selectable_value(&mut pick, id, tl(label));
+                        }
+                    });
+            });
+            if pick != reminder_id(&chosen) {
+                reminder = Some(json!({ "reminder": if pick.is_empty() { "default" } else { pick } }));
+            }
             let mut first = store.week_start();
             ui.horizontal(|ui| {
                 ui.label(tl(WEEK_STARTS));
@@ -2168,6 +2186,9 @@ impl App {
         .on_hover_text(tl(WORK_HOURS));
         if let Some(params) = week {
             self.run("calendar.workWeek", params);
+        }
+        if let Some(params) = reminder {
+            self.run("calendar.defaultReminder", params);
         }
         if reset {
             self.run("calendar.workHours", json!({ "start": "default" }));
@@ -3858,9 +3879,10 @@ impl App {
             }
             When::Timed { start, end, .. } => (calendar_drag::param(start), calendar_drag::param(end)),
         };
+        let default = self.session.store.default_reminders();
         let reminder = match e.reminders.first() {
             None => "none".to_string(),
-            Some(15) => String::new(),
+            Some(m) if default.as_slice() == [*m] => String::new(),
             Some(m) => m.to_string(),
         };
         let day = series.map(|_| occurrence.start_date());
@@ -3992,6 +4014,10 @@ impl App {
         let calendars: Vec<(u32, String, bool)> = self.session.store.calendars().iter().map(|c| (c.id, c.name.clone(), c.remote.is_some())).collect();
         let default_calendar = self.last_calendar.filter(|id| calendars.iter().any(|c| c.0 == *id)).or_else(|| calendars.first().map(|c| c.0));
         let mut cancel = false;
+        let default_reminders = self.session.store.default_reminders();
+        // The first entry of the reminder list is "what a new appointment gets": the chosen default.
+        let default_id = reminder_id(&default_reminders);
+        let default_label = REMINDERS.iter().find(|(id, _)| *id == default_id).map_or("15 minutes", |(_, label)| *label);
         let editing = self.event_form.editing;
         let title = if editing.is_some() { tl(series_ui::EDIT_TITLE) } else { tl("New Appointment") };
         chrome::dialog(ui.ctx(), &t, "new-appointment", title, 520.0, &mut open, |ui, part| {
@@ -4033,10 +4059,19 @@ impl App {
                 ui.label(RichText::new(format!("{email}: {answer}")).color(t.text_weak).small());
             }
             form_row(ui, &t, "Reminder", None, |ui| {
-                let shown = tl(REMINDERS.iter().find(|(id, _)| *id == f.reminder.as_str()).map_or("15 minutes", |(_, label)| *label));
+                let shown = tl(if f.reminder.is_empty() {
+                    default_label
+                } else {
+                    REMINDERS.iter().find(|(id, _)| *id == f.reminder.as_str()).map_or("15 minutes", |(_, label)| *label)
+                });
                 egui::ComboBox::from_id_salt("event-reminder").width(ui.available_width()).selected_text(shown).show_ui(ui, |ui| {
                     for (id, label) in REMINDERS {
-                        ui.selectable_value(&mut f.reminder, id.to_string(), tl(label));
+                        // The "" entry is the default; it is listed under its own name, and the entry
+                        // that would repeat it is left out.
+                        if id == default_id && !id.is_empty() {
+                            continue;
+                        }
+                        ui.selectable_value(&mut f.reminder, id.to_string(), tl(if id.is_empty() { default_label } else { label }));
                     }
                 });
             });
@@ -4076,7 +4111,8 @@ impl App {
                 if !f.end.trim().is_empty() {
                     o.insert("end".into(), Value::String(f.end.clone()));
                 }
-                o.insert("reminder".into(), if f.reminder.is_empty() { json!(15) } else { Value::String(f.reminder.clone()) });
+                let default = default_reminders.first().map_or_else(|| "none".to_string(), ToString::to_string);
+                o.insert("reminder".into(), Value::String(if f.reminder.is_empty() { default } else { f.reminder.clone() }));
                 if let Some(day) = day {
                     o.insert("occurrence".into(), json!(day.to_string()));
                     o.insert("series".into(), json!(series));
@@ -5470,6 +5506,15 @@ const REMINDERS: [(&str, &str); 8] = [
     ("120", "2 hours"),
     ("1440", "1 day"),
 ];
+
+/// The `REMINDERS` entry for a reminder list: "" for the usual 15 minutes, "none", or minutes.
+/// A length the list does not have (only a command can set one) reads as the usual 15 minutes.
+fn reminder_id(reminders: &[i32]) -> &'static str {
+    match reminders.first() {
+        None => "none",
+        Some(m) => REMINDERS.iter().map(|(id, _)| *id).find(|id| id.parse::<i32>().ok() == Some(*m)).unwrap_or(""),
+    }
+}
 
 const SNOOZES: [(u64, &str); 5] = [(5, "5 minutes"), (10, "10 minutes"), (15, "15 minutes"), (60, "1 hour"), (1440, "1 day")];
 

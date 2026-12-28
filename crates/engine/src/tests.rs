@@ -1276,6 +1276,26 @@ fn the_work_week_and_its_first_day_are_chosen() {
 }
 
 #[test]
+fn the_default_reminder_is_chosen_and_new_timed_events_use_it() {
+    let mut s = session();
+    assert_eq!(s.run("calendar.defaultReminder", &json!({})).unwrap()["reminders"], json!([15]));
+    s.run("calendar.defaultReminder", &json!({"reminder": 60})).unwrap();
+    let timed = s.run("event.add", &json!({"summary": "Timed", "start": "2026-11-24T10:00"})).unwrap()["id"].as_u64().unwrap();
+    let all_day = s.run("event.add", &json!({"summary": "Day", "start": "2026-11-24"})).unwrap()["id"].as_u64().unwrap();
+    let own = s.run("event.add", &json!({"summary": "Own", "start": "2026-11-24T12:00", "reminder": 5})).unwrap()["id"].as_u64().unwrap();
+    let reminders = |id: u64| s.store.event(EventId(id)).unwrap().reminders.clone();
+    assert_eq!(reminders(timed), [60], "a new appointment follows the default");
+    assert!(reminders(all_day).is_empty(), "an all-day event still has none");
+    assert_eq!(reminders(own), [5], "what the person gave wins");
+    s.run("calendar.defaultReminder", &json!({"reminder": "none"})).unwrap();
+    let silent = s.run("event.add", &json!({"summary": "Silent", "start": "2026-11-24T14:00"})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.store.event(EventId(silent)).unwrap().reminders.is_empty());
+    let back = s.run("calendar.defaultReminder", &json!({"reminder": "default"})).unwrap();
+    assert_eq!(back["reminders"], json!([15]));
+    assert_eq!(back["default"], json!(true));
+}
+
+#[test]
 fn work_hours_are_chosen_and_checked() {
     let mut s = session();
     assert_eq!(s.run("calendar.workHours", &json!({})).unwrap(), json!({"start": "08:00", "end": "17:00", "default": true}));

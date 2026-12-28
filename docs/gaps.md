@@ -112,8 +112,10 @@ Status: 2026-11-24 · Pick from the top.
     occurrence or the whole series" (2026-11-24). Missing: a second time-zone column.
 11. **Reminders** fire in the window (Dismiss, Snooze, Dismiss All; dismissals saved, missed ones
     kept two days) and travel in `.ics` as `VALARM`. Missing: a system notification and a sound
-    when the window is in the background or closed (needs a tray/background process), a
-    per-person default other than 15 minutes, and reminders on mail (follow-up flags).
+    when the window is in the background or closed (needs a tray/background process), and
+    reminders on mail (follow-up flags). The default for new appointments (15 minutes unless
+    chosen in the work-time menu, `calendar.defaultReminder`) is chosen per computer, not per
+    calendar.
 12. **CalDAV sync works both ways (M2.5).** Calendars are found from a server, principal or
     calendar address; at Send/Receive changes made here go up (each only if the server's copy is
     unchanged; otherwise the server's copy wins and comes down) and changes there come down
