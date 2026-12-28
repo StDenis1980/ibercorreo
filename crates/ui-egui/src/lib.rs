@@ -823,6 +823,8 @@ fn folder_tree(folders: &[&ibercorreo_core::Folder]) -> Vec<TreeRow> {
 
 /// The Favorites heading's key among [`App::folded`] (account ids are far below it).
 const FOLD_FAVORITES: u32 = u32::MAX;
+/// The Saved searches heading's key among [`App::folded`].
+const FOLD_SEARCHES: u32 = u32::MAX - 2;
 /// The height of a row in the message list.
 const ROW_HEIGHT: f32 = 84.0;
 
@@ -2535,6 +2537,15 @@ impl App {
                     ui.add_space(4.0);
                 }
             }
+            // Tinta: the saved searches, one click away like folders.
+            if !self.session.store.saved_searches.is_empty() {
+                ui.add_space(10.0);
+                if self.folder_heading(ui, FOLD_SEARCHES, tl("Saved searches"), None).0 {
+                    for q in self.session.store.saved_searches.clone() {
+                        self.saved_search_row(ui, &q);
+                    }
+                }
+            }
             for (account, email) in groups {
                 ui.add_space(10.0);
                 let key = account.map_or(u32::MAX - 1, |a| a.0);
@@ -2560,6 +2571,37 @@ impl App {
         if let Some(account) = settings {
             self.open_account_settings(account, "");
         }
+    }
+
+    /// One saved search in the folder pane: a click runs it, the context menu lets it go.
+    fn saved_search_row(&mut self, ui: &mut Ui, query: &str) {
+        let t = self.tokens;
+        let selected = self.search == query;
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+        let painter = ui.painter_at(rect);
+        if selected {
+            painter.rect_filled(rect, 6.0, t.accent_soft);
+            painter.rect_filled(egui::Rect::from_min_size(rect.min + vec2(0.0, 7.0), vec2(3.0, rect.height() - 14.0)), 1.5, t.accent);
+        } else if resp.hovered() {
+            painter.rect_filled(rect, 6.0, t.accent_soft.gamma_multiply(0.5));
+        }
+        painter.text(egui::pos2(rect.left() + 22.0, rect.center().y), egui::Align2::CENTER_CENTER, "★", egui::FontId::proportional(13.0), t.accent);
+        let galley = one_line(&painter, query, egui::FontId::proportional(14.0), t.text, rect.width() - 52.0);
+        painter.galley(egui::pos2(rect.left() + 38.0, rect.center().y - galley.size().y / 2.0), galley, t.text);
+        let resp = resp.on_hover_text(query);
+        if resp.clicked() {
+            self.search = query.to_string();
+            if self.session.view != View::Mail {
+                self.run("view.mail", json!({}));
+            }
+            self.run("search.messages", json!({ "query": query, "list": false }));
+        }
+        resp.context_menu(|ui| {
+            if ui.button(tl("Remove this search from the saved ones")).clicked() {
+                self.run("search.save", json!({ "query": query, "saved": false }));
+                ui.close();
+            }
+        });
     }
 
     /// A heading of the folder pane that folds what is under it: `(open, settings clicked)`.
