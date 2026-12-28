@@ -186,7 +186,7 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Open message",
         group: "Home/Find",
         shortcut: None,
-        params: "id: number",
+        params: "id: number\nkeepFolder?: boolean — leave the open folder as it is (for a message of the same conversation kept in another folder)",
         edits: true,
         run: message_select,
     },
@@ -1455,7 +1455,10 @@ fn message_select(s: &mut Session, p: &Value) -> Result<Value> {
     let m = s.store.message_mut(id)?;
     // Opening a message marks it read, as Outlook does by default.
     m.seen = true;
-    s.folder = m.folder;
+    // Tinta: a message shown under a conversation (its Sent mail) is read where the list is.
+    if !bool_param(p, "keepFolder")?.unwrap_or(false) {
+        s.folder = m.folder;
+    }
     s.message = Some(id);
     // Selected even when its text cannot be read back; the reply says so.
     let body = s.store.content(id).map(|c| c.body.clone());

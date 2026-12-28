@@ -2829,6 +2829,7 @@ impl App {
                 let subject = if m.subject.is_empty() { tl("(no subject)").to_string() } else { m.subject.clone() };
                 let when = m.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default();
                 let (seen, flagged, attachment, preview) = (m.seen, m.flagged, !m.attachments.is_empty(), m.preview(80));
+                let m_folder = m.folder;
                 let sender = m.from.as_ref().map(|a| a.email.clone());
                 let category_colors = categories_ui::colors_of(&self.session.store.categories, &m.categories);
                 let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
@@ -2906,7 +2907,9 @@ impl App {
                             self.conversations.open(key);
                         }
                     }
-                    self.run("message.select", json!({ "id": id.0 }));
+                    // Its Sent mail, shown under a conversation, is read without leaving the folder.
+                    let elsewhere = grouped && self.session.folder != m_folder;
+                    self.run("message.select", json!({ "id": id.0, "keepFolder": elsewhere }));
                 }
                 resp.context_menu(|ui| {
                     // Tinta: a conversation's head acts on all of its messages in this

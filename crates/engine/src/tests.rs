@@ -1276,6 +1276,17 @@ fn the_work_week_and_its_first_day_are_chosen() {
 }
 
 #[test]
+fn a_message_can_be_read_without_leaving_the_open_folder() {
+    let mut s = session();
+    let sent = s.store.all_messages().find(|m| m.folder != s.folder).map(|m| (m.id, m.folder)).unwrap();
+    let here = s.folder;
+    s.run("message.select", &json!({"id": sent.0.0, "keepFolder": true})).unwrap();
+    assert_eq!((s.message, s.folder), (Some(sent.0), here), "read where the list is");
+    s.run("message.select", &json!({"id": sent.0.0})).unwrap();
+    assert_eq!(s.folder, sent.1, "by default the folder follows the message");
+}
+
+#[test]
 fn the_default_reminder_is_chosen_and_new_timed_events_use_it() {
     let mut s = session();
     assert_eq!(s.run("calendar.defaultReminder", &json!({})).unwrap()["reminders"], json!([15]));
