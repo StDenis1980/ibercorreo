@@ -23,12 +23,14 @@ use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ibercorreo_core::{AccountId, Date, DateTime, Error, EventId, FolderId, FolderRole, MessageId, Result, Zone};
+use ibercorreo_core::{AccountId, Date, DateTime, Error, EventId, FolderId, FolderRole, Message, MessageId, Result, Zone};
 use ibercorreo_store::Store;
 use serde_json::Value;
 
 /// How many steps undo goes back.
 pub const UNDO_DEPTH: usize = 50;
+/// The most messages one conversation lists.
+pub const MAX_CONVERSATION: usize = 500;
 
 /// Which of the three Outlook-style views is showing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -477,6 +479,22 @@ impl Session {
     pub fn full_since(&self) -> Option<Date> {
         let months = self.store.full_months.filter(|m| *m > 0)?;
         self.today().add_months(-i32::try_from(months).ok()?).ok()
+    }
+
+    /// Tinta: the messages of `id`'s conversation, newest first, in every folder of its account
+    /// (at most [`MAX_CONVERSATION`]). `id` is among them.
+    pub fn conversation_of(&self, id: MessageId) -> Result<Vec<MessageId>> {
+        let account = self.store.folder(self.store.message(id)?.folder)?.account;
+        let folders: std::collections::HashSet<FolderId> = self.store.folders_of(account).iter().map(|f| f.id).collect();
+        let all: Vec<&Message> = self.store.all_messages().filter(|m| folders.contains(&m.folder)).collect();
+        let mut found: Vec<&Message> = ibercorreo_core::mail::conversations(&all)
+            .into_iter()
+            .find(|g| g.iter().any(|&i| all.get(i).is_some_and(|m| m.id == id)))
+            .map(|g| g.into_iter().filter_map(|i| all.get(i).copied()).collect())
+            .unwrap_or_default();
+        found.sort_by(|a, b| b.date.cmp(&a.date).then(b.id.cmp(&a.id)));
+        found.truncate(MAX_CONVERSATION);
+        Ok(found.into_iter().map(|m| m.id).collect())
     }
 
     /// The limits of a sync: [`Self::full_since`] over the defaults.

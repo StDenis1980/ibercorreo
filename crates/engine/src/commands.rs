@@ -2064,20 +2064,11 @@ fn view_conversations(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Tinta: the messages of a conversation, in every folder of the message's account.
 fn message_conversation(s: &mut Session, p: &Value) -> Result<Value> {
-    const MAX: usize = 500;
     let id = target_message(s, p)?;
-    let account = account_of_message(s, id)?;
     let topic = ibercorreo_core::mail::conversation_topic(&s.store.message(id)?.subject);
-    let folders: std::collections::HashSet<FolderId> = s.store.folders_of(account).iter().map(|f| f.id).collect();
-    let all: Vec<&Message> = s.store.all_messages().filter(|m| folders.contains(&m.folder)).collect();
-    let mut found: Vec<&Message> = ibercorreo_core::mail::conversations(&all)
-        .into_iter()
-        .find(|g| g.iter().any(|&i| all.get(i).is_some_and(|m| m.id == id)))
-        .map(|g| g.into_iter().filter_map(|i| all.get(i).copied()).collect())
-        .unwrap_or_default();
-    found.sort_by(|a, b| b.date.cmp(&a.date).then(b.id.cmp(&a.id)));
-    found.truncate(MAX);
-    Ok(json!({ "id": id.0, "topic": topic, "messages": found.into_iter().map(summary).collect::<Vec<_>>() }))
+    let found = s.conversation_of(id)?;
+    let messages: Vec<Value> = found.iter().filter_map(|m| s.store.message(*m).ok()).map(summary).collect();
+    Ok(json!({ "id": id.0, "topic": topic, "messages": messages }))
 }
 
 fn view_plain_text(s: &mut Session, p: &Value) -> Result<Value> {

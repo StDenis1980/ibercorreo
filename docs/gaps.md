@@ -219,8 +219,9 @@ Status: 2026-11-24 · Pick from the top.
     folders. Delete, archive, move and categorize act on a whole conversation
     (`conversation.delete`, `.archive`, `.move`, `.categorize`, in its own folder; one undo;
     right-click the row); deleting for good needs the message count confirmed. Mail downloaded header first from Graph or Exchange carries `References` and `In-Reply-To` too. Missing: reading old mail's headers again
-    (they arrive with the next download of a message), a reading pane that shows the whole
-    conversation. The account's Sent mail joins a folder's conversations (under the newest
+    (they arrive with the next download of a message), the reading pane stacking the texts of the whole
+    conversation (it lists the other messages, "More in this conversation", and a click opens one
+    without leaving the folder). The account's Sent mail joins a folder's conversations (under the newest
     message of the folder, never a row of its own; not in Sent, Drafts or the Outbox; the newest
     5,000 sent messages are looked at).
 20. **Mail header first (M6.2h).** Account settings › Download whole messages

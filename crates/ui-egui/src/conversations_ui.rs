@@ -40,7 +40,13 @@ pub(crate) struct Conversations {
     open: HashSet<MessageId>,
     /// The messages and how many were unread when the rows were built, and the rows.
     cached: Option<(Vec<MessageId>, usize, Vec<Row>)>,
+    /// The Sent mail that may join them, found again when the number of messages or the folder
+    /// shown changes (finding it reads every message, which is too much for every frame).
+    sent: Option<SentKey>,
 }
+
+/// What the Sent mail was found for, and what was found (newest first).
+type SentKey = (usize, Option<MessageId>, Vec<MessageId>);
 
 /// The newest of an account's Sent mail that joins a conversation of a folder, at most.
 const MAX_SENT: usize = 5_000;
@@ -48,7 +54,7 @@ const MAX_SENT: usize = 5_000;
 /// Tinta: the account's own sent mail that may belong to the conversations of `ids`: the
 /// Sent folder of each account those messages are in, unless they are in it (or in Drafts or
 /// the Outbox). Newest first, as `ids` are.
-fn sent_mail<'a>(session: &'a Session, ids: &[MessageId]) -> Vec<&'a ibercorreo_core::Message> {
+fn sent_mail(session: &Session, ids: &[MessageId]) -> Vec<MessageId> {
     let mut sent_folders = Vec::new();
     for id in ids.iter().take(1) {
         let Ok(m) = session.store.message(*id) else { continue };
@@ -60,7 +66,7 @@ fn sent_mail<'a>(session: &'a Session, ids: &[MessageId]) -> Vec<&'a ibercorreo_
             sent_folders.push(sent);
         }
     }
-    let mut found = session.store.messages_in_any(&sent_folders);
+    let mut found: Vec<MessageId> = session.store.messages_in_any(&sent_folders).into_iter().map(|m| m.id).collect();
     found.truncate(MAX_SENT);
     found
 }
@@ -70,14 +76,18 @@ impl Conversations {
     pub(crate) fn rows(&mut self, session: &Session, ids: &[MessageId]) -> &[Row] {
         let unread_now = ids.iter().filter(|id| session.store.message(**id).is_ok_and(|m| !m.seen)).count();
         // The Sent mail that would join them: its count joins what makes the rows stale.
-        let sent = sent_mail(session, ids);
+        let key = (session.store.all_messages().len(), ids.first().copied());
+        if self.sent.as_ref().is_none_or(|(n, first, _)| (*n, *first) != key) {
+            self.sent = Some((key.0, key.1, sent_mail(session, ids)));
+        }
+        let sent: &[MessageId] = self.sent.as_ref().map_or(&[], |(_, _, ids)| ids.as_slice());
         let unread_now = unread_now.saturating_add(sent.len().saturating_mul(1_000_000));
         let fresh = self.cached.as_ref().is_some_and(|(at, unread, _)| at.as_slice() == ids && *unread == unread_now);
         if !fresh {
             let here: HashSet<MessageId> = ids.iter().copied().collect();
             let mut messages: Vec<_> = ids.iter().filter_map(|id| session.store.message(*id).ok()).collect();
             if !sent.is_empty() {
-                messages.extend(sent.iter().copied().filter(|m| !here.contains(&m.id)));
+                messages.extend(sent.iter().filter(|id| !here.contains(id)).filter_map(|id| session.store.message(*id).ok()));
                 messages.sort_by(|a, b| b.date.cmp(&a.date).then(b.id.cmp(&a.id)));
             }
             let mut rows = Vec::with_capacity(ids.len());

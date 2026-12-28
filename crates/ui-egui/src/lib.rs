@@ -565,6 +565,10 @@ pub struct App {
     /// The open message's content, read once per message (from disk, for most mail) and again
     /// after anything runs; the error, if it could not be read.
     content: Option<(ibercorreo_core::MessageId, std::result::Result<std::sync::Arc<Content>, String>)>,
+    /// The open message's conversation (the other messages of it), found once per message and
+    /// again when the number of messages changes; and the one the person chose from it.
+    thread: Option<(ibercorreo_core::MessageId, usize, Vec<ibercorreo_core::MessageId>)>,
+    thread_pick: Option<ibercorreo_core::MessageId>,
     /// How an answer to an invitation goes: 0 sent now, 1 edited first, 2 not at all.
     invite_reply: usize,
     /// Folder pane headings folded shut: an account's id, or [`FOLD_FAVORITES`].
@@ -885,6 +889,8 @@ impl App {
             last_calendar: None,
             invite: None,
             content: None,
+            thread: None,
+            thread_pick: None,
             invite_reply: 0,
             folded,
         }
@@ -2940,6 +2946,16 @@ impl App {
 
     fn reading(&mut self, ui: &mut Ui) {
         let t = self.tokens;
+        if let Some(id) = self.thread_pick.take() {
+            self.run("message.select", json!({ "id": id.0, "keepFolder": true }));
+        }
+        if let Some(id) = self.session.message {
+            let total = self.session.store.all_messages().len();
+            if self.thread.as_ref().is_none_or(|(at, n, _)| *at != id || *n != total) {
+                let others = self.session.conversation_of(id).unwrap_or_default().into_iter().filter(|m| *m != id).collect();
+                self.thread = Some((id, total, others));
+            }
+        }
         if let Some(id) = self.session.message
             && self.invite.as_ref().is_none_or(|(at, _)| *at != id)
         {
@@ -2995,6 +3011,30 @@ impl App {
         if !m.categories.is_empty() {
             ui.add_space(6.0);
             categories_ui::pills(ui, &self.session.store.categories, &m.categories);
+        }
+        // Tinta: the other messages of this conversation, one click away.
+        if let Some((at, _, others)) = &self.thread
+            && *at == m.id
+            && !others.is_empty()
+        {
+            ui.add_space(6.0);
+            let title = tf("More in this conversation: {n}", &[("n", &others.len().to_string())]);
+            egui::CollapsingHeader::new(RichText::new(title).small().color(t.text_weak)).id_salt("thread").show(ui, |ui| {
+                for other in others.iter().take(50) {
+                    let Ok(o) = self.session.store.message(*other) else { continue };
+                    let sent = self.session.store.folder(o.folder).is_ok_and(|f| matches!(f.role, FolderRole::Sent | FolderRole::Drafts));
+                    let who = if sent {
+                        o.to.first().map(|a| tf("To: {names}", &[("names", a.display())])).unwrap_or_default()
+                    } else {
+                        o.from.as_ref().map(|a| a.display().to_string()).unwrap_or_default()
+                    };
+                    let when = o.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default();
+                    let subject = if o.subject.is_empty() { tl("(no subject)").to_string() } else { o.subject.clone() };
+                    if ui.selectable_label(false, format!("{who} · {when} · {subject}")).clicked() {
+                        self.thread_pick = Some(*other);
+                    }
+                }
+            });
         }
         // Tinta: a message that came as its header only gets its text.
         if m.partial {

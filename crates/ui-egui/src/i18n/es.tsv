@@ -528,3 +528,4 @@
 	Over 25 MB	Más de 25 MB
 	Big messages are downloaded whole	Los mensajes grandes se descargan enteros
 	Big messages are downloaded as their header, and their text when opened	Los mensajes grandes se descargan con la cabecera, y el texto al abrirlos
+	More in this conversation: {n}	Más en esta conversación: {n}
