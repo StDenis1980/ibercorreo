@@ -760,6 +760,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: event_move,
     },
     CommandSpec {
+        id: "event.moveToCalendar",
+        label: "Move appointment to another calendar",
+        group: "Appointment/Actions",
+        shortcut: None,
+        params: "id?: number — default: the selected event (a repeating one moves with its changed occurrences)\ncalendar: number — the calendar's id (calendar.list)\n(Tinta) On a server calendar the appointment is deleted there and added to the new calendar at the next sync",
+        edits: true,
+        run: event_to_calendar,
+    },
+    CommandSpec {
         id: "event.update",
         label: "Edit appointment",
         group: "Appointment/Actions",
@@ -3248,6 +3257,30 @@ fn minutes_of(t: DateTime) -> i64 {
 /// Tinta: move or stretch an appointment, as dragging it does. `start` and `end` are times as the
 /// calendar shows them; the event keeps its own zone (or UTC, or floating) and gets the same
 /// instants in it.
+/// Tinta: move an appointment (with the rest of its series) to another calendar: a copy is added
+/// there and the original removed, so a server calendar it came from is told to delete it.
+fn event_to_calendar(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = match u64_param(p, "id")? {
+        Some(id) => EventId(id),
+        None => s.event.ok_or_else(|| Error::invalid("params", "no event is selected; pass id"))?,
+    };
+    let to = u32_param(p, "calendar")?.ok_or_else(|| Error::invalid("params", "calendar is required"))?;
+    let to = s.store.calendar(to)?.id;
+    let uid = s.store.event(id)?.uid.clone();
+    let parts: Vec<EventId> = s.store.events().iter().filter(|e| e.uid == uid && e.calendar != to).map(|e| e.id).collect();
+    let mut moved = Vec::new();
+    for old in parts {
+        let mut copy = s.store.remove_event(old)?;
+        copy.calendar = to;
+        copy.remote = None;
+        moved.push(s.store.add_event(copy)?);
+    }
+    s.status = if moved.is_empty() { "The appointment is already in that calendar".into() } else { "Appointment moved to the calendar".into() };
+    let selected = moved.first().copied().or(Some(id));
+    s.event = selected;
+    Ok(json!({ "moved": moved.len(), "ids": moved.iter().map(|e| e.0).collect::<Vec<_>>() }))
+}
+
 fn event_move(s: &mut Session, p: &Value) -> Result<Value> {
     let id = match u64_param(p, "id")? {
         Some(id) => EventId(id),

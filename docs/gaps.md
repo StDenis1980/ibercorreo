@@ -122,8 +122,10 @@ Status: 2026-11-24 · Pick from the top.
     (only what changed). Events written back keep what Tinta Correo does not read. Checked
     against Radicale. Missing: telling the person which change lost a conflict (only a count in
     the status bar), `sync-collection` (RFC 6578) instead of listing every ETag, a separate
-    CalDAV password, tasks (`VTODO`), creating, renaming or hiding a calendar, moving an
-    appointment to another calendar, and checking against Nextcloud, Google and iCloud.
+    CalDAV password, tasks (`VTODO`), creating, renaming or hiding a calendar, and checking against Nextcloud, Google and iCloud.
+    An appointment moves to another calendar (`event.moveToCalendar`, the Calendar row of its
+    edit window; on a server calendar the old copy is deleted and a new one added at the next
+    sync; not checked against a real server).
     Microsoft accounts' Outlook calendars sync over Microsoft Graph instead (M4.2), both ways,
     with series, their moved and deleted occurrences, and reminders. Missing there: delta
     queries (every sync lists each calendar's events), occurrences changed outside the window

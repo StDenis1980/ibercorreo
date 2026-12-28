@@ -1287,6 +1287,30 @@ fn a_message_can_be_read_without_leaving_the_open_folder() {
 }
 
 #[test]
+fn an_appointment_moves_to_another_calendar_with_its_series_and_the_server_is_told() {
+    use ibercorreo_core::calendar::{CalendarRemote, EventRemote};
+    let mut s = session();
+    let server = s.store.add_calendar("Server", "#336699", Some(CalendarRemote { href: "/dav/cal/".into(), ctag: None })).unwrap();
+    let here = s.store.calendars().iter().find(|c| c.remote.is_none()).map(|c| c.id).unwrap();
+    let id = s.run("event.add", &json!({"summary": "Weekly", "start": "2026-11-24T10:00", "repeat": "weekly", "calendar": server})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    s.store.event_mut(EventId(id)).unwrap().remote =
+        Some(EventRemote { href: "/dav/cal/weekly.ics".into(), etag: "1".into(), dirty: false, raw: String::new() });
+    s.run("event.move", &json!({"id": id, "start": "2026-12-01T11:00", "occurrence": "2026-12-01"})).unwrap();
+    let uid = s.store.event(EventId(id)).unwrap().uid.clone();
+    let parts = |s: &Session| s.store.events().iter().filter(|e| e.uid == uid).count();
+    assert_eq!(parts(&s), 2, "the series and a changed occurrence");
+    let out = s.run("event.moveToCalendar", &json!({"id": id, "calendar": here})).unwrap();
+    assert_eq!(out["moved"], 2);
+    assert_eq!(parts(&s), 2, "nothing lost");
+    assert!(s.store.events().iter().filter(|e| e.uid == uid).all(|e| e.calendar == here && e.remote.is_none()));
+    assert!(s.store.remote_deletions().iter().any(|d| d.href == "/dav/cal/weekly.ics"), "the server copy is deleted at the next sync");
+    assert_eq!(s.run("event.moveToCalendar", &json!({"calendar": here})).unwrap()["moved"], 0, "already there");
+    assert!(s.run("event.moveToCalendar", &json!({"id": id, "calendar": 9999})).is_err());
+}
+
+#[test]
 fn the_default_reminder_is_chosen_and_new_timed_events_use_it() {
     let mut s = session();
     assert_eq!(s.run("calendar.defaultReminder", &json!({})).unwrap()["reminders"], json!([15]));

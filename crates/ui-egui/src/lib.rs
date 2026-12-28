@@ -4116,7 +4116,10 @@ impl App {
                     }
                 });
             });
-            if editing.is_some() {
+            // Tinta: an appointment moves to another calendar here (the whole series, not one
+            // occurrence).
+            let whole = editing.is_none_or(|(_, day, series)| day.is_none() || series);
+            if editing.is_some() && !(whole && calendars.len() > 1) {
                 return;
             }
             if calendars.len() > 1 {
@@ -4132,6 +4135,9 @@ impl App {
                         }
                     });
                 });
+            }
+            if editing.is_some() {
+                return;
             }
             form_row(ui, &t, "Repeat", None, |ui| {
                 let shown = tl(REPEATS.iter().find(|(id, _)| *id == f.repeat.as_str()).map_or("Never", |(_, label)| *label));
@@ -4159,7 +4165,16 @@ impl App {
                     o.insert("series".into(), json!(series));
                 }
             }
+            let to = f.calendar.filter(|_| day.is_none() || series);
             if self.run("event.update", p).is_some() {
+                // A calendar chosen while editing moves the appointment (all of its series).
+                let mut id = id;
+                let from = self.session.store.event(id).ok().map(|e| e.calendar);
+                if let Some(to) = to.filter(|to| from.is_some_and(|from| from != *to))
+                    && self.run("event.moveToCalendar", json!({ "id": id.0, "calendar": to })).is_some()
+                {
+                    id = self.session.event.unwrap_or(id);
+                }
                 self.send_invitations(id.0);
                 open = false;
             }
