@@ -895,3 +895,52 @@ mod first_sync_of_server_mail {
         assert_eq!((server.listed.len(), batch.folders_left), (3, 0));
     }
 }
+
+#[test]
+fn a_big_folders_flags_vanished_and_new_mail_are_matched_by_uid() {
+    let n: u32 = 3_000;
+    let mut store = Store::new();
+    let inbox = store.folder_by_role(A, FolderRole::Inbox).unwrap();
+    store.folder_mut(inbox).unwrap().remote = Some(RemoteFolder { path: "INBOX".into(), uid_validity: 9 });
+    for uid in 1..=n {
+        let mut m = store.parse_mail(format!("From: a@example.org\r\nSubject: s{uid}\r\n\r\nx").as_bytes(), inbox).unwrap();
+        m.remote = Some(RemoteRef { folder: inbox, uid, seen: false, flagged: false, id: None });
+        store.add_message(m).unwrap();
+    }
+    // The server says: every message is read, the first hundred are gone, and 5 (a UID held) and n + 1 (new) arrive.
+    let flags: Vec<(u32, Vec<String>)> = (101..=n).map(|u| (u, vec!["\\Seen".to_string()])).collect();
+    let new = |uid: u32| NewMessage {
+        uid,
+        flags: Vec::new(),
+        raw: format!("From: b@example.org\r\nSubject: new {uid}\r\n\r\ny").into_bytes(),
+        id: None,
+        arrived: false,
+        partial: false,
+    };
+    let batch = Batch {
+        mailboxes: vec![mailbox("INBOX", &[])],
+        folders: vec![FolderSync {
+            path: "INBOX".into(),
+            uid_validity: 9,
+            reset: false,
+            new: vec![new(5), new(n + 1)],
+            flags,
+            vanished: (1..=100).collect(),
+            remaining: 0,
+            bodies: Vec::new(),
+        }],
+        listed_all: true,
+        ..Batch::default()
+    };
+    let report = apply(&mut store, A, batch);
+    assert_eq!((report.added, report.removed, report.updated), (2, 100, usize::try_from(n - 100).unwrap()), "{report:?}");
+    let held = store.remote_uids(inbox);
+    assert_eq!(held.len(), usize::try_from(n - 100 + 2).unwrap());
+    let five = held.get(&5).and_then(|id| store.message(*id).ok()).map(|m| m.subject.clone());
+    assert_eq!(five.as_deref(), Some("new 5"), "UID 5 was gone and came again as new mail, not matched to the old one");
+    assert!(held.contains_key(&(n + 1)) && held.contains_key(&101));
+    assert!(
+        store.messages_in(inbox).iter().filter(|m| m.remote.as_ref().is_some_and(|r| (101..=n).contains(&r.uid))).all(|m| m.seen),
+        "every held message is read now"
+    );
+}
