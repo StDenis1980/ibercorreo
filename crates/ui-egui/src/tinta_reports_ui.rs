@@ -7,7 +7,7 @@ use egui::{RichText, Ui};
 use serde_json::json;
 
 use crate::App;
-use crate::chrome::{self, Kind, Part};
+use crate::chrome::{self, Kind};
 use crate::i18n::{tf, tl};
 
 pub(crate) const TITLE: &str = "Send error reports automatically?";
@@ -35,22 +35,19 @@ pub(crate) fn first_start(app: &mut App, ctx: &egui::Context) {
     if !asks(app) {
         return;
     }
-    let t = app.tokens;
-    chrome::modal_dialog(ctx, &t, "tinta.errorReports", tl(TITLE), 500.0, None, |ui, part| match part {
-        Part::Body => {
-            ui.label(tl(WHAT));
-            ui.add_space(8.0);
-            ui.label(RichText::new(tl(RIGHTS)).small().color(t.text_weak));
-        }
-        Part::Footer => chrome::footer_right(ui, |ui| {
-            if chrome::button(ui, &t, Kind::Primary, None, YES, true).clicked() {
-                app.run("file.errorReports", json!({"value": true}));
-            }
-            if chrome::button(ui, &t, Kind::Secondary, None, NO, true).clicked() {
-                app.run("file.errorReports", json!({"value": false}));
-            }
-        }),
-    });
+    let card = crate::tinta_consent_card::Card {
+        lang: crate::i18n::current().code(),
+        app: "Tinta Correo",
+        accent: Some(app.tokens.accent),
+        title: tl(TITLE),
+        yes: tl(YES),
+        no: tl(NO),
+        rights: tl(RIGHTS),
+        log: true,
+    };
+    if let Some(answer) = crate::tinta_consent_card::ask(ctx, &card) {
+        app.run("file.errorReports", json!({"value": answer}));
+    }
 }
 
 /// The title bar's Error reports menu.

@@ -30,6 +30,7 @@ mod pictures_ui;
 mod rich_table;
 mod series_ui;
 pub mod theme;
+mod tinta_consent_card;
 pub mod tinta_feedback;
 mod tinta_reports_ui;
 pub mod tinta_share;
