@@ -695,6 +695,28 @@ fn invitations_are_accepted_answered_updated_and_cancelled() {
 }
 
 #[test]
+fn an_invitation_names_what_in_the_calendar_overlaps_it() {
+    let mut s = session();
+    let id = invitation(&s);
+    // The invitation is 14:00–15:00 in the calendar's zone (UTC).
+    assert!(s.invite_info(id).unwrap().conflicts.is_empty(), "an empty calendar overlaps nothing");
+    s.run("event.add", &json!({"summary": "Dentist", "start": "2026-10-23T14:30", "end": "2026-10-23T15:30"})).unwrap();
+    s.run("event.add", &json!({"summary": "Lunch", "start": "2026-10-23T12:00", "end": "2026-10-23T14:00"})).unwrap();
+    s.run("event.add", &json!({"summary": "Day trip", "start": "2026-10-23"})).unwrap();
+    let conflicts = s.invite_info(id).unwrap().conflicts;
+    assert_eq!(conflicts.len(), 1, "touching ends and all-day events do not overlap: {conflicts:?}");
+    assert!(conflicts[0].starts_with("Dentist"), "{conflicts:?}");
+    assert_eq!(s.run("message.read", &json!({"id": id.0})).unwrap()["invite"]["conflicts"].as_array().map(Vec::len), Some(1));
+    // Once accepted, the meeting is not a conflict with itself, and the other still is.
+    s.run("invite.respond", &json!({"id": id.0, "response": "accept", "reply": "none"})).unwrap();
+    assert_eq!(s.invite_info(id).unwrap().conflicts.len(), 1);
+    // A cancellation names none.
+    let cancel = s.store.content(id).unwrap().invite.clone().unwrap().replace("METHOD:REQUEST", "METHOD:CANCEL");
+    s.store.content_mut(id).unwrap().invite = Some(cancel);
+    assert!(s.invite_info(id).unwrap().conflicts.is_empty());
+}
+
+#[test]
 fn declining_removes_the_meeting_and_can_be_edited_first() {
     let mut s = session();
     let id = invitation(&s);

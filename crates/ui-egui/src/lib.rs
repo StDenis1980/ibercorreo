@@ -4430,6 +4430,14 @@ fn invite_banner(ui: &mut Ui, t: &Tokens, info: &ibercorreo_engine::commands::In
         {
             ui.label(RichText::new(tf("You have {status} it", &[("status", answered(status))])).small().color(t.text_weak));
         }
+        if !info.conflicts.is_empty() && matches!(info.method.as_str(), "REQUEST" | "PUBLISH") {
+            // The sign carries the warning colour; the words keep the text colour, which has the contrast small text needs.
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.label(RichText::new("⚠").small().color(t.flag));
+                ui.label(RichText::new(tf("Overlaps with {events}", &[("events", &info.conflicts.join("; "))])).small().color(t.text));
+            });
+        }
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| match info.method.as_str() {
             "REQUEST" | "PUBLISH" => {
