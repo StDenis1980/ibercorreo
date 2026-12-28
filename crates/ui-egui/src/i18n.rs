@@ -223,6 +223,21 @@ pub fn current() -> Language {
     CURRENT.with(Cell::get)
 }
 
+/// Tinta: how dates are written for the current language (and, for English, the region of the
+/// computer): `29.12.2026` in Ukrainian, `29/12/2026` in Spanish.
+pub fn date_style() -> ibercorreo_core::DateStyle {
+    #[cfg(any(test, target_arch = "wasm32"))]
+    let region: Option<String> = None;
+    #[cfg(not(any(test, target_arch = "wasm32")))]
+    let region: Option<String> = {
+        static REGION: LazyLock<Option<String>> = LazyLock::new(|| {
+            sys_locale::get_locales().take(4).find_map(|tag| tag.split(['-', '_', '.']).nth(1).filter(|r| r.len() == 2).map(str::to_string))
+        });
+        REGION.clone()
+    };
+    ibercorreo_core::DateStyle::for_locale(current().code(), region.as_deref())
+}
+
 /// `english` in the current language.
 pub fn tl(english: &str) -> &str {
     tr(current(), english)

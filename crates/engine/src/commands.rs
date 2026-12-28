@@ -1897,10 +1897,10 @@ fn message_detach(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// `m`, which says `body`, quoted under a reply or forward.
-/// The time is the computer's local one, as the list shows it, written `2026-12-28 08:07`.
+/// The time is the computer's local one, written as the language writes dates (`28.12.2026 08:07`).
 fn quote(s: &Session, m: &Message, body: &str) -> String {
     let who = m.from.as_ref().map(ToString::to_string).unwrap_or_default();
-    let when = m.date.map(|d| s.zone().from_utc(d).to_string().replace('T', " ")).unwrap_or_default();
+    let when = m.date.map(|d| s.date_style.date_time(s.zone().from_utc(d))).unwrap_or_default();
     let quoted: String = body.lines().map(|l| format!("> {l}\n")).collect();
     format!("\n\nOn {when}, {who} wrote:\n{quoted}")
 }

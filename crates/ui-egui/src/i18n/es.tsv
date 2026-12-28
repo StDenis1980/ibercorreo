@@ -546,3 +546,12 @@
 	Categorize as	Asignar categoría
 	categorize as {name}	asignar la categoría {name}
 	(none)	(ninguna)
+	dd	dd
+	mm	mm
+	yyyy	aaaa
+	hh:mm	hh:mm
+	Pick a date	Elegir fecha
+	Write it like	Escríbela así:
+	Write the date like {pattern}	Escribe la fecha así: {pattern}
+	Time	Hora
+	Clear	Borrar

@@ -542,3 +542,12 @@
 	Categorize as	Призначити категорію
 	categorize as {name}	призначити категорію {name}
 	(none)	(немає)
+	dd	дд
+	mm	мм
+	yyyy	рррр
+	hh:mm	гг:хв
+	Pick a date	Обрати дату
+	Write it like	Запишіть так:
+	Write the date like {pattern}	Запишіть дату так: {pattern}
+	Time	Час
+	Clear	Очистити

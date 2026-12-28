@@ -18,6 +18,7 @@ mod categories_ui;
 mod chrome;
 mod compose_files_ui;
 mod conversations_ui;
+mod datetime_ui;
 mod delete_ui;
 mod export_ui;
 mod found_ui;
@@ -71,6 +72,8 @@ struct EventForm {
     open: bool,
     summary: String,
     start: String,
+    /// The start the end was last made to follow.
+    start_seen: String,
     end: String,
     location: String,
     /// `repeat` for `event.add`: none, daily, weekdays, weekly, monthly, yearly.
@@ -193,7 +196,7 @@ impl ContactForm {
             phones: c.phones.iter().map(|p| (p.kind.clone(), p.number.clone())).collect(),
             organization: c.organization.clone().unwrap_or_default(),
             title: c.title.clone().unwrap_or_default(),
-            birthday: c.birthday.map(|b| b.to_string()).unwrap_or_default(),
+            birthday: c.birthday.map(|b| i18n::date_style().date(b)).unwrap_or_default(),
             note: c.note.clone(),
             group: c.is_group(),
             book: c.book,
@@ -204,7 +207,7 @@ impl ContactForm {
         let phones: Vec<Value> = self.phones.iter().filter(|(_, n)| !n.trim().is_empty()).map(|(k, n)| json!({ "kind": k, "number": n })).collect();
         let mut p = json!({
             "name": self.name, "email": self.email, "phones": phones, "organization": self.organization,
-            "title": self.title, "birthday": self.birthday, "note": self.note, "book": self.book, "group": self.group,
+            "title": self.title, "birthday": i18n::date_style().parse_to_iso(&self.birthday).filter(|iso| iso.len() == 10).unwrap_or_else(|| self.birthday.clone()), "note": self.note, "book": self.book, "group": self.group,
         });
         if let (Some(id), Some(o)) = (self.id, p.as_object_mut()) {
             o.insert("id".into(), json!(id));
@@ -1471,6 +1474,7 @@ impl App {
 
     pub fn ui(&mut self, ui: &mut Ui) {
         i18n::set_current(i18n::resolve(self.session.store.language.as_deref()));
+        self.session.date_style = i18n::date_style();
         let preference = match self.session.store.appearance.as_deref() {
             Some("light") => egui::ThemePreference::Light,
             Some("dark") => egui::ThemePreference::Dark,
@@ -1788,7 +1792,7 @@ impl App {
                             ui.set_width(ui.available_width());
                             ui.spacing_mut().item_spacing.y = 4.0;
                             ui.label(RichText::new(r["summary"].as_str().unwrap_or("")).strong().color(t.text));
-                            let when = r["start"].as_str().unwrap_or("").replace('T', " ");
+                            let when = datetime_ui::shown(r["start"].as_str().unwrap_or(""));
                             let place = r["location"].as_str().filter(|l| !l.is_empty()).map(|l| format!(" · 📍 {l}")).unwrap_or_default();
                             // When and where, how soon, and the buttons, on one line.
                             ui.horizontal(|ui| {
@@ -3085,7 +3089,7 @@ impl App {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(
-                    RichText::new(m.date.map(|d| self.session.zone().from_utc(d).to_string().replace('T', " ")).unwrap_or_default())
+                    RichText::new(m.date.map(|d| i18n::date_style().date_time(self.session.zone().from_utc(d))).unwrap_or_default())
                         .color(t.text_weak),
                 );
             });
@@ -4058,6 +4062,7 @@ impl App {
         self.event_form = EventForm {
             open: true,
             summary: e.summary.clone(),
+            start_seen: start.clone(),
             start,
             end,
             location: e.location.clone(),
@@ -4188,6 +4193,7 @@ impl App {
         let default_id = reminder_id(&default_reminders);
         let default_label = REMINDERS.iter().find(|(id, _)| *id == default_id).map_or("15 minutes", |(_, label)| *label);
         let editing = self.event_form.editing;
+        let (today, week_start) = (self.session.today(), self.session.store.week_start());
         let title = if editing.is_some() { tl(series_ui::EDIT_TITLE) } else { tl("New Appointment") };
         chrome::dialog(ui.ctx(), &t, "new-appointment", title, 520.0, &mut open, |ui, part| {
             use chrome::{Kind, Part, form_row};
@@ -4201,16 +4207,28 @@ impl App {
                 return;
             }
             let f = &mut self.event_form;
-            for (label, field, hint) in [
-                ("Title", &mut f.summary, ""),
-                ("Start", &mut f.start, "2026-10-22T09:00 or 2026-10-22"),
-                ("End", &mut f.end, "optional"),
-                ("Location", &mut f.location, ""),
-            ] {
-                form_row(ui, &t, label, None, |ui| {
-                    theme::field(ui, egui::TextEdit::singleline(field).hint_text(tl(hint)).desired_width(f32::INFINITY));
-                });
+            form_row(ui, &t, "Title", None, |ui| {
+                theme::field(ui, egui::TextEdit::singleline(&mut f.summary).desired_width(f32::INFINITY));
+            });
+            // Tinta: dates are typed as the language writes them, or picked; the end moves with the start.
+            if f.start_seen.is_empty() {
+                f.start_seen = f.start.clone();
             }
+            let when = (today, week_start);
+            form_row(ui, &t, "Start", None, |ui| {
+                datetime_ui::field(ui, &t, egui::Id::new("event-start"), &mut f.start, when, false);
+            });
+            // Once the start is settled (not while it is being typed), the end follows it.
+            if f.start != f.start_seen && !datetime_ui::is_editing(ui.ctx(), egui::Id::new("event-start")) {
+                f.end = datetime_ui::moved_end(&f.start_seen, &f.start, &f.end);
+                f.start_seen = f.start.clone();
+            }
+            form_row(ui, &t, "End", None, |ui| {
+                datetime_ui::field(ui, &t, egui::Id::new("event-end"), &mut f.end, when, true);
+            });
+            form_row(ui, &t, "Location", None, |ui| {
+                theme::field(ui, egui::TextEdit::singleline(&mut f.location).desired_width(f32::INFINITY));
+            });
             form_row(ui, &t, "Attendees", None, |ui| {
                 theme::field(
                     ui,
@@ -4278,6 +4296,11 @@ impl App {
         });
         if cancel {
             open = false;
+        }
+        // A date typed in a form that is not a date waits for the person to fix it.
+        if save && (datetime_ui::is_bad(ui.ctx(), egui::Id::new("event-start")) || datetime_ui::is_bad(ui.ctx(), egui::Id::new("event-end"))) {
+            self.session.status = tf("Write the date like {pattern}", &[("pattern", &datetime_ui::hint(true))]);
+            save = false;
         }
         if save && let Some((id, day, series)) = editing {
             let f = &self.event_form;
@@ -4554,7 +4577,7 @@ impl App {
         ui.add_space(10.0);
         form_row(ui, &t, "Organization", None, |ui| theme::field(ui, line(&mut f.organization, "")));
         form_row(ui, &t, "Job title", None, |ui| theme::field(ui, line(&mut f.title, "")));
-        form_row(ui, &t, "Birthday", None, |ui| theme::field(ui, line(&mut f.birthday, "YYYY-MM-DD")));
+        form_row(ui, &t, "Birthday", None, |ui| theme::field(ui, line(&mut f.birthday, &datetime_ui::hint(false))));
         ui.add_space(10.0);
         ui.label(RichText::new(tl("Notes")).color(t.text_weak));
         theme::field(ui, egui::TextEdit::multiline(&mut f.note).desired_rows(3).desired_width(f32::INFINITY));
@@ -4719,7 +4742,7 @@ fn short_when(dt: ibercorreo_core::DateTime, today: Date) -> String {
         }
         format!("{} {}", day_num(dt.date), month_abbr(dt.date.month()))
     } else {
-        dt.date.to_string()
+        i18n::date_style().date(dt.date)
     }
 }
 

@@ -107,6 +107,9 @@ pub struct Session {
     /// Day, work week, week or month.
     pub calendar_mode: CalendarMode,
     pub search: String,
+    /// Tinta: how dates are written in what the engine composes (a reply's quote line); the front
+    /// end sets it from the language. Default: `2026-12-29`.
+    pub date_style: ibercorreo_core::DateStyle,
     /// Where `search` looks.
     pub search_scope: SearchScope,
     /// Set by commands that change the store; cleared by `file.save`.
@@ -155,6 +158,7 @@ impl Session {
             day: today,
             calendar_mode: CalendarMode::Month,
             search: String::new(),
+            date_style: ibercorreo_core::DateStyle::ISO,
             search_scope: SearchScope::All,
             dirty: false,
             status: String::new(),
