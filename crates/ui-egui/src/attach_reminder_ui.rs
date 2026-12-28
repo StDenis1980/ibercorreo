@@ -27,8 +27,16 @@ fn pending_id() -> Id {
 }
 
 /// Send was pressed on draft `id`, which promises a file it has not: ask.
-pub(crate) fn ask(ctx: &Context, id: u64) {
-    ctx.data_mut(|d| d.insert_temp(pending_id(), id));
+pub(crate) fn ask(ctx: &Context, id: u64, at: Option<String>) {
+    ctx.data_mut(|d| {
+        d.insert_temp(pending_id(), id);
+        d.insert_temp(at_id(), at);
+    });
+}
+
+/// The time the letter was to go (Send later), kept while the question is open.
+fn at_id() -> Id {
+    Id::new("tinta-attach-reminder-at")
 }
 
 /// The draft waiting for an answer, if any.
@@ -86,7 +94,8 @@ impl App {
         match answer {
             Answer::Attach => self.attach_wanted = Some(MessageId(id)),
             Answer::Send => {
-                self.run("message.send", json!({ "id": id }));
+                let at = ctx.data(|d| d.get_temp::<Option<String>>(at_id())).flatten();
+                self.run("message.send", json!({ "id": id, "at": at }));
             }
             Answer::Back => {}
         }
@@ -114,7 +123,7 @@ mod tests {
     fn the_draft_waits_for_the_answer() {
         let ctx = Context::default();
         assert_eq!(pending(&ctx), None);
-        ask(&ctx, 42);
+        ask(&ctx, 42, None);
         assert_eq!(pending(&ctx), Some(42));
         clear(&ctx);
         assert_eq!(pending(&ctx), None);

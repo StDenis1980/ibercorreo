@@ -30,6 +30,7 @@ mod link_ui;
 mod partial_ui;
 mod pictures_ui;
 mod rich_table;
+mod send_later_ui;
 mod series_ui;
 pub mod theme;
 mod tinta_consent_card;
@@ -1522,6 +1523,7 @@ impl App {
         self.series_window(ui);
         self.link_window(ui);
         self.attach_reminder_window(ui);
+        self.send_later_window(ui);
         self.keys_window(ui.ctx());
         self.categories_window(ui);
         tinta_reports_ui::first_start(self, ui.ctx());
@@ -2917,13 +2919,20 @@ impl App {
                 let Ok(m) = self.session.store.message(id) else { continue };
                 let selected = self.session.message == Some(id);
                 let role = self.session.store.folder(m.folder).map(|f| f.role).ok();
-                let who = if matches!(role, Some(FolderRole::Sent | FolderRole::Drafts)) {
+                let who = if matches!(role, Some(FolderRole::Sent | FolderRole::Drafts | FolderRole::Outbox)) {
                     m.to.first().map(|a| tf("To: {names}", &[("names", a.display())])).unwrap_or_else(|| tl("(no recipients)").into())
                 } else {
                     m.from.as_ref().map(|a| a.display().to_string()).unwrap_or_else(|| tl("(unknown sender)").into())
                 };
                 let subject = if m.subject.is_empty() { tl("(no subject)").to_string() } else { m.subject.clone() };
-                let when = m.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default();
+                let when = match self.session.schedule_of(m) {
+                    // A letter with a send time shows it (or that it was not sent) instead of when it was queued.
+                    Some(ibercorreo_engine::commands::Schedule::Missed(_)) => tl("Not sent").to_string(),
+                    Some(ibercorreo_engine::commands::Schedule::Waiting(at) | ibercorreo_engine::commands::Schedule::Due(at)) => {
+                        i18n::date_style().date_time(self.session.zone().from_utc(at))
+                    }
+                    None => m.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default(),
+                };
                 let (seen, flagged, attachment, preview) = (m.seen, m.flagged, !m.attachments.is_empty(), m.preview(80));
                 let m_folder = m.folder;
                 let sender = m.from.as_ref().map(|a| a.email.clone());
@@ -3066,6 +3075,9 @@ impl App {
             self.content = Some((id, self.session.store.content(id).map_err(|e| e.to_string())));
         }
         let content = self.content.as_ref().map(|(_, c)| c.clone());
+        if let Some(id) = self.session.message {
+            self.schedule_strip(ui, id);
+        }
         // Borrowed, not cloned: an HTML body can be megabytes, and this runs every frame.
         let Some(m) = self.session.message.and_then(|id| self.session.store.message(id).ok()) else {
             // Centred, not justified: a justified label spreads its letters apart.
@@ -3266,12 +3278,14 @@ impl App {
         }
         let Some(d) = self.draft.as_mut() else { return };
         let mut send = false;
+        let mut later = false;
         let mut discard = false;
         let mut attach = false;
         let mut paste = false;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             send = chrome::button(ui, &t, chrome::Kind::Primary, Some(Icon::Sent), "Send", true).clicked();
+            later = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Calendar), send_later_ui::TITLE, true).clicked();
             attach = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Clip), compose_files_ui::ATTACH, true)
                 .on_hover_text(tl(compose_files_ui::ATTACH_TIP))
                 .clicked();
@@ -3360,6 +3374,8 @@ impl App {
         }
         if send {
             self.send_draft(ui.ctx(), id);
+        } else if later {
+            self.ask_send_later(&ui.ctx().clone(), id, false);
         } else if discard {
             self.run("message.delete", json!({ "id": id }));
         }
@@ -3367,11 +3383,16 @@ impl App {
 
     /// Send draft `id`; words promising a file with none attached ask first, as in Outlook (Tinta).
     fn send_draft(&mut self, ctx: &egui::Context, id: u64) {
+        self.send_draft_at(ctx, id, None);
+    }
+
+    /// [`Self::send_draft`], at a local time (`YYYY-MM-DDTHH:MM`) when there is one.
+    fn send_draft_at(&mut self, ctx: &egui::Context, id: u64, at: Option<String>) {
         let body = self.draft.as_ref().map(|d| d.body.as_str()).unwrap_or_default();
         if self.session.store.message(MessageId(id)).is_ok_and(|m| ibercorreo_engine::attach_reminder::forgot_attachment(m, body)) {
-            attach_reminder_ui::ask(ctx, id);
+            attach_reminder_ui::ask(ctx, id, at);
         } else {
-            self.run("message.send", json!({ "id": id }));
+            self.run("message.send", json!({ "id": id, "at": at }));
         }
     }
 
@@ -4216,7 +4237,7 @@ impl App {
             }
             let when = (today, week_start);
             form_row(ui, &t, "Start", None, |ui| {
-                datetime_ui::field(ui, &t, egui::Id::new("event-start"), &mut f.start, when, false);
+                datetime_ui::field(ui, &t, egui::Id::new("event-start"), &mut f.start, when, false, true);
             });
             // Once the start is settled (not while it is being typed), the end follows it.
             if f.start != f.start_seen && !datetime_ui::is_editing(ui.ctx(), egui::Id::new("event-start")) {
@@ -4224,7 +4245,7 @@ impl App {
                 f.start_seen = f.start.clone();
             }
             form_row(ui, &t, "End", None, |ui| {
-                datetime_ui::field(ui, &t, egui::Id::new("event-end"), &mut f.end, when, true);
+                datetime_ui::field(ui, &t, egui::Id::new("event-end"), &mut f.end, when, true, true);
             });
             form_row(ui, &t, "Location", None, |ui| {
                 theme::field(ui, egui::TextEdit::singleline(&mut f.location).desired_width(f32::INFINITY));

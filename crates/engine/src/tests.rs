@@ -2377,3 +2377,53 @@ fn searches_are_remembered_newest_first_and_can_be_saved() {
     assert!(s.run("search.history", &json!({})).unwrap()["saved"].as_array().unwrap().is_empty());
     assert!(!s.can_undo(), "no undo step for a list of searches");
 }
+
+#[test]
+fn a_letter_with_a_time_waits_and_one_that_missed_it_is_not_sent_silently() {
+    use ibercorreo_core::DateTime;
+    let mut s = session();
+    let day = s.today();
+    let at = |h, m| DateTime::new(day, h, m, 0).unwrap();
+    s.set_now(at(9, 0));
+    let compose = |s: &mut Session| {
+        s.run("message.compose", &json!({"to": "ana@example.org", "subject": "later", "body": "Hi"})).unwrap()["id"].as_u64().unwrap()
+    };
+    let id = compose(&mut s);
+    let past = format!("{day}T08:00");
+    assert!(s.run("message.send", &json!({"id": id, "at": past})).is_err(), "a time that has passed is refused");
+    s.run("message.send", &json!({"id": id, "at": format!("{day}T11:00")})).unwrap();
+    assert!(s.outbox(AccountId(0)).is_empty(), "it waits for its time");
+    assert!(!s.sync_requested);
+    let m = s.store.message(MessageId(id)).unwrap();
+    assert!(matches!(s.schedule_of(m), Some(commands::Schedule::Waiting(_))));
+
+    // The time comes while the program is open: a sync is asked for and the letter goes with it.
+    s.set_now(at(10, 59));
+    assert!(!s.sync_requested);
+    s.set_now(at(11, 0));
+    assert!(s.sync_requested);
+    assert_eq!(s.outbox(AccountId(0)).len(), 1);
+
+    // Another letter whose time passed before the program was opened again: it stays.
+    let id2 = compose(&mut s);
+    s.run("message.send", &json!({"id": id2, "at": format!("{day}T12:00")})).unwrap();
+    s.sync_requested = false;
+    s.opened_at_for_test(at(13, 0));
+    s.set_now(at(13, 0));
+    let m = s.store.message(MessageId(id2)).unwrap();
+    assert!(matches!(s.schedule_of(m), Some(commands::Schedule::Missed(_))));
+    assert!(!s.sync_requested, "a missed letter does not start a sync");
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id2)));
+    assert_eq!(s.run("message.read", &json!({"id": id2})).unwrap()["schedule"]["state"], "missed");
+    // The person chooses: another time, now, or not at all.
+    s.run("message.reschedule", &json!({"id": id2, "at": format!("{day}T15:00")})).unwrap();
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id2)));
+    s.run("message.reschedule", &json!({"id": id2})).unwrap();
+    assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id2)));
+    assert!(s.run("message.cancelSend", &json!({"id": id2})).is_err(), "already queued for the next sync");
+    let id3 = compose(&mut s);
+    s.run("message.send", &json!({"id": id3, "at": format!("{day}T16:00")})).unwrap();
+    s.run("message.cancelSend", &json!({"id": id3})).unwrap();
+    let drafts = s.store.folder_by_role(AccountId(0), FolderRole::Drafts).unwrap();
+    assert_eq!(s.store.message(MessageId(id3)).unwrap().folder, drafts);
+}

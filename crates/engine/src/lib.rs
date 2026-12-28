@@ -134,6 +134,9 @@ pub struct Session {
     /// The current time in UTC, set by the front end (the engine never reads the clock, so it runs
     /// the same in tests, scripts and wasm).
     now: DateTime,
+    /// The first time the front end set (UTC): when this run began. A letter whose send time is
+    /// before it passed while the program was closed.
+    opened_at: Option<DateTime>,
     /// The computer's zone, set by the front end (UTC until it does).
     system_zone: Zone,
     /// The zone times are shown in: the store's choice, else the computer's. Kept in step with
@@ -169,6 +172,7 @@ impl Session {
             bodies_wanted: std::collections::HashSet::new(),
             transfer_raw: std::collections::HashMap::new(),
             now: DateTime::midnight(today),
+            opened_at: None,
             system_zone: Zone::utc(),
             zone: Zone::utc(),
             undo: Vec::new(),
@@ -329,7 +333,46 @@ impl Session {
 
     /// Set the clock (UTC). Front ends call this before running commands.
     pub fn set_now(&mut self, now: DateTime) {
+        let before = self.now;
+        let first = self.opened_at.is_none();
+        if first {
+            self.opened_at = Some(now);
+        }
         self.now = now;
+        // Once a minute: a letter whose time has just come is sent now, not at the next timer.
+        if !first && (before.date != now.date || before.minute_of_day() != now.minute_of_day()) && self.letters_came_due(before, now) {
+            self.sync_requested = true;
+            self.status = "The time of a letter has come: sending it".into();
+        }
+    }
+
+    /// Tests: pretend this run began at `t`.
+    #[cfg(test)]
+    pub(crate) fn opened_at_for_test(&mut self, t: DateTime) {
+        self.opened_at = Some(t);
+    }
+
+    /// Where a letter in the Outbox stands against its send time: `None` for one that is not
+    /// scheduled (it goes at the next sync).
+    pub fn schedule_of(&self, m: &Message) -> Option<commands::Schedule> {
+        let at = m.send_at?;
+        let opened = self.opened_at.unwrap_or(self.now);
+        Some(if at <= opened {
+            commands::Schedule::Missed(at)
+        } else if at <= self.now {
+            commands::Schedule::Due(at)
+        } else {
+            commands::Schedule::Waiting(at)
+        })
+    }
+
+    fn letters_came_due(&self, before: DateTime, now: DateTime) -> bool {
+        self.store
+            .accounts
+            .iter()
+            .filter_map(|a| self.store.folder_by_role(a.id, FolderRole::Outbox).ok())
+            .flat_map(|f| self.store.messages_in(f))
+            .any(|m| m.send_at.is_some_and(|at| at > before && at <= now && Some(at) > self.opened_at))
     }
 
     /// Tinta: every account's Inbox, in the order of the accounts.
@@ -624,6 +667,10 @@ impl Session {
         let Ok(outbox) = self.store.folder_by_role(account, FolderRole::Outbox) else { return Vec::new() };
         let mut out = Vec::new();
         for m in self.store.messages_in(outbox) {
+            // Waiting for its time, or its time passed while the program was closed: it stays.
+            if matches!(self.schedule_of(m), Some(commands::Schedule::Waiting(_) | commands::Schedule::Missed(_))) {
+                continue;
+            }
             let Ok(raw) = commands::render(self, m.id) else { continue };
             let from = m.from.clone().unwrap_or_else(|| commands::the_user(self, account)).email;
             let to = m.to.iter().chain(&m.cc).chain(&m.bcc).map(|a| a.email.clone()).collect();
@@ -655,6 +702,11 @@ impl Session {
                     drafts.and_then(|to| self.store.move_message(r.id, to)).map(drop)
                 }
             };
+            if !matches!(r.outcome, Outcome::Later(_))
+                && let Ok(m) = self.store.message_mut(r.id)
+            {
+                m.send_at = None;
+            }
             match (&r.outcome, outcome) {
                 (Outcome::Sent { .. }, Ok(())) => {
                     sent = sent.saturating_add(1);

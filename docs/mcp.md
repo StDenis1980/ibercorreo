@@ -189,3 +189,11 @@ should mark every `read_message` and `search_messages` result.
 - 2026-11-24 — `add_sender_to_contacts` and `suggest_addresses`.
 - 2026-11-24 — `update_event`; `move_event` moves one occurrence of a series or the whole series.
 - 2026-11-24 — `list_birthdays`.
+
+## Send later
+
+`message.send` takes `at` (a local time in the future): the letter waits in the Outbox with its time and is sent
+only while the Tinta Correo window is open. If the time passes while the program is closed the letter is not
+sent: it stays in the Outbox as missed (`message.read` gives `schedule.state` `waiting`, `due` or `missed`) until
+`message.reschedule` (without `at`: send now; with `at`: another time) or `message.cancelSend` (back to Drafts).
+`message.reschedule` sends, so a server started without `--allow-send` refuses it too.

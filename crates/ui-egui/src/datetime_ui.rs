@@ -55,9 +55,9 @@ pub(crate) fn is_bad(ctx: &egui::Context, id: Id) -> bool {
     ctx.data(|d| d.get_temp::<Typed>(id)).is_some_and(|t| t.bad)
 }
 
-/// A date (and time) field editing `iso`; `optional` lets it be empty. Returns whether `iso`
+/// A date (and time) field editing `iso`; `optional` lets it be empty; `all_day` offers a day without a time. Returns whether `iso`
 /// changed.
-pub(crate) fn field(ui: &mut Ui, t: &Tokens, id: Id, iso: &mut String, (today, week_start): (Date, u8), optional: bool) -> bool {
+pub(crate) fn field(ui: &mut Ui, t: &Tokens, id: Id, iso: &mut String, (today, week_start): (Date, u8), optional: bool, all_day: bool) -> bool {
     let mut st: Typed = ui.data(|d| d.get_temp(id)).unwrap_or_default();
     // Something else changed the value (the end moved with the start): show it.
     if st.iso != *iso {
@@ -100,7 +100,7 @@ pub(crate) fn field(ui: &mut Ui, t: &Tokens, id: Id, iso: &mut String, (today, w
             if st.open {
                 let area = egui::Area::new(popup_id).order(Order::Foreground).fixed_pos(button.rect.right_bottom() + vec2(-250.0, 4.0));
                 let inner = area.show(ui.ctx(), |ui| {
-                    egui::Frame::popup(ui.style()).show(ui, |ui| picker(ui, t, &mut st, iso, (today, week_start), optional, &mut changed))
+                    egui::Frame::popup(ui.style()).show(ui, |ui| picker(ui, t, &mut st, iso, (today, week_start), (optional, all_day), &mut changed))
                 });
                 let pressed_outside = ui.input(|i| i.pointer.any_pressed()) && !inner.response.contains_pointer() && !button.contains_pointer();
                 if pressed_outside || ui.input(|i| i.key_pressed(Key::Escape)) {
@@ -120,7 +120,15 @@ pub(crate) fn field(ui: &mut Ui, t: &Tokens, id: Id, iso: &mut String, (today, w
 }
 
 /// The small calendar and the time list.
-fn picker(ui: &mut Ui, t: &Tokens, st: &mut Typed, iso: &mut String, (today, week_start): (Date, u8), optional: bool, changed: &mut bool) {
+fn picker(
+    ui: &mut Ui,
+    t: &Tokens,
+    st: &mut Typed,
+    iso: &mut String,
+    (today, week_start): (Date, u8),
+    (optional, all_day_ok): (bool, bool),
+    changed: &mut bool,
+) {
     let current = date_style().parse(iso);
     let month = st.month.unwrap_or(today).first_of_month();
     ui.set_width(260.0);
@@ -210,7 +218,7 @@ fn picker(ui: &mut Ui, t: &Tokens, st: &mut Typed, iso: &mut String, (today, wee
             });
             st.time_open = list.inner.is_some();
         });
-        if let Some((d, _)) = current {
+        if let Some((d, _)) = current.filter(|_| all_day_ok) {
             let mut whole = all_day;
             if ui.checkbox(&mut whole, tl("All day")).changed() {
                 *iso = if whole { d.to_string() } else { format!("{d}T09:00") };

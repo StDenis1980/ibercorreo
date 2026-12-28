@@ -348,9 +348,27 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Send",
         group: "Message/Send",
         shortcut: Some("Ctrl+Enter"),
-        params: "id?: number — a draft; queued in Outbox and sent at the next Send/Receive\ncontentHash?: string — the draft's `contentHash` as message.read gave it: when given, a draft changed since then (recipients, subject, text, attachments) is not sent",
+        params: "id?: number — a draft; queued in Outbox and sent at the next Send/Receive\nat?: string — send it later: a local time in the future, `YYYY-MM-DDTHH:MM` or the person's own form. The letter waits in the Outbox, shown with its time, and goes out only while Tinta Correo is open; if the time passes while it is closed the letter is NOT sent: it stays in the Outbox as missed until message.reschedule (send now or another time) or message.cancelSend\ncontentHash?: string — the draft's `contentHash` as message.read gave it: when given, a draft changed since then (recipients, subject, text, attachments) is not sent",
         edits: true,
         run: message_send,
+    },
+    CommandSpec {
+        id: "message.reschedule",
+        label: "Change send time",
+        group: "Message/Send",
+        shortcut: None,
+        params: "id: number — a letter in the Outbox that waits for its time, or whose time passed while Tinta Correo was closed\nat?: string — the new time, local, `YYYY-MM-DDTHH:MM` or the person's own form, in the future. Without it the letter is sent at the next sync",
+        edits: true,
+        run: message_reschedule,
+    },
+    CommandSpec {
+        id: "message.cancelSend",
+        label: "Cancel scheduled send",
+        group: "Message/Send",
+        shortcut: None,
+        params: "id: number — a letter in the Outbox that waits for its time (or missed it): it goes back to Drafts, not sent",
+        edits: true,
+        run: message_cancel_send,
     },
     CommandSpec {
         id: "message.read",
@@ -1380,6 +1398,7 @@ fn summary(m: &Message) -> Value {
         "date": m.date.map(|d| format!("{d}Z")),
         "seen": m.seen,
         "flagged": m.flagged,
+        "sendAt": m.send_at.map(|d| format!("{d}Z")),
         "categories": m.categories,
         "partial": m.partial,
         "attachments": m.attachments.len(),
@@ -2040,14 +2059,85 @@ fn message_send(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // Fails on no recipients; proves the message can be written before it leaves Drafts.
     render(s, id)?;
+    let later = send_time(s, p)?;
     let outbox = s.store.folder_by_role(account, FolderRole::Outbox)?;
     s.store.message_mut(id)?.date = Some(s.now());
+    s.store.message_mut(id)?.send_at = later;
     s.store.move_message(id, outbox)?;
     s.fix_selection();
+    if let Some(at) = later {
+        s.status = tf_status("Scheduled: it is sent at {time}, while Tinta Correo is open", s.zone().from_utc(at), &s.date_style);
+        return Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true, "sendAt": format!("{at}Z") }));
+    }
     // The window starts a Send/Receive for it now, or right after the one running.
     s.sync_requested = true;
     s.status = "Queued in Outbox: it is sent at the next sync".into();
     Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true }))
+}
+
+/// The status line for a letter with a time: `template` holds `{time}`.
+fn tf_status(template: &str, local: ibercorreo_core::DateTime, style: &ibercorreo_core::DateStyle) -> String {
+    template.replace("{time}", &style.date_time(local))
+}
+
+/// Where a scheduled letter stands (see [`Session::schedule_of`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Schedule {
+    /// Its time (UTC) has not come.
+    Waiting(ibercorreo_core::DateTime),
+    /// Its time came while the program was open: it goes at this sync.
+    Due(ibercorreo_core::DateTime),
+    /// Its time passed while the program was closed: it is not sent unless the person says so.
+    Missed(ibercorreo_core::DateTime),
+}
+
+/// The `at` parameter: a local time in the future, as UTC. `None` when absent.
+fn send_time(s: &Session, p: &Value) -> Result<Option<ibercorreo_core::DateTime>> {
+    let Some(text) = str_param(p, "at")? else { return Ok(None) };
+    let Some((date, Some((h, m)))) = s.date_style.parse(text) else {
+        return Err(Error::invalid("at", "write the date and the time, like 2026-12-29T16:00"));
+    };
+    let utc = s.zone().to_utc(ibercorreo_core::DateTime::new(date, h, m, 0)?);
+    if utc <= s.now() {
+        return Err(Error::invalid("at", "that time has passed: choose a later one"));
+    }
+    Ok(Some(utc))
+}
+
+fn waiting_letter(s: &Session, p: &Value) -> Result<MessageId> {
+    let id = target_message(s, p)?;
+    let m = s.store.message(id)?;
+    let in_outbox = s.store.folder(m.folder)?.role == FolderRole::Outbox;
+    if !in_outbox || !matches!(s.schedule_of(m), Some(Schedule::Waiting(_) | Schedule::Missed(_))) {
+        return Err(Error::invalid(
+            "message",
+            "only a letter in the Outbox that waits for its time can be changed; the others are sent at the next sync",
+        ));
+    }
+    Ok(id)
+}
+
+fn message_reschedule(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = waiting_letter(s, p)?;
+    let later = send_time(s, p)?;
+    s.store.message_mut(id)?.send_at = later;
+    if let Some(at) = later {
+        s.status = tf_status("Scheduled: it is sent at {time}, while Tinta Correo is open", s.zone().from_utc(at), &s.date_style);
+        return Ok(json!({ "id": id.0, "sendAt": format!("{at}Z") }));
+    }
+    s.sync_requested = true;
+    s.status = "Queued in Outbox: it is sent at the next sync".into();
+    Ok(json!({ "id": id.0, "queued": true }))
+}
+
+fn message_cancel_send(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = waiting_letter(s, p)?;
+    let drafts = s.store.folder_by_role(account_of_message(s, id)?, FolderRole::Drafts)?;
+    s.store.message_mut(id)?.send_at = None;
+    s.store.move_message(id, drafts)?;
+    s.fix_selection();
+    s.status = "Not sent: the letter is back in Drafts".into();
+    Ok(json!({ "id": id.0, "folder": drafts.0 }))
 }
 
 fn message_read(s: &mut Session, p: &Value) -> Result<Value> {
@@ -2065,6 +2155,14 @@ fn message_read(s: &mut Session, p: &Value) -> Result<Value> {
         o.insert("attachmentList".into(), json!(m.attachments.iter().enumerate().map(|(i, a)| attachment_json(i, a)).collect::<Vec<_>>()));
         o.insert("account".into(), json!(s.store.account_of(m.folder)?.0));
         o.insert("contentHash".into(), json!(content_hash(s, id)?));
+        if let Some(sc) = s.schedule_of(m) {
+            let (state, at) = match sc {
+                Schedule::Waiting(at) => ("waiting", at),
+                Schedule::Due(at) => ("due", at),
+                Schedule::Missed(at) => ("missed", at),
+            };
+            o.insert("schedule".into(), json!({ "state": state, "at": format!("{at}Z") }));
+        }
         if s.store.folder(m.folder).is_ok_and(|f| f.role == FolderRole::Drafts) {
             o.insert("forgotAttachment".into(), json!(crate::attach_reminder::forgot_attachment(m, &content.body)));
         }

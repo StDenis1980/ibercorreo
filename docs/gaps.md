@@ -290,3 +290,4 @@ Status: 2026-11-24 · Pick from the top.
 - 2026-11-24 — gap 10: all-day events and month chips drag.
 
 - Dates follow the person's region (`DateStyle`): event start/end have a text box in that form (ISO still accepted), a small calendar and a time list, the end follows the start, whole-day events take no time. Birthday, reminder, reading pane and the reply quote line use the same form. Not done: search `after:`/`before:` stay ISO.
+- Send later: `message.send` with `at`, Outbox shows the time, change/send now/back to Drafts; a time that passes while the program is closed is never sent silently (shown as not sent until the person chooses). Not done: sending while the program is closed (no background service).

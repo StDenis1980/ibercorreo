@@ -551,3 +551,13 @@
 	Write the date like {pattern}	Запишіть дату так: {pattern}
 	Time	Час
 	Clear	Очистити
+	Send later	Надіслати пізніше
+	Change send time	Змінити час надсилання
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Лист чекає в «Вихідних» і піде в цей час, поки Tinta Correo відкрита.
+	Choose a time that has not passed.	Оберіть час, який ще не минув.
+	Change time	Змінити час
+	Send now	Надіслати зараз
+	Back to Drafts	Назад у чернетки
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Заплановано: піде {time}, поки Tinta Correo відкрита.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Не надіслано: його час ({time}) минув, поки Tinta Correo була закрита. Надішліть зараз, оберіть інший час або поверніть у чернетки.
+	Not sent	Не надіслано
