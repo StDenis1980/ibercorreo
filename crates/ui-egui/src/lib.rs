@@ -3246,13 +3246,18 @@ impl App {
         ui.add_space(8.0);
         let plain = self.session.plain_text;
         let pictures = Pictures { images: &self.inline_images, message: m.id, requests: &mut self.attachment_requests };
-        self.body.show(ui, egui::Id::new(("message-text", m.id.0, plain)), |body, ui| match (&content, rich) {
-            (_, Some(rich)) if !plain => rich_body(ui, &t, rich, body, pictures),
-            (Some(Ok(c)), _) => plain_body(ui, &t, &c.body, body),
-            (Some(Err(e)), _) => {
-                ui.label(RichText::new(tl("The text of this message could not be read.")).color(t.text_weak)).on_hover_text(e);
+        let found = ibercorreo_engine::found_words(&self.search);
+        let (mark_tint, mark_line) = (t.accent.gamma_multiply(0.28), t.accent);
+        self.body.show(ui, egui::Id::new(("message-text", m.id.0, plain)), |body, ui| {
+            body.mark_found(found, mark_tint, mark_line);
+            match (&content, rich) {
+                (_, Some(rich)) if !plain => rich_body(ui, &t, rich, body, pictures),
+                (Some(Ok(c)), _) => plain_body(ui, &t, &c.body, body),
+                (Some(Err(e)), _) => {
+                    ui.label(RichText::new(tl("The text of this message could not be read.")).color(t.text_weak)).on_hover_text(e);
+                }
+                (None, _) => {}
             }
-            (None, _) => {}
         });
         if toggle_plain {
             self.run("view.plainText", json!({}));

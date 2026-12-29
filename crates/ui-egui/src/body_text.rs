@@ -52,6 +52,10 @@ pub(crate) struct BodyText {
     marker: Option<String>,
     /// How far the pane is scrolled.
     offset: f32,
+    /// The words a search found, marked wherever they show (see [`crate::found_ui`]), with the
+    /// tint and the underline colour.
+    found: Vec<String>,
+    mark: (Color32, Color32),
 }
 
 impl BodyText {
@@ -178,6 +182,16 @@ impl BodyText {
                     paint_text_selection(&mut shown, ui.visuals(), &CCursorRange::two(CCursor::new(start), CCursor::new(end)), None);
                 }
             }
+            if !self.found.is_empty() {
+                crate::found_ui::paint_wrapped(
+                    ui.painter(),
+                    pos,
+                    &galley,
+                    &ibercorreo_engine::found_marks(galley.text(), &self.found),
+                    self.mark.0,
+                    self.mark.1,
+                );
+            }
             ui.painter().galley(pos, shown, color);
         }
         if response.hovered() {
@@ -187,6 +201,12 @@ impl BodyText {
         let marker = self.marker.take();
         self.pieces.push(Piece { galley, at: pos - self.origin, before, marker });
         response
+    }
+
+    /// Mark `words` (what the search found) in the text added from now on.
+    pub(crate) fn mark_found(&mut self, words: Vec<String>, tint: Color32, line: Color32) {
+        self.found = words;
+        self.mark = (tint, line);
     }
 
     /// The next piece has this beside it (a bullet, a number), copied with it.
