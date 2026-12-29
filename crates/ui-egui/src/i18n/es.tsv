@@ -567,3 +567,14 @@
 	Not sent	No enviado
 	On {when}, {who} wrote:	El {when}, {who} escribió:
 	The time of a letter has come: sending it	Ha llegado la hora de un mensaje: se envía
+	Remind me	Recordármelo
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo te recordará este mensaje a esta hora, mientras esté abierta.
+	In 1 hour	En 1 hora
+	Tomorrow morning	Mañana por la mañana
+	In a week	En una semana
+	Choose a date…	Elegir fecha…
+	Clear reminder	Quitar recordatorio
+	Reminder set for {time}	Recordatorio puesto para el {time}
+	Reminder cleared	Recordatorio quitado
+	Reminder about this message: {time}	Recordatorio de este mensaje: {time}
+	Message reminders	Recordatorios de mensajes

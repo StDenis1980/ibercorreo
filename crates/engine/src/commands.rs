@@ -353,6 +353,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: message_send,
     },
     CommandSpec {
+        id: "message.remind",
+        label: "Remind me about this message",
+        group: "Message/Actions",
+        shortcut: None,
+        params: "id?: number — default: the open message\nat?: string — local time in the future, `YYYY-MM-DDTHH:MM` or the person's own form\nminutes?: number — from now, at most a year (instead of `at`)\nWithout `at` and `minutes` the reminder is cleared. Due reminders are listed by message.remindDue",
+        edits: true,
+        run: message_remind,
+    },
+    CommandSpec {
+        id: "message.remindDue",
+        label: "Messages to remind about",
+        group: "View/Window",
+        shortcut: None,
+        params: "",
+        edits: false,
+        run: message_remind_due,
+    },
+    CommandSpec {
         id: "message.reschedule",
         label: "Change send time",
         group: "Message/Send",
@@ -1399,6 +1417,7 @@ fn summary(m: &Message) -> Value {
         "seen": m.seen,
         "flagged": m.flagged,
         "sendAt": m.send_at.map(|d| format!("{d}Z")),
+        "remindAt": m.remind_at.map(|d| format!("{d}Z")),
         "categories": m.categories,
         "partial": m.partial,
         "attachments": m.attachments.len(),
@@ -2118,6 +2137,47 @@ fn waiting_letter(s: &Session, p: &Value) -> Result<MessageId> {
         ));
     }
     Ok(id)
+}
+
+fn message_remind(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = target_message(s, p)?;
+    let at = match (send_time(s, p)?, u64_param(p, "minutes")?) {
+        (Some(at), _) => Some(at),
+        (None, Some(minutes)) => {
+            if minutes == 0 || minutes > 525_600 {
+                return Err(Error::invalid("minutes", "from 1 minute to a year"));
+            }
+            let minutes = i64::try_from(minutes).map_err(|_| Error::invalid("minutes", "too many"))?;
+            Some(DateTime::from_unix(s.now().to_unix().saturating_add(minutes.saturating_mul(60)))?)
+        }
+        (None, None) => None,
+    };
+    s.store.message_mut(id)?.remind_at = at;
+    s.status = match at {
+        Some(at) => {
+            s.status_time = s.date_style.date_time(s.zone().from_utc(at));
+            "Reminder set for {time}".into()
+        }
+        None => "Reminder cleared".into(),
+    };
+    Ok(json!({ "id": id.0, "remindAt": at.map(|d| format!("{d}Z")) }))
+}
+
+fn message_remind_due(s: &mut Session, _: &Value) -> Result<Value> {
+    let now = s.now();
+    let mut due: Vec<&Message> = s.store.all_messages().filter(|m| m.remind_at.is_some_and(|at| at <= now)).collect();
+    due.sort_by_key(|m| m.remind_at);
+    Ok(Value::Array(
+        due.into_iter()
+            .map(|m| {
+                let mut v = summary(m);
+                if let Some(o) = v.as_object_mut() {
+                    o.insert("remindAt".into(), json!(m.remind_at.map(|d| format!("{d}Z"))));
+                }
+                v
+            })
+            .collect(),
+    ))
 }
 
 fn message_reschedule(s: &mut Session, p: &Value) -> Result<Value> {

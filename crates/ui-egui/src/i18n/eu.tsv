@@ -552,3 +552,14 @@
 	Not sent	Ez bidalia
 	On {when}, {who} wrote:	{when}, {who}(e)k idatzi zuen:
 	The time of a letter has come: sending it	Mezu baten ordua iritsi da: bidaltzen
+	Remind me	Gogoratu iezadazu
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo-k mezu hau gogoraraziko dizu ordu honetan, irekita dagoen bitartean.
+	In 1 hour	Ordubete barru
+	Tomorrow morning	Bihar goizean
+	In a week	Aste bat barru
+	Choose a date…	Aukeratu data…
+	Clear reminder	Kendu gogorarazpena
+	Reminder set for {time}	Gogorarazpena {time}(e)rako jarri da
+	Reminder cleared	Gogorarazpena kendu da
+	Reminder about this message: {time}	Mezu honen gogorarazpena: {time}
+	Message reminders	Mezuen gogorarazpenak

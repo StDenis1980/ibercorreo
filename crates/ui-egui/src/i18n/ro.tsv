@@ -553,3 +553,14 @@
 	Not sent	Netrimis
 	On {when}, {who} wrote:	Pe {when}, {who} a scris:
 	The time of a letter has come: sending it	A venit ora unui mesaj: se trimite
+	Remind me	Amintește-mi
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo îți va aminti de acest mesaj la această oră, cât timp este deschisă.
+	In 1 hour	Peste 1 oră
+	Tomorrow morning	Mâine dimineață
+	In a week	Peste o săptămână
+	Choose a date…	Alege o dată…
+	Clear reminder	Elimină memento-ul
+	Reminder set for {time}	Memento setat pentru {time}
+	Reminder cleared	Memento eliminat
+	Reminder about this message: {time}	Memento pentru acest mesaj: {time}
+	Message reminders	Memento-uri pentru mesaje

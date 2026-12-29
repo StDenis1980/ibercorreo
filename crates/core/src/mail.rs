@@ -521,6 +521,9 @@ pub struct Message {
     /// Tinta: a letter in the Outbox that waits for this time (UTC) before it is sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub send_at: Option<DateTime>,
+    /// Tinta: remind the person about this message at this time (UTC), as a flag with a date does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remind_at: Option<DateTime>,
 }
 
 /// Tinta: the message ids of a message, as text: its own `Message-ID` and the ids it answers.
@@ -720,6 +723,7 @@ impl Message {
             id_key: None,
             ref_keys: Vec::new(),
             send_at: None,
+            remind_at: None,
         }
     }
 

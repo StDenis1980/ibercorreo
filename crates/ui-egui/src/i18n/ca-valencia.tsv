@@ -552,3 +552,14 @@
 	Not sent	No enviat
 	On {when}, {who} wrote:	El {when}, {who} va escriure:
 	The time of a letter has come: sending it	Ha arribat l'hora d'un missatge: s'envia
+	Remind me	Recorda-m'ho
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo et recordarà este missatge a esta hora, mentres estiga oberta.
+	In 1 hour	D'ací a 1 hora
+	Tomorrow morning	Demà al matí
+	In a week	D'ací a una setmana
+	Choose a date…	Tria una data…
+	Clear reminder	Lleva el recordatori
+	Reminder set for {time}	Recordatori posat per al {time}
+	Reminder cleared	Recordatori llevat
+	Reminder about this message: {time}	Recordatori d'este missatge: {time}
+	Message reminders	Recordatoris de missatges

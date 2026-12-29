@@ -197,3 +197,7 @@ only while the Tinta Correo window is open. If the time passes while the program
 sent: it stays in the Outbox as missed (`message.read` gives `schedule.state` `waiting`, `due` or `missed`) until
 `message.reschedule` (without `at`: send now; with `at`: another time) or `message.cancelSend` (back to Drafts).
 `message.reschedule` sends, so a server started without `--allow-send` refuses it too.
+
+## Remind me about a message
+
+`message.remind` (`id`, then `at` as a local time or `minutes` from now; with neither the reminder is cleared) keeps a time with the message. `message.remindDue` lists the messages whose time has come, oldest first. `message.list` and `message.read` give `remindAt`.

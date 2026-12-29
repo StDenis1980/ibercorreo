@@ -2450,3 +2450,27 @@ fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_che
         assert!(!crate::attach_reminder::mentions_attachment("", &said), "the quote is not the person's own words: {said}");
     }
 }
+
+#[test]
+fn a_message_reminder_comes_due_at_its_time_and_can_be_set_back_or_cleared() {
+    use ibercorreo_core::DateTime;
+    let mut s = session();
+    let day = s.today();
+    let at = |h, m| DateTime::new(day, h, m, 0).unwrap();
+    s.set_now(at(9, 0));
+    let id = s.store.all_messages().next().map(|m| m.id.0).unwrap();
+    assert!(s.run("message.remind", &json!({"id": id, "at": format!("{day}T08:00")})).is_err(), "a past time is refused");
+    s.run("message.remind", &json!({"id": id, "at": format!("{day}T10:00")})).unwrap();
+    assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
+    s.set_now(at(10, 0));
+    let due = s.run("message.remindDue", &json!({})).unwrap();
+    assert_eq!(due[0]["id"], id);
+    // Later by minutes: not due until then; clearing removes it.
+    s.run("message.remind", &json!({"id": id, "minutes": 60})).unwrap();
+    assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
+    s.set_now(at(11, 0));
+    assert_eq!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().len(), 1);
+    s.run("message.remind", &json!({"id": id})).unwrap();
+    assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
+    assert!(s.run("message.remind", &json!({"id": id, "minutes": 0})).is_err());
+}

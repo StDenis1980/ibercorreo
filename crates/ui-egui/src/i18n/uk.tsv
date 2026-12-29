@@ -563,3 +563,14 @@
 	Not sent	Не надіслано
 	On {when}, {who} wrote:	{when}, {who} написав(ла):
 	The time of a letter has come: sending it	Настав час листа: надсилаю його
+	Remind me	Нагадати мені
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo нагадає про цей лист у цей час, поки відкрита.
+	In 1 hour	Через 1 годину
+	Tomorrow morning	Завтра зранку
+	In a week	Через тиждень
+	Choose a date…	Обрати дату…
+	Clear reminder	Прибрати нагадування
+	Reminder set for {time}	Нагадування поставлено на {time}
+	Reminder cleared	Нагадування прибрано
+	Reminder about this message: {time}	Нагадування про цей лист: {time}
+	Message reminders	Нагадування про листи

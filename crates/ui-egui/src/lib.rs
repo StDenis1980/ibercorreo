@@ -27,6 +27,7 @@ pub mod icons;
 mod inline_images;
 mod keys_ui;
 mod link_ui;
+mod message_remind_ui;
 mod partial_ui;
 mod pictures_ui;
 mod rich_table;
@@ -1525,6 +1526,7 @@ impl App {
         self.link_window(ui);
         self.attach_reminder_window(ui);
         self.send_later_window(ui);
+        self.message_reminders_window(ui);
         self.keys_window(ui.ctx());
         self.categories_window(ui);
         tinta_reports_ui::first_start(self, ui.ctx());
@@ -1968,7 +1970,7 @@ impl App {
         let sync_label = if self.syncing { "Sending and receiving…" } else { "Send/Receive" };
         // When the labels do not fit, the message's own buttons give theirs up first, then
         // replying, Send/Receive and Rules too.
-        let own = ["Delete", "Archive", "Move", "Flag", categories_ui::CATEGORIZE, read_label];
+        let own = ["Delete", "Archive", "Move", "Flag", send_later_ui::REMIND_TITLE, categories_ui::CATEGORIZE, read_label];
         let rest = ["Reply", "Reply All", "Forward", sync_label, "Rules…"];
         let head = if self.folder_pane_collapsed() { 96.0 } else { 0.0 };
         let fixed = head + 2.0 * 15.0 + 115.0 + 4.0 * (own.len() + rest.len()) as f32;
@@ -2004,6 +2006,10 @@ impl App {
             }
             if self.tool(ui, Icon::Flag, "Flag", has_message).clicked() {
                 self.run("message.flag", json!({}));
+            }
+            let remind = self.tool(ui, Icon::Bell, send_later_ui::REMIND_TITLE, has_message);
+            if let Some(id) = self.session.message.filter(|_| has_message) {
+                egui::Popup::menu(&remind).show(|ui| self.remind_menu(ui, id));
             }
             let categorize = self.tool(ui, Icon::Tag, categories_ui::CATEGORIZE, has_message);
             if let Some(id) = self.session.message.filter(|_| has_message) {
@@ -2940,6 +2946,7 @@ impl App {
                     None => m.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default(),
                 };
                 let (seen, flagged, attachment, preview) = (m.seen, m.flagged, !m.attachments.is_empty(), m.preview(80));
+                let reminded = m.remind_at.is_some();
                 let m_folder = m.folder;
                 let sender = m.from.as_ref().map(|a| a.email.clone());
                 let category_colors = categories_ui::colors_of(&self.session.store.categories, &m.categories);
@@ -2991,7 +2998,7 @@ impl App {
                     subj = format!("📎 {subj}");
                 }
                 let subj_color = if seen { t.text } else { strong };
-                let subj_room = rect.right() - 14.0 - if flagged { 22.0 } else { 0.0 } - x;
+                let subj_room = rect.right() - 14.0 - if flagged { 22.0 } else { 0.0 } - if reminded { 20.0 } else { 0.0 } - x;
                 let subj_galley = one_line(&painter, &subj, font(theme::BODY), subj_color, subj_room);
                 let subj_pos = egui::pos2(x, rect.top() + 35.0);
                 found_ui::paint(&painter, subj_pos, &subj_galley, &ibercorreo_engine::found_marks(&subj, &found), mark_tint, t.accent);
@@ -3014,6 +3021,11 @@ impl App {
                 categories_ui::dots(&painter, egui::pos2(rect.right() - 14.0, rect.top() + 65.0), &category_colors);
                 if flagged {
                     painter.text(egui::pos2(rect.right() - 14.0, rect.top() + 35.0), egui::Align2::RIGHT_TOP, "⚑", font(14.0), t.flag);
+                }
+                if reminded {
+                    let right = rect.right() - 14.0 - if flagged { 22.0 } else { 0.0 };
+                    let bell = Rect::from_min_size(egui::pos2(right - 16.0, rect.top() + 36.0), vec2(16.0, 16.0));
+                    icons::paint(&painter, bell, Icon::Bell, t.accent);
                 }
                 painter.line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, t.border.gamma_multiply(0.6)));
                 if resp.clicked() {
@@ -3083,6 +3095,7 @@ impl App {
         let content = self.content.as_ref().map(|(_, c)| c.clone());
         if let Some(id) = self.session.message {
             self.schedule_strip(ui, id);
+            self.remind_strip(ui, id);
         }
         // Borrowed, not cloned: an HTML body can be megabytes, and this runs every frame.
         let Some(m) = self.session.message.and_then(|id| self.session.store.message(id).ok()) else {
