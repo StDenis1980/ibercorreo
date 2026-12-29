@@ -26,6 +26,8 @@ pub(crate) const MISSED: &str =
     "Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.";
 pub(crate) const CANCEL: &str = "Cancel";
 pub(crate) const REMIND_TITLE: &str = "Remind me";
+pub(crate) const PROPOSE_TITLE: &str = "Propose new time";
+pub(crate) const PROPOSE_ASK: &str = "The organizer is asked to move the meeting to this time. Your own calendar does not change.";
 pub(crate) const REMIND_ASK: &str = "Tinta Correo reminds you about this message at this time, while it is open.";
 
 #[derive(Clone, Default)]
@@ -38,6 +40,8 @@ struct Later {
     change: bool,
     /// A reminder about a message (`message.remind`), not a sending time.
     remind: bool,
+    /// Another time for a meeting (`invite.propose`).
+    propose: bool,
 }
 
 fn state_id() -> Id {
@@ -46,12 +50,17 @@ fn state_id() -> Id {
 
 /// Open the question for draft `id` (or, with `change`, for a letter already in the Outbox).
 pub(crate) fn ask(ctx: &Context, id: u64, change: bool, suggested: String) {
-    ctx.data_mut(|d| d.insert_temp(state_id(), Later { id, at: suggested, change, remind: false }));
+    ctx.data_mut(|d| d.insert_temp(state_id(), Later { id, at: suggested, change, remind: false, propose: false }));
 }
 
 /// Open the question for a reminder about message `id`.
 pub(crate) fn ask_remind(ctx: &Context, id: u64, suggested: String) {
-    ctx.data_mut(|d| d.insert_temp(state_id(), Later { id, at: suggested, change: false, remind: true }));
+    ctx.data_mut(|d| d.insert_temp(state_id(), Later { id, at: suggested, change: false, remind: true, propose: false }));
+}
+
+/// Open the question for a new time for the meeting message `id` announces.
+pub(crate) fn ask_propose(ctx: &Context, id: u64, suggested: String) {
+    ctx.data_mut(|d| d.insert_temp(state_id(), Later { id, at: suggested, change: false, remind: false, propose: true }));
 }
 
 /// Tomorrow at 08:00, local: where the question starts.
@@ -88,7 +97,9 @@ impl App {
         let now_iso = format!("{}T{:02}:{:02}", now.date, now.hour(), now.minute());
         let field = Id::new("send-later-at");
         let (mut open, mut done, mut cancelled) = (true, false, false);
-        let title = if later.remind {
+        let title = if later.propose {
+            PROPOSE_TITLE
+        } else if later.remind {
             REMIND_TITLE
         } else if later.change {
             CHANGE_TITLE
@@ -112,7 +123,19 @@ impl App {
                     });
                 }
                 Part::Body => {
-                    ui.add(egui::Label::new(RichText::new(tl(if later.remind { REMIND_ASK } else { ASK })).color(t.text)).wrap());
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(tl(if later.propose {
+                                PROPOSE_ASK
+                            } else if later.remind {
+                                REMIND_ASK
+                            } else {
+                                ASK
+                            }))
+                            .color(t.text),
+                        )
+                        .wrap(),
+                    );
                     ui.add_space(8.0);
                     let when = (now.date, self.session.store.week_start());
                     datetime_ui::field(ui, &t, field, &mut later.at, when, false, false);
@@ -131,7 +154,9 @@ impl App {
             return;
         }
         ctx.data_mut(|d| d.remove::<Later>(state_id()));
-        if later.remind {
+        if later.propose {
+            self.run("invite.propose", json!({ "id": later.id, "at": later.at }));
+        } else if later.remind {
             self.run("message.remind", json!({ "id": later.id, "at": later.at }));
         } else if later.change {
             self.run("message.reschedule", json!({ "id": later.id, "at": later.at }));

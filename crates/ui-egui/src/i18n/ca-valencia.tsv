@@ -574,3 +574,10 @@
 	Sent. You can undo it for a few seconds	Enviat. Ho pots desfer uns segons
 	Undo send is off: a letter is sent at once	Desfer l'enviament desactivat: el missatge ix a l'instant
 	Undo send is on: a letter waits a few seconds before it is sent	Desfer l'enviament activat: el missatge espera uns segons abans d'eixir
+	Propose new time	Proposa una altra hora
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Es demana a l'organitzador que moga la reunió a esta hora. El teu calendari no canvia.
+	Accept new time	Accepta la nova hora
+	{who} proposes a new time	{who} proposa una hora nova
+	Edit the proposal, then send it	Edita la proposta i envia-la
+	New time proposed: it is sent at the next sync	Hora nova proposada: s'envia en la pròxima sincronització
+	The meeting moved to the proposed time: the update is sent at the next sync	La reunió s'ha mogut a l'hora proposada: l'actualització s'envia en la pròxima sincronització

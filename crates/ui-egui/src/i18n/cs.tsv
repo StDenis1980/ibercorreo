@@ -575,3 +575,10 @@
 	Sent. You can undo it for a few seconds	Odesláno. Několik sekund to jde vrátit
 	Undo send is off: a letter is sent at once	Vrácení odeslání je vypnuté: zpráva odejde hned
 	Undo send is on: a letter waits a few seconds before it is sent	Vrácení odeslání je zapnuté: zpráva před odesláním pár sekund čeká
+	Propose new time	Navrhnout jiný čas
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Organizátor je požádán, aby schůzku přesunul na tento čas. Váš kalendář se nemění.
+	Accept new time	Přijmout nový čas
+	{who} proposes a new time	{who} navrhuje nový čas
+	Edit the proposal, then send it	Upravte návrh a odešlete ho
+	New time proposed: it is sent at the next sync	Nový čas navržen: odešle se při další synchronizaci
+	The meeting moved to the proposed time: the update is sent at the next sync	Schůzka byla přesunuta na navržený čas: aktualizace se odešle při další synchronizaci

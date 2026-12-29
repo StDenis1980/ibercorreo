@@ -576,3 +576,10 @@
 	Sent. You can undo it for a few seconds	Wysłano. Przez kilka sekund można cofnąć
 	Undo send is off: a letter is sent at once	Cofanie wysłania wyłączone: wiadomość wychodzi od razu
 	Undo send is on: a letter waits a few seconds before it is sent	Cofanie wysłania włączone: wiadomość czeka kilka sekund przed wysłaniem
+	Propose new time	Zaproponuj inny termin
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Organizator zostanie poproszony o przeniesienie spotkania na ten termin. Twój kalendarz się nie zmienia.
+	Accept new time	Przyjmij nowy termin
+	{who} proposes a new time	{who} proponuje nowy termin
+	Edit the proposal, then send it	Edytuj propozycję i wyślij ją
+	New time proposed: it is sent at the next sync	Zaproponowano nowy termin: zostanie wysłany przy następnej synchronizacji
+	The meeting moved to the proposed time: the update is sent at the next sync	Spotkanie przeniesiono na proponowany termin: aktualizacja zostanie wysłana przy następnej synchronizacji

@@ -576,3 +576,10 @@
 	Sent. You can undo it for a few seconds	Envoyé. Vous pouvez annuler pendant quelques secondes
 	Undo send is off: a letter is sent at once	Annulation de l'envoi désactivée : le message part tout de suite
 	Undo send is on: a letter waits a few seconds before it is sent	Annulation de l'envoi activée : le message attend quelques secondes avant de partir
+	Propose new time	Proposer une autre heure
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	L'organisateur est invité à déplacer la réunion à cette heure. Votre agenda ne change pas.
+	Accept new time	Accepter la nouvelle heure
+	{who} proposes a new time	{who} propose une nouvelle heure
+	Edit the proposal, then send it	Modifiez la proposition, puis envoyez-la
+	New time proposed: it is sent at the next sync	Nouvelle heure proposée : elle part à la prochaine synchronisation
+	The meeting moved to the proposed time: the update is sent at the next sync	La réunion a été déplacée à l'heure proposée : la mise à jour part à la prochaine synchronisation
