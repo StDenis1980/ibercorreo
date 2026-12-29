@@ -109,19 +109,23 @@ Status: 2026-11-24 · Pick from the top.
     opens an hour before they start and shades the rest), with the working days (the Work Week
     view) and the first day of the week; all-day events drag in the strip above the hours, and any
     appointment drags to another day in the month. A repeating appointment dragged asks "this
-    occurrence or the whole series" (2026-11-24). Missing: a second time-zone column.
+    occurrence or the whole series" (2026-11-24). A second time-zone column (`calendar.secondTimeZone`, the 🌐 menu › Second time column) sits beside the hours of the day and week views; it shows the hours of the first day shown, so a clock change inside the week is not drawn. Missing: more than two columns.
 11. **Reminders** fire in the window (Dismiss, Snooze, Dismiss All; dismissals saved, missed ones
     kept two days) and travel in `.ics` as `VALARM`. Missing: a system notification and a sound
-    when the window is in the background or closed (needs a tray/background process), a
-    per-person default other than 15 minutes, and reminders on mail (follow-up flags).
+    when the window is in the background or closed (needs a tray/background process), and
+    reminders on mail (follow-up flags). The default for new appointments (15 minutes unless
+    chosen in the work-time menu, `calendar.defaultReminder`) is chosen per computer, not per
+    calendar.
 12. **CalDAV sync works both ways (M2.5).** Calendars are found from a server, principal or
     calendar address; at Send/Receive changes made here go up (each only if the server's copy is
     unchanged; otherwise the server's copy wins and comes down) and changes there come down
     (only what changed). Events written back keep what Tinta Correo does not read. Checked
     against Radicale. Missing: telling the person which change lost a conflict (only a count in
     the status bar), `sync-collection` (RFC 6578) instead of listing every ETag, a separate
-    CalDAV password, tasks (`VTODO`), creating, renaming or hiding a calendar, moving an
-    appointment to another calendar, and checking against Nextcloud, Google and iCloud.
+    CalDAV password, tasks (`VTODO`), creating, renaming or hiding a calendar, and checking against Nextcloud, Google and iCloud.
+    An appointment moves to another calendar (`event.moveToCalendar`, the Calendar row of its
+    edit window; on a server calendar the old copy is deleted and a new one added at the next
+    sync; not checked against a real server).
     Microsoft accounts' Outlook calendars sync over Microsoft Graph instead (M4.2), both ways,
     with series, their moved and deleted occurrences, and reminders. Missing there: delta
     queries (every sync lists each calendar's events), occurrences changed outside the window
@@ -217,16 +221,21 @@ Status: 2026-11-24 · Pick from the top.
     folders. Delete, archive, move and categorize act on a whole conversation
     (`conversation.delete`, `.archive`, `.move`, `.categorize`, in its own folder; one undo;
     right-click the row); deleting for good needs the message count confirmed. Mail downloaded header first from Graph or Exchange carries `References` and `In-Reply-To` too. Missing: reading old mail's headers again
-    (they arrive with the next download of a message), the account's Sent mail shown inside a
-    folder's conversations and a reading pane that shows the whole conversation.
+    (they arrive with the next download of a message), the reading pane stacking the texts of the whole
+    conversation (it lists the other messages, "More in this conversation", and a click opens one
+    without leaving the folder). The account's Sent mail joins a folder's conversations (under the newest
+    message of the folder, never a row of its own; not in Sent, Drafts or the Outbox; the newest
+    5,000 sent messages are looked at).
 20. **Mail header first (M6.2h).** Account settings › Download whole messages
     (`account.fullMail`, 0–120 months; 0, the default, downloads all mail whole): mail that
     arrived before then comes as its header (over IMAP `BODY.PEEK[HEADER]`; over Exchange (EWS)
     and Microsoft Graph a header built from the message's fields, M6.2i), so From, To, the
     subject, the date and the flags are there and search finds them, and its text and
     attachments come when it is opened (`message.download`, which starts a Send/Receive; on its
-    own the first time the message is opened). Missing: a size limit (Outlook's "download only headers
-    for messages over N KB"); dropping the text of old mail already downloaded to free space;
+    own the first time the message is opened). A size limit (Outlook's "download only headers for
+    messages over N KB", `account.fullMail` `maxKb`) works over IMAP, which tells a message's
+    size before it is fetched; Graph and Exchange lists give no size here yet. Missing: dropping
+    the text of old mail already downloaded to free space;
     and search inside the text of mail not downloaded (the server's `SEARCH BODY`).
 
 ## Revision history

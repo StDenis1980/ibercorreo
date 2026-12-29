@@ -513,3 +513,18 @@
 	Archive conversation	Архівувати розмову
 	Updating the search index…	Оновлення індексу пошуку…
 	Overlaps with {events}	Перетинається з: {events}
+	Default reminder	Нагадування за замовчуванням
+	Default reminder changed	Нагадування за замовчуванням змінено
+	Bigger messages come as their header only	Більші листи приходять лише заголовком
+	No size limit	Без обмеження розміру
+	Over 500 KB	Понад 500 КБ
+	Over 1 MB	Понад 1 МБ
+	Over 5 MB	Понад 5 МБ
+	Over 10 MB	Понад 10 МБ
+	Over 25 MB	Понад 25 МБ
+	Big messages are downloaded whole	Великі листи завантажуються повністю
+	Big messages are downloaded as their header, and their text when opened	Великі листи завантажуються заголовком, а текст — коли їх відкрити
+	More in this conversation: {n}	У цій розмові ще: {n}
+	Second time zone changed	Друга часова зона змінена
+	Second time column	Друга колонка часу
+	Calendar time zone	Часова зона календаря

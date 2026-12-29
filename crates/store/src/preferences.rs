@@ -16,7 +16,7 @@ use ibercorreo_core::Category;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{MAX_PICTURE_SENDERS, MAX_SYNC_MINUTES};
+use crate::{MAX_PICTURE_SENDERS, MAX_SYNC_MINUTES, MAX_WHOLE_KB};
 use crate::{Store, THEMES, ZOOM_RANGE};
 
 /// The bundle's `format`.
@@ -42,6 +42,8 @@ pub struct Preferences {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time_zone: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub second_zone: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sync_minutes: Option<u32>,
@@ -61,6 +63,10 @@ pub struct Preferences {
     pub hide_my_day: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub full_months: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub whole_max_kb: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_reminder: Option<Vec<i32>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conversations: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,6 +113,7 @@ impl Store {
     pub fn export_preferences(&self) -> String {
         let prefs = Preferences {
             time_zone: self.time_zone.clone(),
+            second_zone: self.second_zone.clone(),
             language: self.language.clone(),
             sync_minutes: self.sync_minutes,
             work_hours: self.work_hours,
@@ -117,6 +124,8 @@ impl Store {
             hide_folder_pane: Some(self.hide_folder_pane),
             hide_my_day: Some(self.hide_my_day),
             full_months: self.full_months,
+            whole_max_kb: self.whole_max_kb,
+            default_reminder: self.default_reminder.clone(),
             conversations: Some(self.conversations),
             zoom: self.zoom,
             hide_birthdays: Some(self.hide_birthdays),
@@ -175,6 +184,10 @@ impl Store {
             self.time_zone = Some(v.chars().take(64).collect());
             true
         });
+        take!("second_zone", String, |v| {
+            self.second_zone = Some(v.chars().take(64).collect());
+            true
+        });
         take!("language", String, |v| {
             self.language = Some(v.chars().take(16).collect());
             true
@@ -222,6 +235,14 @@ impl Store {
         });
         take!("full_months", u32, |v| {
             self.full_months = Some(v);
+            true
+        });
+        take!("whole_max_kb", u32, |v| {
+            self.whole_max_kb = Some(v.min(MAX_WHOLE_KB));
+            true
+        });
+        take!("default_reminder", Vec<i32>, |v| {
+            self.default_reminder = Some(ibercorreo_core::calendar::clean_reminders(v.into_iter().map(i64::from).collect()));
             true
         });
         take!("conversations", bool, |v| {

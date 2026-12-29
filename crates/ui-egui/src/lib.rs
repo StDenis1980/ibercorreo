@@ -247,6 +247,7 @@ const WORK_START: &str = "Day starts at";
 const WORK_END: &str = "Day ends at";
 const WORK_DEFAULT: &str = "Back to 08:00 – 17:00";
 const WORK_DAYS: &str = "Working days";
+const DEFAULT_REMINDER: &str = "Default reminder";
 const WEEK_STARTS: &str = "First day of the week";
 /// The weekdays as `calendar.workWeek` takes them.
 const WEEKDAY_IDS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -555,6 +556,8 @@ pub struct App {
     scroll_to_morning: bool,
     /// The time zone picker's search text, and every zone id (read once, when first opened).
     zone_filter: String,
+    /// The zone list sets the second time column, not the calendar's zone.
+    zone_second: bool,
     zone_names: Vec<String>,
     /// Reminders due, as `reminder.list` gave them, and when (egui time) that was asked.
     due: Vec<Value>,
@@ -564,6 +567,10 @@ pub struct App {
     /// The open message's content, read once per message (from disk, for most mail) and again
     /// after anything runs; the error, if it could not be read.
     content: Option<(ibercorreo_core::MessageId, std::result::Result<std::sync::Arc<Content>, String>)>,
+    /// The open message's conversation (the other messages of it), found once per message and
+    /// again when the number of messages changes; and the one the person chose from it.
+    thread: Option<(ibercorreo_core::MessageId, usize, Vec<ibercorreo_core::MessageId>)>,
+    thread_pick: Option<ibercorreo_core::MessageId>,
     /// How an answer to an invitation goes: 0 sent now, 1 edited first, 2 not at all.
     invite_reply: usize,
     /// Folder pane headings folded shut: an account's id, or [`FOLD_FAVORITES`].
@@ -852,6 +859,7 @@ impl App {
             search_waiting: false,
             scroll_to_morning: true,
             zone_filter: String::new(),
+            zone_second: false,
             zone_names: Vec::new(),
             due: Vec::new(),
             due_checked: None,
@@ -884,6 +892,8 @@ impl App {
             last_calendar: None,
             invite: None,
             content: None,
+            thread: None,
+            thread_pick: None,
             invite_reply: 0,
             folded,
         }
@@ -1030,6 +1040,8 @@ impl App {
         let dav_free = !self.session.store.accounts.iter().any(|a| !a.caldav.is_empty() && Some(a.id) != editing);
         let full_now = self.session.store.full_months.unwrap_or(0);
         let mut full_chosen = None;
+        let size_now = self.session.store.whole_max_kb.unwrap_or(0);
+        let mut size_chosen = None;
         chrome::dialog(ui.ctx(), &t, "account-settings", title, 640.0, &mut open, |ui, part| {
             use chrome::{Kind, Part, form_row, section};
             let f = &mut self.account_form;
@@ -1270,6 +1282,9 @@ impl App {
                     };
                     ui.add(egui::Label::new(RichText::new(tl(note)).small().color(t.text_weak)).truncate());
                 });
+                form_row(ui, &t, partial_ui::SIZE_LABEL, None, |ui| {
+                    size_chosen = partial_ui::size_choice(ui, size_now);
+                });
             }
 
             section(ui, &t, "Calendars and contacts", Some("A CalDAV and CardDAV server, such as Nextcloud, Radicale or Fastmail"), false);
@@ -1299,6 +1314,9 @@ impl App {
         });
         if let Some(months) = full_chosen {
             self.run("account.fullMail", json!({ "months": months }));
+        }
+        if let Some(kb) = size_chosen {
+            self.run("account.fullMail", json!({ "maxKb": kb }));
         }
         if cancel {
             open = false;
@@ -2110,64 +2128,74 @@ impl App {
         let (mut new_start, mut new_end) = (start, end);
         let mut reset = false;
         let mut week: Option<Value> = None;
-        ui.menu_button(format!("🕘 {} – {}", clock(start), clock(end)), |ui| {
-            ui.label(RichText::new(tl(WORK_HOURS)).strong());
-            egui::Grid::new("work-hours").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-                for (label, value, id, range) in
-                    [(WORK_START, &mut new_start, "work-start", 0..=47u16), (WORK_END, &mut new_end, "work-end", 1..=48u16)]
-                {
-                    ui.label(tl(label));
-                    egui::ComboBox::from_id_salt(id).selected_text(clock(*value)).show_ui(ui, |ui| {
-                        for half in range {
-                            ui.selectable_value(value, half * 30, clock(half * 30));
-                        }
-                    });
-                    ui.end_row();
-                }
-            });
-            if self.session.store.work_hours.is_some() && ui.button(tl(WORK_DEFAULT)).clicked() {
-                reset = true;
-                ui.close();
-            }
-            ui.separator();
-            // Tinta: the working days (the Work Week view) and the day weeks start on.
-            ui.label(RichText::new(tl(WORK_DAYS)).strong());
-            let store = &self.session.store;
-            let mut days = store.work_days();
-            ui.horizontal(|ui| {
-                for i in 0..7u8 {
-                    let d = (store.week_start() + i) % 7;
-                    let mut on = days & (1 << d) != 0;
-                    let name = WEEKDAYS.get(usize::from(d)).copied().map_or("", tl);
-                    if ui.checkbox(&mut on, name).changed() {
-                        days = if on { days | 1 << d } else { days & !(1 << d) };
+        let mut reminder: Option<Value> = None;
+        // Its drop-down lists and check boxes are inside the menu: a click on them must not close it.
+        let config = egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        egui::containers::menu::MenuButton::new(format!("🕘 {} – {}", clock(start), clock(end)))
+            .config(config)
+            .ui(ui, |ui| {
+                ui.label(RichText::new(tl(WORK_HOURS)).strong());
+                egui::Grid::new("work-hours").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                    for (label, value, id, range) in
+                        [(WORK_START, &mut new_start, "work-start", 0..=47u16), (WORK_END, &mut new_end, "work-end", 1..=48u16)]
+                    {
+                        ui.label(tl(label));
+                        menu_choice(ui, id, clock(*value), value, range.map(|half| (half * 30, clock(half * 30))));
+                        ui.end_row();
                     }
+                });
+                if self.session.store.work_hours.is_some() && ui.button(tl(WORK_DEFAULT)).clicked() {
+                    reset = true;
+                    ui.close();
                 }
-            });
-            if days != store.work_days() && days != 0 {
-                let names: Vec<&str> = (0..7u8).filter(|d| days & (1 << d) != 0).filter_map(|d| WEEKDAY_IDS.get(usize::from(d)).copied()).collect();
-                week = Some(json!({ "days": names }));
-            }
-            let mut first = store.week_start();
-            ui.horizontal(|ui| {
-                ui.label(tl(WEEK_STARTS));
-                egui::ComboBox::from_id_salt("week-start").selected_text(WEEKDAYS.get(usize::from(first)).copied().map_or("", tl)).show_ui(
-                    ui,
-                    |ui| {
-                        for d in 0..7u8 {
-                            ui.selectable_value(&mut first, d, WEEKDAYS.get(usize::from(d)).copied().map_or("", tl));
+                ui.separator();
+                // Tinta: the working days (the Work Week view) and the day weeks start on.
+                ui.label(RichText::new(tl(WORK_DAYS)).strong());
+                let store = &self.session.store;
+                let mut days = store.work_days();
+                ui.horizontal(|ui| {
+                    for i in 0..7u8 {
+                        let d = (store.week_start() + i) % 7;
+                        let mut on = days & (1 << d) != 0;
+                        let name = WEEKDAYS.get(usize::from(d)).copied().map_or("", tl);
+                        if ui.checkbox(&mut on, name).changed() {
+                            days = if on { days | 1 << d } else { days & !(1 << d) };
                         }
-                    },
-                );
-            });
-            if first != store.week_start() {
-                week = WEEKDAY_IDS.get(usize::from(first)).map(|id| json!({ "firstDay": id }));
-            }
-        })
-        .response
-        .on_hover_text(tl(WORK_HOURS));
+                    }
+                });
+                if days != store.work_days() && days != 0 {
+                    let names: Vec<&str> =
+                        (0..7u8).filter(|d| days & (1 << d) != 0).filter_map(|d| WEEKDAY_IDS.get(usize::from(d)).copied()).collect();
+                    week = Some(json!({ "days": names }));
+                }
+                // Tinta: the reminder a new appointment starts with.
+                let chosen = store.default_reminders();
+                let mut pick = reminder_id(&chosen);
+                ui.horizontal(|ui| {
+                    ui.label(tl(DEFAULT_REMINDER));
+                    let shown = tl(REMINDERS.iter().find(|(id, _)| *id == pick).map_or("15 minutes", |(_, label)| *label));
+                    menu_choice(ui, "default-reminder", shown, &mut pick, REMINDERS.iter().map(|(id, label)| (*id, tl(label))));
+                });
+                if pick != reminder_id(&chosen) {
+                    reminder = Some(json!({ "reminder": if pick.is_empty() { "default" } else { pick } }));
+                }
+                let mut first = store.week_start();
+                ui.horizontal(|ui| {
+                    ui.label(tl(WEEK_STARTS));
+                    let shown = WEEKDAYS.get(usize::from(first)).copied().map_or("", tl);
+                    menu_choice(ui, "week-start", shown, &mut first, (0..7u8).map(|d| (d, WEEKDAYS.get(usize::from(d)).copied().map_or("", tl))));
+                });
+                if first != store.week_start() {
+                    week = WEEKDAY_IDS.get(usize::from(first)).map(|id| json!({ "firstDay": id }));
+                }
+            })
+            .0
+            .on_hover_text(tl(WORK_HOURS));
         if let Some(params) = week {
             self.run("calendar.workWeek", params);
+        }
+        if let Some(params) = reminder {
+            self.run("calendar.defaultReminder", params);
         }
         if reset {
             self.run("calendar.workHours", json!({ "start": "default" }));
@@ -2191,8 +2219,18 @@ impl App {
                 self.zone_names = ibercorreo_core::zone::all_names();
             }
             let system = self.session.system_zone().name().to_string();
-            let follows = self.session.store.time_zone.is_none();
-            if ui.selectable_label(follows, tf("Same as this computer ({zone})", &[("zone", &system.replace('_', " "))])).clicked() {
+            let second_name = self.session.store.second_zone.clone();
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.zone_second, false, tl("Calendar time zone"));
+                ui.selectable_value(&mut self.zone_second, true, tl("Second time column"));
+            });
+            ui.separator();
+            let follows = if self.zone_second { second_name.is_none() } else { self.session.store.time_zone.is_none() };
+            if self.zone_second {
+                if ui.selectable_label(follows, tl("None")).clicked() {
+                    chosen = Some("none".into());
+                }
+            } else if ui.selectable_label(follows, tf("Same as this computer ({zone})", &[("zone", &system.replace('_', " "))])).clicked() {
                 chosen = Some("system".into());
             }
             ui.separator();
@@ -2200,7 +2238,8 @@ impl App {
             let needle = self.zone_filter.to_lowercase().replace(' ', "_");
             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                 for name in self.zone_names.iter().filter(|n| needle.is_empty() || n.to_lowercase().contains(&needle)).take(400) {
-                    if ui.selectable_label(!follows && name == zone.name(), name.replace('_', " ")).clicked() {
+                    let current = if self.zone_second { second_name.as_deref() == Some(name.as_str()) } else { name == zone.name() };
+                    if ui.selectable_label(!follows && current, name.replace('_', " ")).clicked() {
                         chosen = Some(name.clone());
                     }
                 }
@@ -2210,7 +2249,7 @@ impl App {
             }
         });
         if let Some(z) = chosen {
-            self.run("calendar.timeZone", json!({ "zone": z }));
+            self.run(if self.zone_second { "calendar.secondTimeZone" } else { "calendar.timeZone" }, json!({ "zone": z }));
         }
     }
 
@@ -2810,6 +2849,7 @@ impl App {
                 let subject = if m.subject.is_empty() { tl("(no subject)").to_string() } else { m.subject.clone() };
                 let when = m.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default();
                 let (seen, flagged, attachment, preview) = (m.seen, m.flagged, !m.attachments.is_empty(), m.preview(80));
+                let m_folder = m.folder;
                 let sender = m.from.as_ref().map(|a| a.email.clone());
                 let category_colors = categories_ui::colors_of(&self.session.store.categories, &m.categories);
                 let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
@@ -2887,7 +2927,9 @@ impl App {
                             self.conversations.open(key);
                         }
                     }
-                    self.run("message.select", json!({ "id": id.0 }));
+                    // Its Sent mail, shown under a conversation, is read without leaving the folder.
+                    let elsewhere = grouped && self.session.folder != m_folder;
+                    self.run("message.select", json!({ "id": id.0, "keepFolder": elsewhere }));
                 }
                 resp.context_menu(|ui| {
                     // Tinta: a conversation's head acts on all of its messages in this
@@ -2918,6 +2960,16 @@ impl App {
 
     fn reading(&mut self, ui: &mut Ui) {
         let t = self.tokens;
+        if let Some(id) = self.thread_pick.take() {
+            self.run("message.select", json!({ "id": id.0, "keepFolder": true }));
+        }
+        if let Some(id) = self.session.message {
+            let total = self.session.store.all_messages().len();
+            if self.thread.as_ref().is_none_or(|(at, n, _)| *at != id || *n != total) {
+                let others = self.session.conversation_of(id).unwrap_or_default().into_iter().filter(|m| *m != id).collect();
+                self.thread = Some((id, total, others));
+            }
+        }
         if let Some(id) = self.session.message
             && self.invite.as_ref().is_none_or(|(at, _)| *at != id)
         {
@@ -2973,6 +3025,30 @@ impl App {
         if !m.categories.is_empty() {
             ui.add_space(6.0);
             categories_ui::pills(ui, &self.session.store.categories, &m.categories);
+        }
+        // Tinta: the other messages of this conversation, one click away.
+        if let Some((at, _, others)) = &self.thread
+            && *at == m.id
+            && !others.is_empty()
+        {
+            ui.add_space(6.0);
+            let title = tf("More in this conversation: {n}", &[("n", &others.len().to_string())]);
+            egui::CollapsingHeader::new(RichText::new(title).small().color(t.text_weak)).id_salt("thread").show(ui, |ui| {
+                for other in others.iter().take(50) {
+                    let Ok(o) = self.session.store.message(*other) else { continue };
+                    let sent = self.session.store.folder(o.folder).is_ok_and(|f| matches!(f.role, FolderRole::Sent | FolderRole::Drafts));
+                    let who = if sent {
+                        o.to.first().map(|a| tf("To: {names}", &[("names", a.display())])).unwrap_or_default()
+                    } else {
+                        o.from.as_ref().map(|a| a.display().to_string()).unwrap_or_default()
+                    };
+                    let when = o.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default();
+                    let subject = if o.subject.is_empty() { tl("(no subject)").to_string() } else { o.subject.clone() };
+                    if ui.selectable_label(false, format!("{who} · {when} · {subject}")).clicked() {
+                        self.thread_pick = Some(*other);
+                    }
+                }
+            });
         }
         // Tinta: a message that came as its header only gets its text.
         if m.partial {
@@ -3421,18 +3497,30 @@ impl App {
     /// Day, work week and week: a column per day, an all-day strip on top and the hours below,
     /// with overlapping appointments side by side.
     fn time_grid(&mut self, ui: &mut Ui) {
-        const GUTTER: f32 = 56.0;
         const HOUR: f32 = 52.0;
         const ALL_DAY_ROW: f32 = 24.0;
         let t = self.tokens;
+        // Tinta: a second column of hours, in the zone the person chose, doubles the gutter.
+        let second = self.session.store.second_zone.as_deref().and_then(ibercorreo_core::Zone::named);
+        let gutter: f32 = if second.is_some() { 112.0 } else { 56.0 };
         let days: Vec<Date> = self.session.calendar_days();
         let now = self.session.local_now();
-        let col_w = ((ui.available_width() - GUTTER) / days.len().max(1) as f32).max(60.0);
-        let x_of = |left: f32, n: usize| left + GUTTER + col_w * n as f32;
+        let col_w = ((ui.available_width() - gutter) / days.len().max(1) as f32).max(60.0);
+        let x_of = |left: f32, n: usize| left + gutter + col_w * n as f32;
 
         // Day headings.
         let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 50.0), Sense::hover());
         let p = ui.painter_at(head);
+        if let Some(zone) = &second {
+            let name = zone.name().rsplit('/').next().unwrap_or("").replace('_', " ");
+            p.text(
+                egui::pos2(head.left() + 4.0, head.bottom() - 6.0),
+                egui::Align2::LEFT_BOTTOM,
+                name,
+                egui::FontId::proportional(theme::CAPTION),
+                t.text_weak,
+            );
+        }
         for (n, day) in days.iter().enumerate() {
             let x = x_of(head.left(), n);
             let is_today = *day == now.date;
@@ -3516,7 +3604,7 @@ impl App {
             // The column under the pointer, outlined while a chip is dragged; dropped there.
             if self.calendar_day_drag.is_some() {
                 let target = ui.input(|i| i.pointer.latest_pos()).and_then(|pos| {
-                    let n = ((pos.x - strip.left() - GUTTER) / col_w).floor();
+                    let n = ((pos.x - strip.left() - gutter) / col_w).floor();
                     (n >= 0.0).then(|| days.get(n as usize).map(|d| (n as usize, *d))).flatten()
                 });
                 if let Some((n, _)) = target {
@@ -3564,28 +3652,41 @@ impl App {
             }
             for hour in 0..24u8 {
                 let y = grid.top() + HOUR * f32::from(hour);
-                p.line_segment([egui::pos2(grid.left() + GUTTER, y), egui::pos2(grid.right(), y)], Stroke::new(0.5, t.border));
+                p.line_segment([egui::pos2(grid.left() + gutter, y), egui::pos2(grid.right(), y)], Stroke::new(0.5, t.border));
                 p.line_segment(
-                    [egui::pos2(grid.left() + GUTTER, y + HOUR / 2.0), egui::pos2(grid.right(), y + HOUR / 2.0)],
+                    [egui::pos2(grid.left() + gutter, y + HOUR / 2.0), egui::pos2(grid.right(), y + HOUR / 2.0)],
                     Stroke::new(0.5, t.border.gamma_multiply(0.4)),
                 );
                 if hour > 0 {
                     p.text(
-                        egui::pos2(grid.left() + GUTTER - 6.0, y),
+                        egui::pos2(grid.left() + gutter - 6.0, y),
                         egui::Align2::RIGHT_CENTER,
                         format!("{hour:02}:00"),
                         egui::FontId::proportional(theme::CAPTION),
                         t.text_weak,
                     );
+                    // Tinta: the same moment in the second zone (the first day shown decides summer time).
+                    if let (Some(zone), Some(day)) = (&second, days.first())
+                        && let Ok(here) = ibercorreo_core::DateTime::new(*day, hour, 0, 0)
+                    {
+                        let there = zone.from_utc(self.session.zone().to_utc(here));
+                        p.text(
+                            egui::pos2(grid.left() + gutter - 62.0, y),
+                            egui::Align2::RIGHT_CENTER,
+                            format!("{:02}:{:02}", there.hour(), there.minute()),
+                            egui::FontId::proportional(theme::CAPTION),
+                            t.text_weak,
+                        );
+                    }
                 }
             }
             let y_of = |minute: u16| grid.top() + HOUR * f32::from(minute) / 60.0;
 
             // Clicking a free slot picks its day; double-clicking starts an appointment there.
             if let Some(pos) = resp.interact_pointer_pos()
-                && pos.x >= grid.left() + GUTTER
+                && pos.x >= grid.left() + gutter
             {
-                let n = ((pos.x - grid.left() - GUTTER) / col_w).floor();
+                let n = ((pos.x - grid.left() - gutter) / col_w).floor();
                 let half_hours = ((pos.y - grid.top()) / (HOUR / 2.0)).floor().clamp(0.0, 47.0);
                 if let Some(day) = days.get(n.max(0.0) as usize) {
                     if resp.double_clicked() {
@@ -3693,7 +3794,7 @@ impl App {
                     p.line_segment([egui::pos2(x, y), egui::pos2(x + col_w, y)], Stroke::new(1.5, t.flag));
                 }
             }
-            self.calendar_drag_preview(ui, &p, grid, &days, col_w, HOUR, GUTTER);
+            self.calendar_drag_preview(ui, &p, grid, &days, col_w, HOUR, gutter);
         });
     }
 
@@ -3858,9 +3959,10 @@ impl App {
             }
             When::Timed { start, end, .. } => (calendar_drag::param(start), calendar_drag::param(end)),
         };
+        let default = self.session.store.default_reminders();
         let reminder = match e.reminders.first() {
             None => "none".to_string(),
-            Some(15) => String::new(),
+            Some(m) if default.as_slice() == [*m] => String::new(),
             Some(m) => m.to_string(),
         };
         let day = series.map(|_| occurrence.start_date());
@@ -3992,6 +4094,10 @@ impl App {
         let calendars: Vec<(u32, String, bool)> = self.session.store.calendars().iter().map(|c| (c.id, c.name.clone(), c.remote.is_some())).collect();
         let default_calendar = self.last_calendar.filter(|id| calendars.iter().any(|c| c.0 == *id)).or_else(|| calendars.first().map(|c| c.0));
         let mut cancel = false;
+        let default_reminders = self.session.store.default_reminders();
+        // The first entry of the reminder list is "what a new appointment gets": the chosen default.
+        let default_id = reminder_id(&default_reminders);
+        let default_label = REMINDERS.iter().find(|(id, _)| *id == default_id).map_or("15 minutes", |(_, label)| *label);
         let editing = self.event_form.editing;
         let title = if editing.is_some() { tl(series_ui::EDIT_TITLE) } else { tl("New Appointment") };
         chrome::dialog(ui.ctx(), &t, "new-appointment", title, 520.0, &mut open, |ui, part| {
@@ -4033,14 +4139,26 @@ impl App {
                 ui.label(RichText::new(format!("{email}: {answer}")).color(t.text_weak).small());
             }
             form_row(ui, &t, "Reminder", None, |ui| {
-                let shown = tl(REMINDERS.iter().find(|(id, _)| *id == f.reminder.as_str()).map_or("15 minutes", |(_, label)| *label));
+                let shown = tl(if f.reminder.is_empty() {
+                    default_label
+                } else {
+                    REMINDERS.iter().find(|(id, _)| *id == f.reminder.as_str()).map_or("15 minutes", |(_, label)| *label)
+                });
                 egui::ComboBox::from_id_salt("event-reminder").width(ui.available_width()).selected_text(shown).show_ui(ui, |ui| {
                     for (id, label) in REMINDERS {
-                        ui.selectable_value(&mut f.reminder, id.to_string(), tl(label));
+                        // The "" entry is the default; it is listed under its own name, and the entry
+                        // that would repeat it is left out.
+                        if id == default_id && !id.is_empty() {
+                            continue;
+                        }
+                        ui.selectable_value(&mut f.reminder, id.to_string(), tl(if id.is_empty() { default_label } else { label }));
                     }
                 });
             });
-            if editing.is_some() {
+            // Tinta: an appointment moves to another calendar here (the whole series, not one
+            // occurrence).
+            let whole = editing.is_none_or(|(_, day, series)| day.is_none() || series);
+            if editing.is_some() && !(whole && calendars.len() > 1) {
                 return;
             }
             if calendars.len() > 1 {
@@ -4056,6 +4174,9 @@ impl App {
                         }
                     });
                 });
+            }
+            if editing.is_some() {
+                return;
             }
             form_row(ui, &t, "Repeat", None, |ui| {
                 let shown = tl(REPEATS.iter().find(|(id, _)| *id == f.repeat.as_str()).map_or("Never", |(_, label)| *label));
@@ -4076,13 +4197,23 @@ impl App {
                 if !f.end.trim().is_empty() {
                     o.insert("end".into(), Value::String(f.end.clone()));
                 }
-                o.insert("reminder".into(), if f.reminder.is_empty() { json!(15) } else { Value::String(f.reminder.clone()) });
+                let default = default_reminders.first().map_or_else(|| "none".to_string(), ToString::to_string);
+                o.insert("reminder".into(), Value::String(if f.reminder.is_empty() { default } else { f.reminder.clone() }));
                 if let Some(day) = day {
                     o.insert("occurrence".into(), json!(day.to_string()));
                     o.insert("series".into(), json!(series));
                 }
             }
+            let to = f.calendar.filter(|_| day.is_none() || series);
             if self.run("event.update", p).is_some() {
+                // A calendar chosen while editing moves the appointment (all of its series).
+                let mut id = id;
+                let from = self.session.store.event(id).ok().map(|e| e.calendar);
+                if let Some(to) = to.filter(|to| from.is_some_and(|from| from != *to))
+                    && self.run("event.moveToCalendar", json!({ "id": id.0, "calendar": to })).is_some()
+                {
+                    id = self.session.event.unwrap_or(id);
+                }
                 self.send_invitations(id.0);
                 open = false;
             }
@@ -5470,6 +5601,39 @@ const REMINDERS: [(&str, &str); 8] = [
     ("120", "2 hours"),
     ("1440", "1 day"),
 ];
+
+/// The `REMINDERS` entry for a reminder list: "" for the usual 15 minutes, "none", or minutes.
+/// A choice from a list inside a menu: a button with the choice, opening a sub-menu. (A drop-down
+/// list cannot be used there: egui keeps one popup open at a time, so opening it closes the menu.)
+fn menu_choice<T: PartialEq + Copy>(
+    ui: &mut Ui,
+    id: &str,
+    shown: impl Into<String>,
+    value: &mut T,
+    options: impl Iterator<Item = (T, impl Into<String>)>,
+) {
+    let shown: String = shown.into();
+    ui.push_id(id, |ui| {
+        ui.menu_button(shown, |ui| {
+            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                for (v, label) in options {
+                    if ui.selectable_label(*value == v, label.into()).clicked() {
+                        *value = v;
+                        ui.close();
+                    }
+                }
+            });
+        });
+    });
+}
+
+/// A length the list does not have (only a command can set one) reads as the usual 15 minutes.
+fn reminder_id(reminders: &[i32]) -> &'static str {
+    match reminders.first() {
+        None => "none",
+        Some(m) => REMINDERS.iter().map(|(id, _)| *id).find(|id| id.parse::<i32>().ok() == Some(*m)).unwrap_or(""),
+    }
+}
 
 const SNOOZES: [(u64, &str); 5] = [(5, "5 minutes"), (10, "10 minutes"), (15, "15 minutes"), (60, "1 hour"), (1440, "1 day")];
 

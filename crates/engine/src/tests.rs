@@ -1276,6 +1276,73 @@ fn the_work_week_and_its_first_day_are_chosen() {
 }
 
 #[test]
+fn a_message_can_be_read_without_leaving_the_open_folder() {
+    let mut s = session();
+    let sent = s.store.all_messages().find(|m| m.folder != s.folder).map(|m| (m.id, m.folder)).unwrap();
+    let here = s.folder;
+    s.run("message.select", &json!({"id": sent.0.0, "keepFolder": true})).unwrap();
+    assert_eq!((s.message, s.folder), (Some(sent.0), here), "read where the list is");
+    s.run("message.select", &json!({"id": sent.0.0})).unwrap();
+    assert_eq!(s.folder, sent.1, "by default the folder follows the message");
+}
+
+#[test]
+fn an_appointment_moves_to_another_calendar_with_its_series_and_the_server_is_told() {
+    use ibercorreo_core::calendar::{CalendarRemote, EventRemote};
+    let mut s = session();
+    let server = s.store.add_calendar("Server", "#336699", Some(CalendarRemote { href: "/dav/cal/".into(), ctag: None })).unwrap();
+    let here = s.store.calendars().iter().find(|c| c.remote.is_none()).map(|c| c.id).unwrap();
+    let id = s.run("event.add", &json!({"summary": "Weekly", "start": "2026-11-24T10:00", "repeat": "weekly", "calendar": server})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    s.store.event_mut(EventId(id)).unwrap().remote =
+        Some(EventRemote { href: "/dav/cal/weekly.ics".into(), etag: "1".into(), dirty: false, raw: String::new() });
+    s.run("event.move", &json!({"id": id, "start": "2026-12-01T11:00", "occurrence": "2026-12-01"})).unwrap();
+    let uid = s.store.event(EventId(id)).unwrap().uid.clone();
+    let parts = |s: &Session| s.store.events().iter().filter(|e| e.uid == uid).count();
+    assert_eq!(parts(&s), 2, "the series and a changed occurrence");
+    let out = s.run("event.moveToCalendar", &json!({"id": id, "calendar": here})).unwrap();
+    assert_eq!(out["moved"], 2);
+    assert_eq!(parts(&s), 2, "nothing lost");
+    assert!(s.store.events().iter().filter(|e| e.uid == uid).all(|e| e.calendar == here && e.remote.is_none()));
+    assert!(s.store.remote_deletions().iter().any(|d| d.href == "/dav/cal/weekly.ics"), "the server copy is deleted at the next sync");
+    assert_eq!(s.run("event.moveToCalendar", &json!({"calendar": here})).unwrap()["moved"], 0, "already there");
+    assert!(s.run("event.moveToCalendar", &json!({"id": id, "calendar": 9999})).is_err());
+}
+
+#[test]
+fn a_second_time_zone_is_chosen_checked_and_cleared() {
+    let mut s = session();
+    assert_eq!(s.run("calendar.secondTimeZone", &json!({})).unwrap()["zone"], Value::Null, "none by default");
+    let out = s.run("calendar.secondTimeZone", &json!({"zone": "Europe/Lisbon"})).unwrap();
+    assert_eq!(out["zone"], "Europe/Lisbon");
+    assert!(s.run("calendar.secondTimeZone", &json!({"zone": "Nowhere/Land"})).is_err());
+    assert_eq!(s.store.second_zone.as_deref(), Some("Europe/Lisbon"), "a bad zone changes nothing");
+    s.run("calendar.secondTimeZone", &json!({"zone": "none"})).unwrap();
+    assert!(s.store.second_zone.is_none());
+}
+
+#[test]
+fn the_default_reminder_is_chosen_and_new_timed_events_use_it() {
+    let mut s = session();
+    assert_eq!(s.run("calendar.defaultReminder", &json!({})).unwrap()["reminders"], json!([15]));
+    s.run("calendar.defaultReminder", &json!({"reminder": 60})).unwrap();
+    let timed = s.run("event.add", &json!({"summary": "Timed", "start": "2026-11-24T10:00"})).unwrap()["id"].as_u64().unwrap();
+    let all_day = s.run("event.add", &json!({"summary": "Day", "start": "2026-11-24"})).unwrap()["id"].as_u64().unwrap();
+    let own = s.run("event.add", &json!({"summary": "Own", "start": "2026-11-24T12:00", "reminder": 5})).unwrap()["id"].as_u64().unwrap();
+    let reminders = |id: u64| s.store.event(EventId(id)).unwrap().reminders.clone();
+    assert_eq!(reminders(timed), [60], "a new appointment follows the default");
+    assert!(reminders(all_day).is_empty(), "an all-day event still has none");
+    assert_eq!(reminders(own), [5], "what the person gave wins");
+    s.run("calendar.defaultReminder", &json!({"reminder": "none"})).unwrap();
+    let silent = s.run("event.add", &json!({"summary": "Silent", "start": "2026-11-24T14:00"})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.store.event(EventId(silent)).unwrap().reminders.is_empty());
+    let back = s.run("calendar.defaultReminder", &json!({"reminder": "default"})).unwrap();
+    assert_eq!(back["reminders"], json!([15]));
+    assert_eq!(back["default"], json!(true));
+}
+
+#[test]
 fn work_hours_are_chosen_and_checked() {
     let mut s = session();
     assert_eq!(s.run("calendar.workHours", &json!({})).unwrap(), json!({"start": "08:00", "end": "17:00", "default": true}));
@@ -1643,6 +1710,13 @@ fn header_only_mail_gets_its_text_on_request() {
     assert!(s.run("account.fullMail", &json!({ "months": 500 })).is_err());
     s.run("account.fullMail", &json!({ "months": 0 })).unwrap();
     assert!(s.full_since().is_none());
+
+    assert_eq!(s.sync_limits().max_whole_bytes, None, "no size limit by default");
+    assert_eq!(s.run("account.fullMail", &json!({ "maxKb": 500 })).unwrap()["maxKb"], 500);
+    assert_eq!(s.sync_limits().max_whole_bytes, Some(500 * 1024), "the sync is told, in bytes");
+    assert!(s.run("account.fullMail", &json!({ "maxKb": 5_000_000_000u64 })).is_err());
+    s.run("account.fullMail", &json!({ "maxKb": 0 })).unwrap();
+    assert_eq!(s.sync_limits().max_whole_bytes, None);
 }
 
 #[test]

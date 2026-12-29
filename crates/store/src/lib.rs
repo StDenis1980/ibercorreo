@@ -75,11 +75,15 @@ pub const ZOOM_RANGE: std::ops::RangeInclusive<u16> = 80..=200;
 /// Minutes between automatic Send/Receives unless the person chose otherwise.
 pub const DEFAULT_SYNC_MINUTES: u32 = 5;
 /// The working day when none is chosen, in minutes after midnight: 08:00 to 17:00, as Outlook.
+/// Minutes before the start that a new appointment reminds, unless the person chose another.
+pub const DEFAULT_REMINDER: i32 = 15;
 pub const DEFAULT_WORK_HOURS: (u16, u16) = (8 * 60, 17 * 60);
 /// The working days when none are chosen: Monday to Friday, one bit each from Monday.
 pub const DEFAULT_WORK_DAYS: u8 = 0b001_1111;
 /// The longest period that can be chosen: a day.
 pub const MAX_SYNC_MINUTES: u32 = 24 * 60;
+/// The most the size limit for whole messages can be set to, in kilobytes (1 GB).
+pub const MAX_WHOLE_KB: u32 = 1_000_000;
 
 /// Where a favorite folder goes ([`Store::move_favorite`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,6 +121,10 @@ pub struct Store {
     /// The zone the calendar is shown in, chosen by the person; `None` follows the computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_zone: Option<String>,
+    /// Tinta: a second zone shown beside the hours of the day and week views (an IANA id), chosen
+    /// by the person; `None` no second column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_zone: Option<String>,
     /// The interface language (a lowercase language code, `uk`), chosen by the person; `None`
     /// follows the computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -126,6 +134,10 @@ pub struct Store {
     /// [`DEFAULT_SYNC_MINUTES`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync_minutes: Option<u32>,
+    /// Tinta: the reminder a new timed appointment or accepted meeting gets, in minutes before
+    /// the start; `Some(empty)` none at all, `None` the usual [`DEFAULT_REMINDER`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_reminder: Option<Vec<i32>>,
     /// Tinta: the working day in the calendar, as minutes after midnight `[start, end]`, chosen
     /// by the person; `None` (or a span that makes no sense) is [`DEFAULT_WORK_HOURS`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -153,6 +165,10 @@ pub struct Store {
     /// its header, and its text when it is opened. `None` or 0: all mail whole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub full_months: Option<u32>,
+    /// Tinta: a message of more than this many kilobytes comes as its header only, whatever its
+    /// age (over IMAP); `None` no limit. Its text is downloaded when it is opened.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whole_max_kb: Option<u32>,
     /// Tinta: the message list shows mail grouped by conversation (View › Conversations).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub conversations: bool,
@@ -575,6 +591,15 @@ impl Store {
     /// default; never more than [`MAX_SYNC_MINUTES`].
     pub fn sync_minutes(&self) -> u32 {
         self.sync_minutes.unwrap_or(DEFAULT_SYNC_MINUTES).min(MAX_SYNC_MINUTES)
+    }
+
+    /// The reminders a new timed appointment gets: the person's choice, else [`DEFAULT_REMINDER`]
+    /// minutes before (as Outlook).
+    pub fn default_reminders(&self) -> Vec<i32> {
+        match &self.default_reminder {
+            Some(v) => ibercorreo_core::calendar::clean_reminders(v.iter().map(|m| i64::from(*m)).collect()),
+            None => vec![DEFAULT_REMINDER],
+        }
     }
 
     /// The working day in the calendar, `(start, end)` in minutes after midnight: the person's

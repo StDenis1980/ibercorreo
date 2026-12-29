@@ -56,6 +56,9 @@ pub struct Limits {
     /// Tinta: mail that arrived before this day comes as its header only (over IMAP); its text is
     /// downloaded when the person opens it ([`State::bodies`]). `None`: every message whole.
     pub full_since: Option<ibercorreo_core::Date>,
+    /// Tinta: a message of more than this many bytes comes as its header only, whatever its age
+    /// (over IMAP, which tells the size before the message is fetched). `None`: no limit.
+    pub max_whole_bytes: Option<u32>,
     /// Tinta: only the Inbox this time (an account's first sync over IMAP), so it shows in
     /// minutes; the other mailboxes follow at once in the next sync ([`Batch::folders_left`]).
     pub inbox_only: bool,
@@ -63,7 +66,7 @@ pub struct Limits {
 
 impl Default for Limits {
     fn default() -> Self {
-        Limits { new_per_folder: 500, fetch_batch: 25, flag_batch: 1000, folders: 500, full_since: None, inbox_only: false }
+        Limits { new_per_folder: 500, fetch_batch: 25, flag_batch: 1000, folders: 500, full_since: None, max_whole_bytes: None, inbox_only: false }
     }
 }
 
@@ -450,7 +453,22 @@ fn folder<S: Read + Write>(
     let mut fetched = 0usize;
     for chunk in newest.chunks(limits.fetch_batch.max(1)) {
         step(fetched, newest.len());
-        let (whole, headers): (Vec<u32>, Vec<u32>) = chunk.iter().partition(|uid| recent.as_ref().is_none_or(|r| r.contains(uid)));
+        let (mut whole, mut headers): (Vec<u32>, Vec<u32>) = chunk.iter().partition(|uid| recent.as_ref().is_none_or(|r| r.contains(uid)));
+        // Tinta: too big to take whole: the sizes are asked for first (a short answer), and what is
+        // over the limit comes as its header like old mail.
+        if let (Some(max), false) = (limits.max_whole_bytes, whole.is_empty()) {
+            let mut big = BTreeSet::new();
+            for item in client.uid_fetch(&uid_set(&whole)?, Items::Summary)? {
+                if let (Some(uid), Some(size)) = (item.uid, item.size)
+                    && size > max
+                {
+                    big.insert(uid);
+                }
+            }
+            let (over, under): (Vec<u32>, Vec<u32>) = whole.into_iter().partition(|uid| big.contains(uid));
+            whole = under;
+            headers.extend(over);
+        }
         for (uids, items) in [(whole, Items::Full), (headers, Items::Headers)] {
             if uids.is_empty() {
                 continue;

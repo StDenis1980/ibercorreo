@@ -186,7 +186,7 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Open message",
         group: "Home/Find",
         shortcut: None,
-        params: "id: number",
+        params: "id: number\nkeepFolder?: boolean — leave the open folder as it is (for a message of the same conversation kept in another folder)",
         edits: true,
         run: message_select,
     },
@@ -470,6 +470,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: time_zone,
     },
     CommandSpec {
+        id: "calendar.defaultReminder",
+        label: "Default reminder",
+        group: "File/Options",
+        shortcut: None,
+        params: "reminder?: minutes before the start | \"none\" | \"default\" (15 minutes) — what a new timed appointment, or a meeting you accept, reminds you with; leave it out to just say which is chosen. All-day events get none.",
+        edits: true,
+        run: default_reminder,
+    },
+    CommandSpec {
+        id: "calendar.secondTimeZone",
+        label: "Second time zone",
+        group: "File/Options",
+        shortcut: None,
+        params: "zone?: an IANA id (Europe/Lisbon), a Windows name or \"none\" — a second column of hours in the day and week views; leave it out to just say which is chosen",
+        edits: true,
+        run: second_time_zone,
+    },
+    CommandSpec {
         id: "calendar.workHours",
         label: "Work hours",
         group: "File/Options",
@@ -501,7 +519,7 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Download whole messages",
         group: "Send-Receive/Send & Receive",
         shortcut: None,
-        params: "months?: number — download whole only the mail of the last this many months (1 to 120); older mail comes as its header, and its text when it is opened; 0 for all mail whole (the default) — leave it out to just say which is chosen. IMAP accounts only.",
+        params: "months?: number — download whole only the mail of the last this many months (1 to 120); older mail comes as its header, and its text when it is opened; 0 for all mail whole (the default) — maxKb?: number — a message of more than this many kilobytes comes as its header whatever its age, and its text when it is opened (IMAP accounts only); 0 for no limit (the default). Leave both out to just say which are chosen. IMAP accounts only.",
         edits: true,
         run: full_mail,
     },
@@ -749,6 +767,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         params: "id?: number — default: the selected event\nstart: YYYY-MM-DDTHH:MM — the new start, as the calendar shows times; YYYY-MM-DD for an all-day event\nend?: same form — default: the same length as before (for an all-day event, the day after its last, as in event.add)\noccurrence?: YYYY-MM-DD — for a repeating appointment (required): the day of the occurrence moved, as the calendar shows it\nseries?: bool — with occurrence: move every occurrence by as much (default false: that one only, which becomes a changed occurrence)\n(Tinta: dragging it in the calendar)",
         edits: true,
         run: event_move,
+    },
+    CommandSpec {
+        id: "event.moveToCalendar",
+        label: "Move appointment to another calendar",
+        group: "Appointment/Actions",
+        shortcut: None,
+        params: "id?: number — default: the selected event (a repeating one moves with its changed occurrences)\ncalendar: number — the calendar's id (calendar.list)\n(Tinta) On a server calendar the appointment is deleted there and added to the new calendar at the next sync",
+        edits: true,
+        run: event_to_calendar,
     },
     CommandSpec {
         id: "event.update",
@@ -1446,7 +1473,10 @@ fn message_select(s: &mut Session, p: &Value) -> Result<Value> {
     let m = s.store.message_mut(id)?;
     // Opening a message marks it read, as Outlook does by default.
     m.seen = true;
-    s.folder = m.folder;
+    // Tinta: a message shown under a conversation (its Sent mail) is read where the list is.
+    if !bool_param(p, "keepFolder")?.unwrap_or(false) {
+        s.folder = m.folder;
+    }
     s.message = Some(id);
     // Selected even when its text cannot be read back; the reply says so.
     let body = s.store.content(id).map(|c| c.body.clone());
@@ -2052,20 +2082,11 @@ fn view_conversations(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Tinta: the messages of a conversation, in every folder of the message's account.
 fn message_conversation(s: &mut Session, p: &Value) -> Result<Value> {
-    const MAX: usize = 500;
     let id = target_message(s, p)?;
-    let account = account_of_message(s, id)?;
     let topic = ibercorreo_core::mail::conversation_topic(&s.store.message(id)?.subject);
-    let folders: std::collections::HashSet<FolderId> = s.store.folders_of(account).iter().map(|f| f.id).collect();
-    let all: Vec<&Message> = s.store.all_messages().filter(|m| folders.contains(&m.folder)).collect();
-    let mut found: Vec<&Message> = ibercorreo_core::mail::conversations(&all)
-        .into_iter()
-        .find(|g| g.iter().any(|&i| all.get(i).is_some_and(|m| m.id == id)))
-        .map(|g| g.into_iter().filter_map(|i| all.get(i).copied()).collect())
-        .unwrap_or_default();
-    found.sort_by(|a, b| b.date.cmp(&a.date).then(b.id.cmp(&a.id)));
-    found.truncate(MAX);
-    Ok(json!({ "id": id.0, "topic": topic, "messages": found.into_iter().map(summary).collect::<Vec<_>>() }))
+    let found = s.conversation_of(id)?;
+    let messages: Vec<Value> = found.iter().filter_map(|m| s.store.message(*m).ok()).map(summary).collect();
+    Ok(json!({ "id": id.0, "topic": topic, "messages": messages }))
 }
 
 fn view_plain_text(s: &mut Session, p: &Value) -> Result<Value> {
@@ -2284,7 +2305,7 @@ fn add_meeting(s: &mut Session, inv: &ibercorreo_ical::Invite, calendar: Option<
                 let mut ev = ie.clone().into_event(EventId(0), calendar);
                 // As Outlook: an accepted meeting reminds 15 minutes before unless it says otherwise.
                 if ev.reminders.is_empty() && matches!(ev.when, When::Timed { .. }) {
-                    ev.reminders = vec![15];
+                    ev.reminders = s.store.default_reminders();
                 }
                 ids.push(s.store.add_event(ev)?);
             }
@@ -2616,6 +2637,21 @@ fn time_zone(s: &mut Session, p: &Value) -> Result<Value> {
     }))
 }
 
+/// Tinta: a second column of hours beside the day and week views (`Store::second_zone`).
+fn second_time_zone(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(z) = str_param(p, "zone")? {
+        s.store.second_zone = if z.eq_ignore_ascii_case("none") {
+            None
+        } else {
+            let zone = Zone::named(z).ok_or_else(|| Error::not_found("time zone", ibercorreo_core::clamp_text(z, 64)))?;
+            Some(zone.name().to_string())
+        };
+        s.status = "Second time zone changed".into();
+    }
+    let zone = s.store.second_zone.as_deref().and_then(Zone::named);
+    Ok(json!({ "zone": zone.as_ref().map(Zone::name), "offset": zone.as_ref().map(|z| z.offset_label(s.now())) }))
+}
+
 const WEEKDAY_NAMES: [&str; 7] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
 /// A weekday by its English name or its first two or more letters (`mo`, `mon`, `Monday`): 0 for
@@ -2691,6 +2727,18 @@ fn clock(minutes: u16) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
+/// Tinta: the reminder new appointments get (`Store::default_reminders`).
+fn default_reminder(s: &mut Session, p: &Value) -> Result<Value> {
+    if matches!(p.get("reminder"), Some(Value::String(v)) if v.trim().eq_ignore_ascii_case("default")) {
+        s.store.default_reminder = None;
+        s.status = "Default reminder changed".into();
+    } else if let Some(r) = reminder_param(p)? {
+        s.store.default_reminder = Some(r);
+        s.status = "Default reminder changed".into();
+    }
+    Ok(json!({ "reminders": s.store.default_reminders(), "default": s.store.default_reminder.is_none() }))
+}
+
 /// Tinta: the working day in the calendar (`Store::work_hours`), as Outlook's "Work time".
 fn work_hours(s: &mut Session, p: &Value) -> Result<Value> {
     let start = str_param(p, "start")?;
@@ -2722,8 +2770,20 @@ fn full_mail(s: &mut Session, p: &Value) -> Result<Value> {
         s.status =
             if m == 0 { "All mail is downloaded whole".into() } else { "Older mail is downloaded as its header, and its text when opened".into() };
     }
+    if let Some(k) = u64_param(p, "maxKb")? {
+        let k = u32::try_from(k)
+            .ok()
+            .filter(|k| *k <= ibercorreo_store::MAX_WHOLE_KB)
+            .ok_or_else(|| Error::invalid("maxKb", format!("from 0 (no limit) to {} kilobytes", ibercorreo_store::MAX_WHOLE_KB)))?;
+        s.store.whole_max_kb = (k > 0).then_some(k);
+        s.status = if k == 0 {
+            "Big messages are downloaded whole".into()
+        } else {
+            "Big messages are downloaded as their header, and their text when opened".into()
+        };
+    }
     let months = s.store.full_months.unwrap_or(0);
-    Ok(json!({ "months": months, "since": s.full_since().map(|d| d.to_string()) }))
+    Ok(json!({ "months": months, "since": s.full_since().map(|d| d.to_string()), "maxKb": s.store.whole_max_kb.unwrap_or(0) }))
 }
 
 /// Tinta: ask for the text of a message that came as its header only.
@@ -3018,10 +3078,10 @@ fn event_add(s: &mut Session, p: &Value) -> Result<Value> {
         rrule: repeat_param(p, when)?,
         exdates: Vec::new(),
         recurrence_id: None,
-        // As Outlook: 15 minutes before an appointment, none for an all-day event.
+        // As Outlook: the default reminder (15 minutes unless chosen) for an appointment, none for an all-day event.
         reminders: match reminder_param(p)? {
             Some(r) => r,
-            None if matches!(when, When::Timed { .. }) => vec![15],
+            None if matches!(when, When::Timed { .. }) => s.store.default_reminders(),
             None => Vec::new(),
         },
         remote: None,
@@ -3221,6 +3281,30 @@ fn minutes_of(t: DateTime) -> i64 {
 /// Tinta: move or stretch an appointment, as dragging it does. `start` and `end` are times as the
 /// calendar shows them; the event keeps its own zone (or UTC, or floating) and gets the same
 /// instants in it.
+/// Tinta: move an appointment (with the rest of its series) to another calendar: a copy is added
+/// there and the original removed, so a server calendar it came from is told to delete it.
+fn event_to_calendar(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = match u64_param(p, "id")? {
+        Some(id) => EventId(id),
+        None => s.event.ok_or_else(|| Error::invalid("params", "no event is selected; pass id"))?,
+    };
+    let to = u32_param(p, "calendar")?.ok_or_else(|| Error::invalid("params", "calendar is required"))?;
+    let to = s.store.calendar(to)?.id;
+    let uid = s.store.event(id)?.uid.clone();
+    let parts: Vec<EventId> = s.store.events().iter().filter(|e| e.uid == uid && e.calendar != to).map(|e| e.id).collect();
+    let mut moved = Vec::new();
+    for old in parts {
+        let mut copy = s.store.remove_event(old)?;
+        copy.calendar = to;
+        copy.remote = None;
+        moved.push(s.store.add_event(copy)?);
+    }
+    s.status = if moved.is_empty() { "The appointment is already in that calendar".into() } else { "Appointment moved to the calendar".into() };
+    let selected = moved.first().copied().or(Some(id));
+    s.event = selected;
+    Ok(json!({ "moved": moved.len(), "ids": moved.iter().map(|e| e.0).collect::<Vec<_>>() }))
+}
+
 fn event_move(s: &mut Session, p: &Value) -> Result<Value> {
     let id = match u64_param(p, "id")? {
         Some(id) => EventId(id),
