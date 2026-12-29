@@ -103,6 +103,8 @@ pub enum FavoritePlace {
     Down,
     First,
     Last,
+    /// Tinta: this place in the list (0 is first; past the end is last), for dragging.
+    At(usize),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -566,6 +568,7 @@ impl Store {
             FavoritePlace::Down => at.saturating_add(1).min(last),
             FavoritePlace::First => 0,
             FavoritePlace::Last => last,
+            FavoritePlace::At(i) => i.min(last),
         };
         if target == at {
             return Ok(false);
@@ -1742,6 +1745,11 @@ mod tests {
         assert!(!s.set_favorite(ana_sent, true).unwrap(), "once only");
         assert_eq!(s.favorites(), [bob_inbox, ana_sent]);
         assert!(s.set_favorite(FolderId(9999), true).is_err());
+        assert!(s.move_favorite(ana_sent, FavoritePlace::At(0)).unwrap(), "dragged to the top");
+        assert_eq!(s.favorites(), [ana_sent, bob_inbox]);
+        assert!(!s.move_favorite(ana_sent, FavoritePlace::At(0)).unwrap(), "already there");
+        assert!(s.move_favorite(ana_sent, FavoritePlace::At(99)).unwrap(), "past the end is the end");
+        assert_eq!(s.favorites(), [bob_inbox, ana_sent]);
 
         let back = Store::from_json(&serde_json::to_vec(&s).unwrap()).unwrap();
         assert_eq!(back.favorites(), [bob_inbox, ana_sent]);

@@ -590,6 +590,8 @@ pub struct App {
     zone_names: Vec<String>,
     /// Reminders due, as `reminder.list` gave them, and when (egui time) that was asked.
     due: Vec<Value>,
+    /// Tinta: the favorite folder being dragged to another place.
+    favorite_drag: Option<FolderId>,
     /// Tinta: the letter just sent that Undo can still take back ([`undo_send_ui`]).
     undo_toast: Option<u64>,
     due_checked: Option<f64>,
@@ -898,6 +900,7 @@ impl App {
             zone_second: false,
             zone_names: Vec::new(),
             due: Vec::new(),
+            favorite_drag: None,
             undo_toast: None,
             due_checked: None,
             styled: None,
@@ -2567,8 +2570,45 @@ impl App {
                     self.folder_row(ui, None, &all);
                 }
                 let line = FolderLine { with_account: several, ..FolderLine::default() };
+                // Tinta: a favorite can be dragged to another place; the menu does the same by keyboard.
+                let mut spans: Vec<(FolderId, egui::Rect)> = Vec::new();
+                let mut drag_started = None;
+                let mut dropped = false;
                 for id in &favorites {
+                    let (top, left, right) = (ui.cursor().min.y, ui.max_rect().left(), ui.max_rect().right());
                     self.folder_row(ui, Some(*id), &line);
+                    let rect = egui::Rect::from_min_max(egui::pos2(left, top), egui::pos2(right, ui.cursor().min.y));
+                    let grab = ui.interact(rect, egui::Id::new(("favorite-drag", id.0)), Sense::drag());
+                    if grab.drag_started() {
+                        drag_started = Some(*id);
+                    }
+                    dropped |= grab.drag_stopped();
+                    spans.push((*id, rect));
+                }
+                if let Some(id) = drag_started {
+                    self.favorite_drag = Some(id);
+                    ui.ctx().request_repaint();
+                }
+                if let Some(dragged) = self.favorite_drag
+                    && let Some(pointer) = ui.input(|i| i.pointer.latest_pos())
+                {
+                    let place = spans.iter().filter(|(_, r)| r.center().y < pointer.y).count();
+                    let from = spans.iter().position(|(f, _)| *f == dragged);
+                    // After the dragged row is lifted out, the place counts one less past it.
+                    let to = if from.is_some_and(|f| f < place) { place.saturating_sub(1) } else { place };
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                    ui.ctx().request_repaint();
+                    if dropped {
+                        self.favorite_drag = None;
+                        if from != Some(to) {
+                            self.run("folder.favoriteMove", json!({ "folder": dragged.0, "to": to }));
+                        }
+                    } else if let Some(edge) = spans.get(place).map(|(_, r)| r.top()).or_else(|| spans.last().map(|(_, r)| r.bottom())) {
+                        let x = ui.max_rect().x_range();
+                        ui.painter().hline(x, edge, Stroke::new(3.0, self.tokens.accent));
+                    }
+                } else if dropped {
+                    self.favorite_drag = None;
                 }
                 if favorites.is_empty() {
                     ui.add_space(4.0);

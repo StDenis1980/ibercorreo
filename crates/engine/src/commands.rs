@@ -159,7 +159,7 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Move in Favorites",
         group: "Folder/Favorites",
         shortcut: None,
-        params: "folder?: number | role — default the open folder; it must be in Favorites\nto: \"up\" | \"down\" | \"first\" | \"last\"",
+        params: "folder?: number | role — default the open folder; it must be in Favorites\nto: \"up\" | \"down\" | \"first\" | \"last\" | a place, 0 for first",
         edits: true,
         run: folder_favorite_move,
     },
@@ -1579,12 +1579,13 @@ fn folder_favorite(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn folder_favorite_move(s: &mut Session, p: &Value) -> Result<Value> {
     let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
-    let to = match p.get("to").and_then(Value::as_str) {
-        Some("up") => FavoritePlace::Up,
-        Some("down") => FavoritePlace::Down,
-        Some("first") => FavoritePlace::First,
-        Some("last") => FavoritePlace::Last,
-        _ => return Err(Error::invalid("to", "to must be up, down, first or last")),
+    let to = match (p.get("to").and_then(Value::as_str), p.get("to").and_then(Value::as_u64)) {
+        (Some("up"), _) => FavoritePlace::Up,
+        (Some("down"), _) => FavoritePlace::Down,
+        (Some("first"), _) => FavoritePlace::First,
+        (Some("last"), _) => FavoritePlace::Last,
+        (_, Some(i)) => FavoritePlace::At(usize::try_from(i).unwrap_or(usize::MAX)),
+        _ => return Err(Error::invalid("to", "to must be up, down, first, last or a place (0 is first)")),
     };
     let moved = s.store.move_favorite(f, to)?;
     let at = s.store.favorites().iter().position(|x| *x == f).unwrap_or(0);
