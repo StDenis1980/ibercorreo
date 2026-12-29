@@ -566,3 +566,4 @@
 	Except if	Salbu hau bada
 	leave empty for no exception	utzi hutsik salbuespenik ez badago
 	{when}, except if {except}	{when}, salbu hau bada: {except}
+	Flagged	Markatuak

@@ -177,7 +177,7 @@ Status: 2026-11-24 · Pick from the top.
     dates) and the All mailboxes / Current mailbox / Current folder scope. The index is kept
     on disk (gap 7); only the messages changed since it was written are indexed at start or
     after a Send/Receive. Missing: searching
-    attachment contents, the server's search (IMAP `SEARCH`) for mail not downloaded, a Search ribbon tab with filter buttons, search folders that count their mail (saved searches are kept, listed under the empty box and as a Saved searches group in the folder pane since 2026-12-28, with the last 10 searches), relevance order (results are newest first) and `size:` (the size of a
+    attachment contents, the server's search (IMAP `SEARCH`) for mail not downloaded, a Search ribbon tab (filter buttons Unread, Flagged and Has attachment under the results add or take out `is:unread`, `is:flagged` and `has:attachment` since 2026-12-29), search folders that count their mail (saved searches are kept, listed under the empty box and as a Saved searches group in the folder pane since 2026-12-28, with the last 10 searches), relevance order (results are newest first) and `size:` (the size of a
     message is not kept). The words found are marked in the list rows (sender, subject, preview) since 2026-12-28; the reading pane marks them too, in plain and formatted text (2026-12-29). Date words (`received:yesterday`, `"last week"`, `"минулого місяця"`,
     `"semana pasada"`…) and `in:` a folder by name or role came 2026-11-24; in rules they are
     still words.16. **Rules (M3.5).** Client-side rules on new Inbox mail and on demand: a search-syntax

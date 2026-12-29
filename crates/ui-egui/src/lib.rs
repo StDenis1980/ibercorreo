@@ -31,6 +31,7 @@ mod message_remind_ui;
 mod partial_ui;
 mod pictures_ui;
 mod rich_table;
+mod search_chips_ui;
 mod send_later_ui;
 mod series_ui;
 pub mod theme;
@@ -2909,6 +2910,26 @@ impl App {
                 ui.label(RichText::new(tl("Updating the search index…")).small().color(t.text_weak));
             }
             if !self.search.is_empty() {
+                // Tinta: filter buttons that add or take out a word of the search syntax.
+                let mut next = None;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for (label, word) in search_chips_ui::CHIPS {
+                        let on = search_chips_ui::has_word(&self.search, word);
+                        let kind = if on { chrome::Kind::Primary } else { chrome::Kind::Secondary };
+                        if chrome::button(ui, &t, kind, None, chrome::words(tl(label)), true).on_hover_text(word).clicked() {
+                            next = Some(search_chips_ui::toggled(&self.search, word));
+                        }
+                    }
+                });
+                if let Some(q) = next {
+                    self.search = q.clone();
+                    if q.trim().is_empty() {
+                        self.search.clear();
+                    } else {
+                        self.run("search.messages", json!({ "query": q, "list": false }));
+                    }
+                }
                 // Where to look, as Outlook's scope list; shown while searching.
                 let scope = self.session.search_scope;
                 let mut chosen = scope;
