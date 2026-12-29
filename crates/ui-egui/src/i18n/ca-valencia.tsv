@@ -517,3 +517,38 @@
 	Archive conversation	Arxiva la conversa
 	Updating the search index…	Actualitzant l’índex de cerca…
 	Overlaps with {events}	Coincidix amb: {events}
+	Stop offering this address	Deixa d'oferir esta adreça
+	Address no longer offered	Ja no s'oferix l'adreça
+	A group: its name puts in all these addresses	Un grup: el seu nom posa totes estes adreces
+	{n} addresses	{n} adreces
+	Save this search	Guarda esta cerca
+	Remove this search from the saved ones	Lleva esta cerca de les guardades
+	Saved searches	Cerques guardades
+	Recent searches	Cerques recents
+	Clear recent searches	Esborra les cerques recents
+	Search saved	Cerca guardada
+	Search removed	Cerca llevada
+	Categorize as	Assigna la categoria
+	categorize as {name}	assigna la categoria {name}
+	(none)	(cap)
+	dd	dd
+	mm	mm
+	yyyy	aaaa
+	hh:mm	hh:mm
+	Pick a date	Tria una data
+	Write it like	Escriu-la així:
+	Write the date like {pattern}	Escriu la data així: {pattern}
+	Time	Hora
+	Clear	Esborra
+	Send later	Envia més tard
+	Change send time	Canvia l'hora d'enviament
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	El missatge espera en la safata d'eixida i s'envia a esta hora, mentres Tinta Correo estiga oberta.
+	Choose a time that has not passed.	Tria una hora que no haja passat.
+	Change time	Canvia l'hora
+	Send now	Envia ara
+	Back to Drafts	Torna als esborranys
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Programat: s'envia el {time}, mentres Tinta Correo estiga oberta.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	No enviat: la seua hora ({time}) ha passat mentres Tinta Correo estava tancada. Envia'l ara, tria una altra hora o torna'l als esborranys.
+	Not sent	No enviat
+	On {when}, {who} wrote:	El {when}, {who} va escriure:
+	The time of a letter has come: sending it	Ha arribat l'hora d'un missatge: s'envia

@@ -107,6 +107,14 @@ pub struct Session {
     /// Day, work week, week or month.
     pub calendar_mode: CalendarMode,
     pub search: String,
+    /// Tinta: how dates are written in what the engine composes (a reply's quote line); the front
+    /// end sets it from the language. Default: `2026-12-29`.
+    pub date_style: ibercorreo_core::DateStyle,
+    /// The line above a quoted message, with `{when}` and `{who}`: set by the front end in the
+    /// language of the interface.
+    pub quote_line: String,
+    /// What `{time}` stands for in `status`, when it says so.
+    pub status_time: String,
     /// Where `search` looks.
     pub search_scope: SearchScope,
     /// Set by commands that change the store; cleared by `file.save`.
@@ -131,6 +139,9 @@ pub struct Session {
     /// The current time in UTC, set by the front end (the engine never reads the clock, so it runs
     /// the same in tests, scripts and wasm).
     now: DateTime,
+    /// The first time the front end set (UTC): when this run began. A letter whose send time is
+    /// before it passed while the program was closed.
+    opened_at: Option<DateTime>,
     /// The computer's zone, set by the front end (UTC until it does).
     system_zone: Zone,
     /// The zone times are shown in: the store's choice, else the computer's. Kept in step with
@@ -155,6 +166,9 @@ impl Session {
             day: today,
             calendar_mode: CalendarMode::Month,
             search: String::new(),
+            date_style: ibercorreo_core::DateStyle::ISO,
+            quote_line: "On {when}, {who} wrote:".into(),
+            status_time: String::new(),
             search_scope: SearchScope::All,
             dirty: false,
             status: String::new(),
@@ -165,6 +179,7 @@ impl Session {
             bodies_wanted: std::collections::HashSet::new(),
             transfer_raw: std::collections::HashMap::new(),
             now: DateTime::midnight(today),
+            opened_at: None,
             system_zone: Zone::utc(),
             zone: Zone::utc(),
             undo: Vec::new(),
@@ -325,7 +340,46 @@ impl Session {
 
     /// Set the clock (UTC). Front ends call this before running commands.
     pub fn set_now(&mut self, now: DateTime) {
+        let before = self.now;
+        let first = self.opened_at.is_none();
+        if first {
+            self.opened_at = Some(now);
+        }
         self.now = now;
+        // Once a minute: a letter whose time has just come is sent now, not at the next timer.
+        if !first && (before.date != now.date || before.minute_of_day() != now.minute_of_day()) && self.letters_came_due(before, now) {
+            self.sync_requested = true;
+            self.status = "The time of a letter has come: sending it".into();
+        }
+    }
+
+    /// Tests: pretend this run began at `t`.
+    #[cfg(test)]
+    pub(crate) fn opened_at_for_test(&mut self, t: DateTime) {
+        self.opened_at = Some(t);
+    }
+
+    /// Where a letter in the Outbox stands against its send time: `None` for one that is not
+    /// scheduled (it goes at the next sync).
+    pub fn schedule_of(&self, m: &Message) -> Option<commands::Schedule> {
+        let at = m.send_at?;
+        let opened = self.opened_at.unwrap_or(self.now);
+        Some(if at <= opened {
+            commands::Schedule::Missed(at)
+        } else if at <= self.now {
+            commands::Schedule::Due(at)
+        } else {
+            commands::Schedule::Waiting(at)
+        })
+    }
+
+    fn letters_came_due(&self, before: DateTime, now: DateTime) -> bool {
+        self.store
+            .accounts
+            .iter()
+            .filter_map(|a| self.store.folder_by_role(a.id, FolderRole::Outbox).ok())
+            .flat_map(|f| self.store.messages_in(f))
+            .any(|m| m.send_at.is_some_and(|at| at > before && at <= now && Some(at) > self.opened_at))
     }
 
     /// Tinta: every account's Inbox, in the order of the accounts.
@@ -620,6 +674,10 @@ impl Session {
         let Ok(outbox) = self.store.folder_by_role(account, FolderRole::Outbox) else { return Vec::new() };
         let mut out = Vec::new();
         for m in self.store.messages_in(outbox) {
+            // Waiting for its time, or its time passed while the program was closed: it stays.
+            if matches!(self.schedule_of(m), Some(commands::Schedule::Waiting(_) | commands::Schedule::Missed(_))) {
+                continue;
+            }
             let Ok(raw) = commands::render(self, m.id) else { continue };
             let from = m.from.clone().unwrap_or_else(|| commands::the_user(self, account)).email;
             let to = m.to.iter().chain(&m.cc).chain(&m.bcc).map(|a| a.email.clone()).collect();
@@ -651,6 +709,11 @@ impl Session {
                     drafts.and_then(|to| self.store.move_message(r.id, to)).map(drop)
                 }
             };
+            if !matches!(r.outcome, Outcome::Later(_))
+                && let Ok(m) = self.store.message_mut(r.id)
+            {
+                m.send_at = None;
+            }
             match (&r.outcome, outcome) {
                 (Outcome::Sent { .. }, Ok(())) => {
                     sent = sent.saturating_add(1);
@@ -695,3 +758,54 @@ impl Session {
 
 #[cfg(test)]
 mod tests;
+
+/// Tinta: the words of the search `query` a message list marks as found.
+pub fn found_words(query: &str) -> Vec<String> {
+    ibercorreo_store::search::highlight_words(query)
+}
+
+/// Tinta: the character ranges of `text` where one of `words` (already folded) occurs.
+pub fn found_marks(text: &str, words: &[String]) -> Vec<(usize, usize)> {
+    if words.is_empty() {
+        return Vec::new();
+    }
+    // The folded characters, and which character of `text` each came from (a fold can make two).
+    let mut folded: Vec<char> = Vec::new();
+    let mut owner: Vec<usize> = Vec::new();
+    for (i, c) in text.chars().take(400).enumerate() {
+        for f in ibercorreo_store::search::fold(&c.to_string()).chars() {
+            folded.push(f);
+            owner.push(i);
+        }
+    }
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for word in words {
+        let w: Vec<char> = word.chars().collect();
+        if w.is_empty() || w.len() > folded.len() {
+            continue;
+        }
+        for start in 0..=folded.len() - w.len() {
+            if folded.get(start..start + w.len()) == Some(w.as_slice())
+                && let (Some(&a), Some(&b)) = (owner.get(start), owner.get(start + w.len() - 1))
+            {
+                out.push((a, b + 1));
+            }
+        }
+    }
+    out.sort_unstable();
+    out
+}
+
+#[cfg(test)]
+mod found_tests {
+    use super::*;
+
+    #[test]
+    fn accents_and_case_do_not_hide_a_word_and_the_range_is_in_the_original_text() {
+        let found = found_marks("Hola José, nos vemos", &["jose".to_string()]);
+        assert_eq!(found, [(5, 9)]);
+        assert!(found_marks("nothing here", &["jose".to_string()]).is_empty());
+        assert_eq!(found_marks("ana y Ana", &["ana".to_string()]).len(), 2);
+        assert_eq!(found_words("from:Ana -spam is:unread José"), ["ana", "jose"]);
+    }
+}

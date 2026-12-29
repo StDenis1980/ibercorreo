@@ -532,3 +532,38 @@
 	Second time zone changed	Segunda zona horaria cambiada
 	Second time column	Segunda columna de hora
 	Calendar time zone	Zona horaria del calendario
+	Stop offering this address	Dejar de ofrecer esta dirección
+	Address no longer offered	Ya no se ofrece la dirección
+	A group: its name puts in all these addresses	Grupo: su nombre pone todas estas direcciones
+	{n} addresses	{n} direcciones
+	Save this search	Guardar esta búsqueda
+	Remove this search from the saved ones	Quitar esta búsqueda de las guardadas
+	Saved searches	Búsquedas guardadas
+	Recent searches	Búsquedas recientes
+	Clear recent searches	Borrar búsquedas recientes
+	Search saved	Búsqueda guardada
+	Search removed	Búsqueda quitada
+	Categorize as	Asignar categoría
+	categorize as {name}	asignar la categoría {name}
+	(none)	(ninguna)
+	dd	dd
+	mm	mm
+	yyyy	aaaa
+	hh:mm	hh:mm
+	Pick a date	Elegir fecha
+	Write it like	Escríbela así:
+	Write the date like {pattern}	Escribe la fecha así: {pattern}
+	Time	Hora
+	Clear	Borrar
+	Send later	Enviar más tarde
+	Change send time	Cambiar la hora de envío
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	El mensaje espera en la Bandeja de salida y se envía a esta hora, mientras Tinta Correo esté abierta.
+	Choose a time that has not passed.	Elija una hora que no haya pasado.
+	Change time	Cambiar la hora
+	Send now	Enviar ahora
+	Back to Drafts	Volver a Borradores
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Programado: se envía el {time}, mientras Tinta Correo esté abierta.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	No enviado: su hora ({time}) pasó mientras Tinta Correo estaba cerrada. Envíelo ahora, elija otra hora o vuélvalo a Borradores.
+	Not sent	No enviado
+	On {when}, {who} wrote:	El {when}, {who} escribió:
+	The time of a letter has come: sending it	Ha llegado la hora de un mensaje: se envía

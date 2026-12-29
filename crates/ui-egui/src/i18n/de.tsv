@@ -519,3 +519,38 @@
 	Archive conversation	Unterhaltung archivieren
 	Updating the search index…	Suchindex wird aktualisiert…
 	Overlaps with {events}	Überschneidet sich mit: {events}
+	Stop offering this address	Diese Adresse nicht mehr vorschlagen
+	Address no longer offered	Die Adresse wird nicht mehr vorgeschlagen
+	A group: its name puts in all these addresses	Eine Gruppe: ihr Name fügt alle diese Adressen ein
+	{n} addresses	{n} Adressen
+	Save this search	Diese Suche speichern
+	Remove this search from the saved ones	Diese Suche aus den gespeicherten entfernen
+	Saved searches	Gespeicherte Suchen
+	Recent searches	Letzte Suchen
+	Clear recent searches	Letzte Suchen löschen
+	Search saved	Suche gespeichert
+	Search removed	Suche entfernt
+	Categorize as	Kategorie zuweisen
+	categorize as {name}	Kategorie {name} zuweisen
+	(none)	(keine)
+	dd	TT
+	mm	MM
+	yyyy	JJJJ
+	hh:mm	hh:mm
+	Pick a date	Datum wählen
+	Write it like	So schreiben:
+	Write the date like {pattern}	Das Datum so schreiben: {pattern}
+	Time	Uhrzeit
+	Clear	Löschen
+	Send later	Später senden
+	Change send time	Sendezeit ändern
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Die Nachricht wartet im Postausgang und wird zu dieser Zeit gesendet, solange Tinta Correo geöffnet ist.
+	Choose a time that has not passed.	Wählen Sie eine Zeit, die noch nicht vorbei ist.
+	Change time	Zeit ändern
+	Send now	Jetzt senden
+	Back to Drafts	Zurück zu den Entwürfen
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Geplant: wird am {time} gesendet, solange Tinta Correo geöffnet ist.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Nicht gesendet: Die Zeit ({time}) ist verstrichen, während Tinta Correo geschlossen war. Jetzt senden, eine andere Zeit wählen oder zurück in die Entwürfe legen.
+	Not sent	Nicht gesendet
+	On {when}, {who} wrote:	Am {when} schrieb {who}:
+	The time of a letter has come: sending it	Die Zeit einer Nachricht ist gekommen: sie wird gesendet

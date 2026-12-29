@@ -518,3 +518,38 @@
 	Archive conversation	Archivovat konverzaci
 	Updating the search index…	Aktualizuje se vyhledávací index…
 	Overlaps with {events}	Překrývá se s: {events}
+	Stop offering this address	Přestat nabízet tuto adresu
+	Address no longer offered	Adresa se už nenabízí
+	A group: its name puts in all these addresses	Skupina: její název vloží všechny tyto adresy
+	{n} addresses	Adres: {n}
+	Save this search	Uložit toto hledání
+	Remove this search from the saved ones	Odebrat toto hledání z uložených
+	Saved searches	Uložená hledání
+	Recent searches	Poslední hledání
+	Clear recent searches	Vymazat poslední hledání
+	Search saved	Hledání uloženo
+	Search removed	Hledání odebráno
+	Categorize as	Přiřadit kategorii
+	categorize as {name}	přiřadit kategorii {name}
+	(none)	(žádná)
+	dd	dd
+	mm	mm
+	yyyy	rrrr
+	hh:mm	hh:mm
+	Pick a date	Vybrat datum
+	Write it like	Napište to takto:
+	Write the date like {pattern}	Napište datum takto: {pattern}
+	Time	Čas
+	Clear	Vymazat
+	Send later	Odeslat později
+	Change send time	Změnit čas odeslání
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Zpráva čeká v poště k odeslání a odešle se v tento čas, dokud je Tinta Correo otevřená.
+	Choose a time that has not passed.	Vyberte čas, který ještě nenastal.
+	Change time	Změnit čas
+	Send now	Odeslat nyní
+	Back to Drafts	Zpět do konceptů
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Naplánováno: odešle se {time}, dokud je Tinta Correo otevřená.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Neodesláno: její čas ({time}) uplynul, když byla Tinta Correo zavřená. Odešlete ji nyní, vyberte jiný čas nebo ji vraťte do konceptů.
+	Not sent	Neodesláno
+	On {when}, {who} wrote:	{when}, {who} napsal(a):
+	The time of a letter has come: sending it	Nastal čas zprávy: odesílá se

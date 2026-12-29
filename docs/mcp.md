@@ -137,9 +137,11 @@ with `"partial": true` and has no text yet; `message.download` asks for it at th
 | `move_event` (`id`, `start`, `end?`: keeps the length without one; dates for an all-day event; `occurrence` for a repeating one, `series?`) | `event.move` | no |
 | `update_event` (`id`, `summary?`, `location?`, `description?`, `start?`, `end?`, `reminder?`, `occurrence?`, `series?`) | `event.update` | no |
 | `list_contacts` (`query?`, `book?`), `get_contact` (`id`) | `contact.list`, `contact.get` | yes |
-| `add_contact` (`name`, …), `update_contact` (`id`, …) | `contact.add`, `contact.update` | no |
+| `add_contact` (`name`, …, `group?`: a name for several addresses), `update_contact` (`id`, …) | `contact.add`, `contact.update` | no |
 | `add_sender_to_contacts` (`id`, `book?`: a sender already there is not added again) | `contact.addSender` | no |
 | `suggest_addresses` (`text`, `limit?`: contacts first, then the people written to) | `contact.suggest` | yes |
+| `search_history` (`clear?`), `remember_search` (`query`), `save_search` (`query`, `saved?`: false removes it) | `search.history`, `search.remember`, `search.save` | `search_history` yes |
+| `forget_suggested_address` (`email`: stop offering someone only written to) | `contact.forgetSuggestion` | no |
 | `list_birthdays` (`from?`, `to?`: default the next 30 days) | `contact.birthdays` | yes |
 
 Each tool's `annotations` carry `readOnlyHint` and `destructiveHint` as above (`openWorldHint` on
@@ -187,3 +189,11 @@ should mark every `read_message` and `search_messages` result.
 - 2026-11-24 — `add_sender_to_contacts` and `suggest_addresses`.
 - 2026-11-24 — `update_event`; `move_event` moves one occurrence of a series or the whole series.
 - 2026-11-24 — `list_birthdays`.
+
+## Send later
+
+`message.send` takes `at` (a local time in the future): the letter waits in the Outbox with its time and is sent
+only while the Tinta Correo window is open. If the time passes while the program is closed the letter is not
+sent: it stays in the Outbox as missed (`message.read` gives `schedule.state` `waiting`, `due` or `missed`) until
+`message.reschedule` (without `at`: send now; with `at`: another time) or `message.cancelSend` (back to Drafts).
+`message.reschedule` sends, so a server started without `--allow-send` refuses it too.

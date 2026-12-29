@@ -348,9 +348,27 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Send",
         group: "Message/Send",
         shortcut: Some("Ctrl+Enter"),
-        params: "id?: number — a draft; queued in Outbox and sent at the next Send/Receive\ncontentHash?: string — the draft's `contentHash` as message.read gave it: when given, a draft changed since then (recipients, subject, text, attachments) is not sent",
+        params: "id?: number — a draft; queued in Outbox and sent at the next Send/Receive\nat?: string — send it later: a local time in the future, `YYYY-MM-DDTHH:MM` or the person's own form. The letter waits in the Outbox, shown with its time, and goes out only while Tinta Correo is open; if the time passes while it is closed the letter is NOT sent: it stays in the Outbox as missed until message.reschedule (send now or another time) or message.cancelSend\ncontentHash?: string — the draft's `contentHash` as message.read gave it: when given, a draft changed since then (recipients, subject, text, attachments) is not sent",
         edits: true,
         run: message_send,
+    },
+    CommandSpec {
+        id: "message.reschedule",
+        label: "Change send time",
+        group: "Message/Send",
+        shortcut: None,
+        params: "id: number — a letter in the Outbox that waits for its time, or whose time passed while Tinta Correo was closed\nat?: string — the new time, local, `YYYY-MM-DDTHH:MM` or the person's own form, in the future. Without it the letter is sent at the next sync",
+        edits: true,
+        run: message_reschedule,
+    },
+    CommandSpec {
+        id: "message.cancelSend",
+        label: "Cancel scheduled send",
+        group: "Message/Send",
+        shortcut: None,
+        params: "id: number — a letter in the Outbox that waits for its time (or missed it): it goes back to Drafts, not sent",
+        edits: true,
+        run: message_cancel_send,
     },
     CommandSpec {
         id: "message.read",
@@ -905,6 +923,42 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: contact_add_sender,
     },
     CommandSpec {
+        id: "search.remember",
+        label: "Remember a search",
+        group: "Search/Options",
+        shortcut: None,
+        params: "query: string — a search that was run; the last 10 are offered when the box is empty (no undo step)",
+        edits: false,
+        run: search_remember,
+    },
+    CommandSpec {
+        id: "search.save",
+        label: "Save a search",
+        group: "Search/Options",
+        shortcut: None,
+        params: "query: string — the search text\nsaved?: boolean — true (default) keeps it, false removes it (at most 50; no undo step)",
+        edits: false,
+        run: search_save,
+    },
+    CommandSpec {
+        id: "search.history",
+        label: "Saved and recent searches",
+        group: "Search/Options",
+        shortcut: None,
+        params: "clear?: boolean — true forgets the recent searches (saved ones stay)\n(returns {saved, recent})",
+        edits: false,
+        run: search_history,
+    },
+    CommandSpec {
+        id: "contact.forgetSuggestion",
+        label: "Forget a suggested address",
+        group: "People/Find",
+        shortcut: None,
+        params: "email: string — an address offered because it was written to; it is no longer offered (a contact's address cannot be forgotten this way)",
+        edits: true,
+        run: contact_forget_suggestion,
+    },
+    CommandSpec {
         id: "contact.suggest",
         label: "Suggest addresses",
         group: "People/Find",
@@ -1091,7 +1145,7 @@ pub static REGISTRY: &[CommandSpec] = &[
 
 // ---- rules ----
 
-const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
+const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\ncategory?: string | false — give this colour category; false: none\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
 
 fn rule_json(s: &Session, r: &Rule) -> Value {
     let move_to = r.actions.iter().find_map(|a| match a {
@@ -1106,6 +1160,10 @@ fn rule_json(s: &Session, r: &Rule) -> Value {
         "query": r.query,
         "markRead": r.actions.contains(&RuleAction::MarkRead),
         "flag": r.actions.contains(&RuleAction::Flag),
+        "category": r.actions.iter().find_map(|a| match a {
+            RuleAction::Categorize { name } => Some(name.clone()),
+            _ => None,
+        }),
         "moveTo": move_to.map(|f| f.0),
         "moveToName": move_to.and_then(|f| s.store.folder(f).ok()).map(|f| f.name.clone()),
         "delete": r.actions.contains(&RuleAction::Delete),
@@ -1134,6 +1192,20 @@ fn rule_from_params(s: &Session, p: &Value, mut base: Rule) -> Result<Rule> {
             Some(false) => base.actions.retain(|a| *a != action),
             _ => {}
         }
+    }
+    match p.get("category") {
+        None | Some(Value::Null) => {}
+        Some(Value::Bool(false)) => base.actions.retain(|a| !matches!(a, RuleAction::Categorize { .. })),
+        Some(Value::String(raw)) => {
+            let name = ibercorreo_core::mail::category_name(raw).ok_or_else(|| Error::invalid("category", "a category name"))?;
+            // The category's own spelling, so the rule shows and gives it as made.
+            let Some(name) = s.store.categories.iter().find(|c| c.name.eq_ignore_ascii_case(&name)).map(|c| c.name.clone()) else {
+                return Err(Error::invalid("category", "no such category; make it first with category.create"));
+            };
+            base.actions.retain(|a| !matches!(a, RuleAction::Categorize { .. }));
+            base.actions.push(RuleAction::Categorize { name });
+        }
+        Some(_) => return Err(Error::invalid("category", "a category name or false")),
     }
     match p.get("moveTo") {
         None | Some(Value::Null) => {}
@@ -1208,7 +1280,9 @@ fn rule_run(s: &mut Session, p: &Value) -> Result<Value> {
 /// The status line for what rules did.
 pub(crate) fn rules_status(r: &ibercorreo_store::rules::RulesReport) -> String {
     let mut parts = Vec::new();
-    for (n, what) in [(r.moved, "moved"), (r.deleted, "deleted"), (r.marked_read, "marked read"), (r.flagged, "flagged")] {
+    for (n, what) in
+        [(r.moved, "moved"), (r.deleted, "deleted"), (r.marked_read, "marked read"), (r.flagged, "flagged"), (r.categorized, "categorized")]
+    {
         if n > 0 {
             parts.push(format!("{n} {what}"));
         }
@@ -1324,6 +1398,7 @@ fn summary(m: &Message) -> Value {
         "date": m.date.map(|d| format!("{d}Z")),
         "seen": m.seen,
         "flagged": m.flagged,
+        "sendAt": m.send_at.map(|d| format!("{d}Z")),
         "categories": m.categories,
         "partial": m.partial,
         "attachments": m.attachments.len(),
@@ -1841,11 +1916,13 @@ fn message_detach(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// `m`, which says `body`, quoted under a reply or forward.
-fn quote(m: &Message, body: &str) -> String {
+/// The time is the computer's local one, written as the language writes dates (`28.12.2026 08:07`).
+fn quote(s: &Session, m: &Message, body: &str) -> String {
     let who = m.from.as_ref().map(ToString::to_string).unwrap_or_default();
-    let when = m.date.map(|d| d.to_string()).unwrap_or_default();
+    let when = m.date.map(|d| s.date_style.date_time(s.zone().from_utc(d))).unwrap_or_default();
     let quoted: String = body.lines().map(|l| format!("> {l}\n")).collect();
-    format!("\n\nOn {when}, {who} wrote:\n{quoted}")
+    let line = s.quote_line.replace("{when}", &when).replace("{who}", &who);
+    format!("\n\n{line}\n{quoted}")
 }
 
 fn prefixed(prefix: &str, subject: &str) -> String {
@@ -1882,7 +1959,7 @@ fn reply(s: &mut Session, p: &Value, all: bool) -> Result<Value> {
     new_draft(
         s,
         account,
-        DraftParts { to, cc, bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text), answering: Some(&answered) },
+        DraftParts { to, cc, bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(s, &orig, &text), answering: Some(&answered) },
     )
 }
 
@@ -1897,7 +1974,7 @@ fn forward(s: &mut Session, p: &Value) -> Result<Value> {
     let out = new_draft(
         s,
         account,
-        DraftParts { to, cc: Vec::new(), bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(&orig, &text), answering: None },
+        DraftParts { to, cc: Vec::new(), bcc: Vec::new(), subject: &subject, body, signed: true, quoted: &quote(s, &orig, &text), answering: None },
     )?;
     // Tinta: the attachments go with it, as in Outlook; ones whose contents are not kept here
     // (mail that arrived before Correo kept them) cannot.
@@ -1983,14 +2060,87 @@ fn message_send(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // Fails on no recipients; proves the message can be written before it leaves Drafts.
     render(s, id)?;
+    let later = send_time(s, p)?;
     let outbox = s.store.folder_by_role(account, FolderRole::Outbox)?;
     s.store.message_mut(id)?.date = Some(s.now());
+    s.store.message_mut(id)?.send_at = later;
     s.store.move_message(id, outbox)?;
     s.fix_selection();
+    if let Some(at) = later {
+        scheduled_status(s, at);
+        return Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true, "sendAt": format!("{at}Z") }));
+    }
     // The window starts a Send/Receive for it now, or right after the one running.
     s.sync_requested = true;
     s.status = "Queued in Outbox: it is sent at the next sync".into();
     Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true }))
+}
+
+/// The status line for a letter that waits for `at` (UTC): the front end translates the line and
+/// puts `status_time` where it says `{time}`.
+fn scheduled_status(s: &mut Session, at: ibercorreo_core::DateTime) {
+    s.status_time = s.date_style.date_time(s.zone().from_utc(at));
+    s.status = "Scheduled: it is sent on {time}, while Tinta Correo is open.".into();
+}
+
+/// Where a scheduled letter stands (see [`Session::schedule_of`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Schedule {
+    /// Its time (UTC) has not come.
+    Waiting(ibercorreo_core::DateTime),
+    /// Its time came while the program was open: it goes at this sync.
+    Due(ibercorreo_core::DateTime),
+    /// Its time passed while the program was closed: it is not sent unless the person says so.
+    Missed(ibercorreo_core::DateTime),
+}
+
+/// The `at` parameter: a local time in the future, as UTC. `None` when absent.
+fn send_time(s: &Session, p: &Value) -> Result<Option<ibercorreo_core::DateTime>> {
+    let Some(text) = str_param(p, "at")? else { return Ok(None) };
+    let Some((date, Some((h, m)))) = s.date_style.parse(text) else {
+        return Err(Error::invalid("at", "write the date and the time, like 2026-12-29T16:00"));
+    };
+    let utc = s.zone().to_utc(ibercorreo_core::DateTime::new(date, h, m, 0)?);
+    if utc <= s.now() {
+        return Err(Error::invalid("at", "that time has passed: choose a later one"));
+    }
+    Ok(Some(utc))
+}
+
+fn waiting_letter(s: &Session, p: &Value) -> Result<MessageId> {
+    let id = target_message(s, p)?;
+    let m = s.store.message(id)?;
+    let in_outbox = s.store.folder(m.folder)?.role == FolderRole::Outbox;
+    if !in_outbox || !matches!(s.schedule_of(m), Some(Schedule::Waiting(_) | Schedule::Missed(_))) {
+        return Err(Error::invalid(
+            "message",
+            "only a letter in the Outbox that waits for its time can be changed; the others are sent at the next sync",
+        ));
+    }
+    Ok(id)
+}
+
+fn message_reschedule(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = waiting_letter(s, p)?;
+    let later = send_time(s, p)?;
+    s.store.message_mut(id)?.send_at = later;
+    if let Some(at) = later {
+        scheduled_status(s, at);
+        return Ok(json!({ "id": id.0, "sendAt": format!("{at}Z") }));
+    }
+    s.sync_requested = true;
+    s.status = "Queued in Outbox: it is sent at the next sync".into();
+    Ok(json!({ "id": id.0, "queued": true }))
+}
+
+fn message_cancel_send(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = waiting_letter(s, p)?;
+    let drafts = s.store.folder_by_role(account_of_message(s, id)?, FolderRole::Drafts)?;
+    s.store.message_mut(id)?.send_at = None;
+    s.store.move_message(id, drafts)?;
+    s.fix_selection();
+    s.status = "Not sent: the letter is back in Drafts".into();
+    Ok(json!({ "id": id.0, "folder": drafts.0 }))
 }
 
 fn message_read(s: &mut Session, p: &Value) -> Result<Value> {
@@ -2008,6 +2158,14 @@ fn message_read(s: &mut Session, p: &Value) -> Result<Value> {
         o.insert("attachmentList".into(), json!(m.attachments.iter().enumerate().map(|(i, a)| attachment_json(i, a)).collect::<Vec<_>>()));
         o.insert("account".into(), json!(s.store.account_of(m.folder)?.0));
         o.insert("contentHash".into(), json!(content_hash(s, id)?));
+        if let Some(sc) = s.schedule_of(m) {
+            let (state, at) = match sc {
+                Schedule::Waiting(at) => ("waiting", at),
+                Schedule::Due(at) => ("due", at),
+                Schedule::Missed(at) => ("missed", at),
+            };
+            o.insert("schedule".into(), json!({ "state": state, "at": format!("{at}Z") }));
+        }
         if s.store.folder(m.folder).is_ok_and(|f| f.role == FolderRole::Drafts) {
             o.insert("forgotAttachment".into(), json!(crate::attach_reminder::forgot_attachment(m, &content.body)));
         }
@@ -3468,7 +3626,7 @@ fn contact_json(c: &Contact) -> Value {
         "id": c.id, "uid": c.uid, "name": c.name, "emails": c.emails.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "phones": c.phones.iter().map(|p| json!({ "kind": p.kind, "number": p.number })).collect::<Vec<_>>(),
         "organization": c.organization, "title": c.title, "note": c.note, "birthday": c.birthday.map(|b| b.to_string()),
-        "kept": c.kept.len(), "book": c.book, "synced": c.remote.is_some(),
+        "kept": c.kept.len(), "book": c.book, "synced": c.remote.is_some(), "group": c.is_group(),
     })
 }
 
@@ -3521,6 +3679,11 @@ fn apply_contact_fields(c: &mut Contact, p: &Value) -> Result<()> {
     let organization = str_param(p, "organization")?;
     let title = str_param(p, "title")?;
     let note = str_param(p, "note")?;
+    let group = match p.get("group") {
+        None | Some(Value::Null) => None,
+        Some(Value::Bool(b)) => Some(*b),
+        Some(_) => return Err(Error::invalid("group", "true or false")),
+    };
     let birthday = match str_param(p, "birthday")?.map(str::trim) {
         None => None,
         Some("") => Some(None),
@@ -3552,6 +3715,9 @@ fn apply_contact_fields(c: &mut Contact, p: &Value) -> Result<()> {
     }
     if let Some(b) = birthday {
         c.birthday = b;
+    }
+    if let Some(g) = group {
+        c.set_group(g);
     }
     Ok(())
 }
@@ -3646,11 +3812,68 @@ fn contact_add_sender(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(with_existing(contact_add(s, &Value::Object(params))?, false))
 }
 
+/// The search text of `p`: trimmed, not empty, at most [`ibercorreo_store::MAX_SEARCH_TEXT`] characters.
+fn search_text(p: &Value) -> Result<String> {
+    let q = required_str(p, "query")?.trim();
+    if q.is_empty() {
+        return Err(Error::invalid("query", "a search to remember"));
+    }
+    Ok(q.chars().take(ibercorreo_store::MAX_SEARCH_TEXT).collect())
+}
+
+fn search_remember(s: &mut Session, p: &Value) -> Result<Value> {
+    let q = search_text(p)?;
+    s.store.recent_searches.retain(|r| *r != q);
+    s.store.recent_searches.insert(0, q);
+    s.store.recent_searches.truncate(ibercorreo_store::MAX_RECENT_SEARCHES);
+    s.dirty = true;
+    Ok(json!({ "recent": s.store.recent_searches }))
+}
+
+fn search_save(s: &mut Session, p: &Value) -> Result<Value> {
+    let q = search_text(p)?;
+    let keep = match p.get("saved") {
+        None | Some(Value::Null) => true,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err(Error::invalid("saved", "true or false")),
+    };
+    s.store.saved_searches.retain(|r| *r != q);
+    if keep {
+        if s.store.saved_searches.len() >= ibercorreo_store::MAX_SAVED_SEARCHES {
+            return Err(Error::invalid("query", "too many saved searches; remove one first"));
+        }
+        s.store.saved_searches.push(q);
+    }
+    s.dirty = true;
+    s.status = if keep { "Search saved" } else { "Search removed" }.into();
+    Ok(json!({ "saved": s.store.saved_searches }))
+}
+
+fn search_history(s: &mut Session, p: &Value) -> Result<Value> {
+    if matches!(p.get("clear"), Some(Value::Bool(true))) {
+        s.store.recent_searches.clear();
+        s.dirty = true;
+    }
+    Ok(json!({ "saved": s.store.saved_searches, "recent": s.store.recent_searches }))
+}
+
+fn contact_forget_suggestion(s: &mut Session, p: &Value) -> Result<Value> {
+    let email = required_str(p, "email")?;
+    let was = crate::addresses::forget(s, email)?;
+    s.status = "Address no longer offered".into();
+    Ok(json!({ "forgotten": was }))
+}
+
 fn contact_suggest(s: &mut Session, p: &Value) -> Result<Value> {
     let text = required_str(p, "text")?;
     let limit = usize::try_from(u64_param(p, "limit")?.unwrap_or(8)).unwrap_or(crate::addresses::MAX_SUGGESTIONS);
     let found = crate::addresses::suggest(s, text, limit);
-    Ok(Value::Array(found.iter().map(|f| json!({ "name": f.name, "email": f.email, "text": f.field_text(), "contact": f.contact })).collect()))
+    Ok(Value::Array(
+        found
+            .iter()
+            .map(|f| json!({ "name": f.name, "email": f.email, "text": f.field_text(), "contact": f.contact, "members": f.members.len() }))
+            .collect(),
+    ))
 }
 
 fn contact_birthdays(s: &mut Session, p: &Value) -> Result<Value> {

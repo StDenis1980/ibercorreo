@@ -528,3 +528,38 @@
 	Second time zone changed	Друга часова зона змінена
 	Second time column	Друга колонка часу
 	Calendar time zone	Часова зона календаря
+	Stop offering this address	Більше не пропонувати цю адресу
+	Address no longer offered	Адресу більше не пропонуємо
+	A group: its name puts in all these addresses	Група: її назва вставляє всі ці адреси
+	{n} addresses	{n} адрес
+	Save this search	Зберегти цей пошук
+	Remove this search from the saved ones	Прибрати цей пошук зі збережених
+	Saved searches	Збережені пошуки
+	Recent searches	Останні пошуки
+	Clear recent searches	Очистити останні пошуки
+	Search saved	Пошук збережено
+	Search removed	Пошук прибрано
+	Categorize as	Призначити категорію
+	categorize as {name}	призначити категорію {name}
+	(none)	(немає)
+	dd	дд
+	mm	мм
+	yyyy	рррр
+	hh:mm	гг:хв
+	Pick a date	Обрати дату
+	Write it like	Запишіть так:
+	Write the date like {pattern}	Запишіть дату так: {pattern}
+	Time	Час
+	Clear	Очистити
+	Send later	Надіслати пізніше
+	Change send time	Змінити час надсилання
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Лист чекає в «Вихідних» і піде в цей час, поки Tinta Correo відкрита.
+	Choose a time that has not passed.	Оберіть час, який ще не минув.
+	Change time	Змінити час
+	Send now	Надіслати зараз
+	Back to Drafts	Назад у чернетки
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Заплановано: піде {time}, поки Tinta Correo відкрита.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Не надіслано: його час ({time}) минув, поки Tinta Correo була закрита. Надішліть зараз, оберіть інший час або поверніть у чернетки.
+	Not sent	Не надіслано
+	On {when}, {who} wrote:	{when}, {who} написав(ла):
+	The time of a letter has come: sending it	Настав час листа: надсилаю його

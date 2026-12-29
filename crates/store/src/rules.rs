@@ -22,10 +22,15 @@ pub const MAX_NAME: usize = 200;
 pub const MAX_QUERY: usize = 1024;
 
 /// What a rule does to a message it matches.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum RuleAction {
     MarkRead,
+    /// Tinta: give the colour category `name` (kept even if the category is deleted later; it
+    /// then shows no colour).
+    Categorize {
+        name: String,
+    },
     Flag,
     /// Move to this folder (of the message's own account).
     Move {
@@ -73,6 +78,8 @@ pub struct RulesReport {
     pub deleted: usize,
     pub marked_read: usize,
     pub flagged: usize,
+    /// Messages given a category.
+    pub categorized: usize,
     /// Moves left undone: the folder is gone or belongs to another account.
     pub skipped: usize,
 }
@@ -80,7 +87,7 @@ pub struct RulesReport {
 impl RulesReport {
     /// Whether anything changed.
     pub fn changed(&self) -> bool {
-        self.moved > 0 || self.deleted > 0 || self.marked_read > 0 || self.flagged > 0
+        self.moved > 0 || self.deleted > 0 || self.marked_read > 0 || self.flagged > 0 || self.categorized > 0
     }
 }
 
@@ -217,6 +224,12 @@ impl Store {
                         report.marked_read = report.marked_read.saturating_add(1);
                     }
                 }
+                RuleAction::Categorize { name } if !m.has_category(name) && m.categories.len() < ibercorreo_core::mail::MAX_MESSAGE_CATEGORIES => {
+                    if let Ok(m) = self.message_mut(id) {
+                        m.categories.push(name.clone());
+                        report.categorized = report.categorized.saturating_add(1);
+                    }
+                }
                 RuleAction::Flag if !m.flagged => {
                     if let Ok(m) = self.message_mut(id) {
                         m.flagged = true;
@@ -294,7 +307,7 @@ mod tests {
         // Would delete the newsletter too, but the rule before it stops the run.
         s.add_rule(Rule::new("Junk", "from:promo OR from:news", vec![RuleAction::Delete])).unwrap();
         let report = s.run_rules(&[invoice, letter, spam, other, MessageId(999)], None);
-        assert_eq!(report, RulesReport { matched: 3, moved: 1, deleted: 1, marked_read: 1, flagged: 1, skipped: 0 });
+        assert_eq!(report, RulesReport { matched: 3, moved: 1, deleted: 1, marked_read: 1, flagged: 1, categorized: 0, skipped: 0 });
         let m = s.message(invoice).unwrap();
         assert!(m.flagged && m.seen && m.folder == inbox);
         assert_eq!(s.message(letter).unwrap().folder, news);

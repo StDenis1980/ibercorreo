@@ -166,8 +166,7 @@ Status: 2026-11-24 · Pick from the top.
     Add to contacts sits beside a message's sender (and on its context menu, with Copy address),
     and a sender already there is not added twice (`contact.addSender`); To, Cc and Bcc offer
     addresses while they are typed, contacts first, then the people written to (`contact.suggest`,
-    2026-11-24). Missing there: contact groups offered as one recipient, and forgetting an
-    address offered. Birthdays show in the calendar as Outlook's Birthdays calendar does
+    2026-11-24). A person only written to can be forgotten (✕ beside the address, or Shift+Delete on it; `contact.forgetSuggestion`, 2026-12-28; contacts are deleted as contacts). A contact marked as a group (the checkbox on its card, `group` on `contact.add`/`contact.update`, `KIND:group` in the vCard) is offered by its name and puts in all its addresses (2026-12-28; at most 50). Missing there: a group made from selected contacts or from a message's recipients, and groups inside groups. Birthdays show in the calendar as Outlook's Birthdays calendar does
     (2026-11-24): a rose chip with a cake and confetti and the age turned, in the month's cells, a
     ribbon over the day and week views, a dot in the small month, a card in the agenda with Send
     wishes, and in My Day; the calendar list shows or hides them (`calendar.birthdays`,
@@ -178,15 +177,13 @@ Status: 2026-11-24 · Pick from the top.
     dates) and the All mailboxes / Current mailbox / Current folder scope. The index is kept
     on disk (gap 7); only the messages changed since it was written are indexed at start or
     after a Send/Receive. Missing: searching
-    attachment contents, the server's search (IMAP `SEARCH`) for mail not downloaded, highlighting
-    the words found, a Search ribbon tab with filter buttons, search history and saved searches
-    (search folders), relevance order (results are newest first) and `size:` (the size of a
-    message is not kept). Date words (`received:yesterday`, `"last week"`, `"минулого місяця"`,
+    attachment contents, the server's search (IMAP `SEARCH`) for mail not downloaded, a Search ribbon tab with filter buttons, search folders that count their mail (saved searches are kept, listed under the empty box and as a Saved searches group in the folder pane since 2026-12-28, with the last 10 searches), relevance order (results are newest first) and `size:` (the size of a
+    message is not kept). The words found are marked in the list rows (sender, subject, preview) since 2026-12-28; the reading pane does not mark them yet. Date words (`received:yesterday`, `"last week"`, `"минулого місяця"`,
     `"semana pasada"`…) and `in:` a folder by name or role came 2026-11-24; in rules they are
     still words.16. **Rules (M3.5).** Client-side rules on new Inbox mail and on demand: a search-syntax
-    condition; mark read, flag, move, delete, stop. Missing: server-side rules (Sieve,
+    condition; mark read, flag, categorize (2026-12-28; a category that exists), move, delete, stop. Missing: server-side rules (Sieve,
     ManageSieve RFC 5804; Exchange inbox rules with M4) so mail is sorted while the app is closed,
-    forward/redirect and auto-reply actions, categories, "except if" conditions as their own
+    forward/redirect and auto-reply actions, "except if" conditions as their own
     field (`-word` covers simple cases), rules on sent mail, rules on mail arriving in folders
     other than the Inbox, import of Outlook rules (`.rwz`), and moves pushed to the server at
     once (they go at the next Send/Receive).
@@ -209,7 +206,7 @@ Status: 2026-11-24 · Pick from the top.
     gives them to mail, the list shows a dot per category and the reading pane their names, and
     search finds them with `category:`. Missing: keeping them on the server (IMAP keywords,
     Exchange and Microsoft 365 categories) so other devices see them, importing Outlook's
-    categories from `.pst` and `.msg`, a rule action that categorizes, a quick-click category,
+    categories from `.pst` and `.msg`, a quick-click category,
     and categories on appointments and contacts.
 19. **Conversations (M6.2g).** View › Conversations (the button beside the folder's name,
     `view.conversations`) groups a folder's mail one row per conversation with its newest message
@@ -291,3 +288,6 @@ Status: 2026-11-24 · Pick from the top.
 - 2026-11-24 — gap 10: work hours.
 - 2026-11-24 — gap 10: working days and the first day of the week.
 - 2026-11-24 — gap 10: all-day events and month chips drag.
+
+- Dates follow the person's region (`DateStyle`): event start/end have a text box in that form (ISO still accepted), a small calendar and a time list, the end follows the start, whole-day events take no time. Birthday, reminder, reading pane and the reply quote line use the same form. Not done: search `after:`/`before:` stay ISO.
+- Send later: `message.send` with `at`, Outbox shows the time, change/send now/back to Drafts; a time that passes while the program is closed is never sent silently (shown as not sent until the person chooses). Not done: sending while the program is closed (no background service).

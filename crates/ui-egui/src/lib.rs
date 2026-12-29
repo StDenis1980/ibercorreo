@@ -18,8 +18,10 @@ mod categories_ui;
 mod chrome;
 mod compose_files_ui;
 mod conversations_ui;
+mod datetime_ui;
 mod delete_ui;
 mod export_ui;
+mod found_ui;
 pub mod i18n;
 pub mod icons;
 mod inline_images;
@@ -28,6 +30,7 @@ mod link_ui;
 mod partial_ui;
 mod pictures_ui;
 mod rich_table;
+mod send_later_ui;
 mod series_ui;
 pub mod theme;
 mod tinta_consent_card;
@@ -70,6 +73,8 @@ struct EventForm {
     open: bool,
     summary: String,
     start: String,
+    /// The start the end was last made to follow.
+    start_seen: String,
     end: String,
     location: String,
     /// `repeat` for `event.add`: none, daily, weekdays, weekly, monthly, yearly.
@@ -97,6 +102,8 @@ struct RuleForm {
     query: String,
     mark_read: bool,
     flag: bool,
+    /// The category the rule gives; empty: none.
+    category: String,
     move_on: bool,
     move_to: Option<u32>,
     delete: bool,
@@ -123,6 +130,7 @@ impl RuleForm {
             query: r.get("query").and_then(Value::as_str).unwrap_or("").into(),
             mark_read: flag("markRead"),
             flag: flag("flag"),
+            category: r.get("category").and_then(Value::as_str).unwrap_or("").into(),
             move_on: move_to.is_some(),
             move_to,
             delete: flag("delete"),
@@ -148,6 +156,7 @@ impl RuleForm {
             "query": self.query,
             "markRead": self.mark_read,
             "flag": self.flag,
+            "category": if self.category.is_empty() { json!(false) } else { json!(self.category) },
             "moveTo": move_to,
             "delete": self.delete,
             "stop": self.stop,
@@ -168,6 +177,8 @@ struct ContactForm {
     title: String,
     birthday: String,
     note: String,
+    /// A group: a name for several addresses, offered as one recipient.
+    group: bool,
     /// The address book it is in, or goes to.
     book: u32,
 }
@@ -186,8 +197,9 @@ impl ContactForm {
             phones: c.phones.iter().map(|p| (p.kind.clone(), p.number.clone())).collect(),
             organization: c.organization.clone().unwrap_or_default(),
             title: c.title.clone().unwrap_or_default(),
-            birthday: c.birthday.map(|b| b.to_string()).unwrap_or_default(),
+            birthday: c.birthday.map(|b| i18n::date_style().date(b)).unwrap_or_default(),
             note: c.note.clone(),
+            group: c.is_group(),
             book: c.book,
         }
     }
@@ -196,7 +208,7 @@ impl ContactForm {
         let phones: Vec<Value> = self.phones.iter().filter(|(_, n)| !n.trim().is_empty()).map(|(k, n)| json!({ "kind": k, "number": n })).collect();
         let mut p = json!({
             "name": self.name, "email": self.email, "phones": phones, "organization": self.organization,
-            "title": self.title, "birthday": self.birthday, "note": self.note, "book": self.book,
+            "title": self.title, "birthday": i18n::date_style().parse_to_iso(&self.birthday).filter(|iso| iso.len() == 10).unwrap_or_else(|| self.birthday.clone()), "note": self.note, "book": self.book, "group": self.group,
         });
         if let (Some(id), Some(o)) = (self.id, p.as_object_mut()) {
             o.insert("id".into(), json!(id));
@@ -219,6 +231,9 @@ fn rule_summary(r: &Value) -> String {
     }
     if r["flag"].as_bool() == Some(true) {
         actions.push(tl("flag").into());
+    }
+    if let Some(name) = r["category"].as_str() {
+        actions.push(tf("categorize as {name}", &[("name", name)]));
     }
     if let Some(name) = r["moveToName"].as_str() {
         actions.push(tf("move to {folder}", &[("folder", tl(name))]));
@@ -547,6 +562,8 @@ pub struct App {
     /// The address book People shows; `None`: all of them.
     contact_book: Option<u32>,
     search: String,
+    /// The pointer is over the list of saved and recent searches under the search box.
+    search_list_hover: bool,
     /// Tinta: the results last listed for `search`, shown while the search index is busy on
     /// another thread (#108), and whether it is: the window then asks for the index to be warmed
     /// ([`App::search_waiting`]) and lists again on a later frame.
@@ -810,6 +827,8 @@ fn folder_tree(folders: &[&ibercorreo_core::Folder]) -> Vec<TreeRow> {
 
 /// The Favorites heading's key among [`App::folded`] (account ids are far below it).
 const FOLD_FAVORITES: u32 = u32::MAX;
+/// The Saved searches heading's key among [`App::folded`].
+const FOLD_SEARCHES: u32 = u32::MAX - 2;
 /// The height of a row in the message list.
 const ROW_HEIGHT: f32 = 84.0;
 
@@ -855,6 +874,7 @@ impl App {
             contact_query: String::new(),
             contact_book: None,
             search: String::new(),
+            search_list_hover: false,
             search_found: Vec::new(),
             search_waiting: false,
             scroll_to_morning: true,
@@ -1455,6 +1475,8 @@ impl App {
 
     pub fn ui(&mut self, ui: &mut Ui) {
         i18n::set_current(i18n::resolve(self.session.store.language.as_deref()));
+        self.session.date_style = i18n::date_style();
+        self.session.quote_line = tl("On {when}, {who} wrote:").to_string();
         let preference = match self.session.store.appearance.as_deref() {
             Some("light") => egui::ThemePreference::Light,
             Some("dark") => egui::ThemePreference::Dark,
@@ -1502,6 +1524,7 @@ impl App {
         self.series_window(ui);
         self.link_window(ui);
         self.attach_reminder_window(ui);
+        self.send_later_window(ui);
         self.keys_window(ui.ctx());
         self.categories_window(ui);
         tinta_reports_ui::first_start(self, ui.ctx());
@@ -1553,6 +1576,7 @@ impl App {
         let account = self.session.current_account();
         let folders: Vec<(u32, String)> = self.session.store.folders_of(account).iter().map(|f| (f.id.0, folder_label(f))).collect();
         let archive = self.session.store.folder_by_role(account, FolderRole::Archive).ok().map(|f| f.0);
+        let category_names: Vec<String> = self.session.store.categories.iter().map(|c| c.name.clone()).collect();
         chrome::dialog(ui.ctx(), &t, "rules", tl("Rules"), 640.0, &mut open, |ui, part| {
             use chrome::{Kind, Part, form_row};
             let f = &mut self.rule_form;
@@ -1661,6 +1685,18 @@ impl App {
                 ui.vertical(|ui| {
                     ui.checkbox(&mut f.mark_read, tl("Mark as read"));
                     ui.checkbox(&mut f.flag, tl("Flag"));
+                    if !category_names.is_empty() || !f.category.is_empty() {
+                        ui.horizontal(|ui| {
+                            ui.label(tl("Categorize as"));
+                            let shown = if f.category.is_empty() { tl("(none)").to_string() } else { f.category.clone() };
+                            egui::ComboBox::from_id_salt("rule-category").selected_text(shown).show_ui(ui, |ui| {
+                                ui.selectable_value(&mut f.category, String::new(), tl("(none)"));
+                                for n in &category_names {
+                                    ui.selectable_value(&mut f.category, n.clone(), n);
+                                }
+                            });
+                        });
+                    }
                     ui.horizontal(|ui| {
                         if ui.checkbox(&mut f.move_on, tl("Move to")).changed() && f.move_on {
                             f.delete = false;
@@ -1759,7 +1795,7 @@ impl App {
                             ui.set_width(ui.available_width());
                             ui.spacing_mut().item_spacing.y = 4.0;
                             ui.label(RichText::new(r["summary"].as_str().unwrap_or("")).strong().color(t.text));
-                            let when = r["start"].as_str().unwrap_or("").replace('T', " ");
+                            let when = datetime_ui::shown(r["start"].as_str().unwrap_or(""));
                             let place = r["location"].as_str().filter(|l| !l.is_empty()).map(|l| format!(" · 📍 {l}")).unwrap_or_default();
                             // When and where, how soon, and the buttons, on one line.
                             ui.horizontal(|ui| {
@@ -2276,7 +2312,12 @@ impl App {
                 ui.add(egui::Label::new(RichText::new(what).small().color(self.tokens.text_weak)).truncate());
                 ui.separator();
             }
-            ui.add(egui::Label::new(RichText::new(tl(&self.session.status)).small().color(self.tokens.text_weak)).truncate());
+            ui.add(
+                egui::Label::new(
+                    RichText::new(tl(&self.session.status).replace("{time}", &self.session.status_time)).small().color(self.tokens.text_weak),
+                )
+                .truncate(),
+            );
         });
     }
 
@@ -2508,6 +2549,15 @@ impl App {
                     ui.add_space(4.0);
                 }
             }
+            // Tinta: the saved searches, one click away like folders.
+            if !self.session.store.saved_searches.is_empty() {
+                ui.add_space(10.0);
+                if self.folder_heading(ui, FOLD_SEARCHES, tl("Saved searches"), None).0 {
+                    for q in self.session.store.saved_searches.clone() {
+                        self.saved_search_row(ui, &q);
+                    }
+                }
+            }
             for (account, email) in groups {
                 ui.add_space(10.0);
                 let key = account.map_or(u32::MAX - 1, |a| a.0);
@@ -2533,6 +2583,37 @@ impl App {
         if let Some(account) = settings {
             self.open_account_settings(account, "");
         }
+    }
+
+    /// One saved search in the folder pane: a click runs it, the context menu lets it go.
+    fn saved_search_row(&mut self, ui: &mut Ui, query: &str) {
+        let t = self.tokens;
+        let selected = self.search == query;
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+        let painter = ui.painter_at(rect);
+        if selected {
+            painter.rect_filled(rect, 6.0, t.accent_soft);
+            painter.rect_filled(egui::Rect::from_min_size(rect.min + vec2(0.0, 7.0), vec2(3.0, rect.height() - 14.0)), 1.5, t.accent);
+        } else if resp.hovered() {
+            painter.rect_filled(rect, 6.0, t.accent_soft.gamma_multiply(0.5));
+        }
+        painter.text(egui::pos2(rect.left() + 22.0, rect.center().y), egui::Align2::CENTER_CENTER, "★", egui::FontId::proportional(13.0), t.accent);
+        let galley = one_line(&painter, query, egui::FontId::proportional(14.0), t.text, rect.width() - 52.0);
+        painter.galley(egui::pos2(rect.left() + 38.0, rect.center().y - galley.size().y / 2.0), galley, t.text);
+        let resp = resp.on_hover_text(query);
+        if resp.clicked() {
+            self.search = query.to_string();
+            if self.session.view != View::Mail {
+                self.run("view.mail", json!({}));
+            }
+            self.run("search.messages", json!({ "query": query, "list": false }));
+        }
+        resp.context_menu(|ui| {
+            if ui.button(tl("Remove this search from the saved ones")).clicked() {
+                self.run("search.save", json!({ "query": query, "saved": false }));
+                ui.close();
+            }
+        });
     }
 
     /// A heading of the folder pane that folds what is under it: `(open, settings clicked)`.
@@ -2836,18 +2917,28 @@ impl App {
         };
         // Only the rows in view are laid out: a folder can hold tens of thousands of messages.
         egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW_HEIGHT, rows.len(), |ui, range| {
+            // Tinta: the words the search found, marked in each row.
+            let found = ibercorreo_engine::found_words(&self.search);
+            let mark_tint = t.accent.gamma_multiply(0.28);
             for row in rows.get(range).unwrap_or_default() {
                 let id = row.id;
                 let Ok(m) = self.session.store.message(id) else { continue };
                 let selected = self.session.message == Some(id);
                 let role = self.session.store.folder(m.folder).map(|f| f.role).ok();
-                let who = if matches!(role, Some(FolderRole::Sent | FolderRole::Drafts)) {
+                let who = if matches!(role, Some(FolderRole::Sent | FolderRole::Drafts | FolderRole::Outbox)) {
                     m.to.first().map(|a| tf("To: {names}", &[("names", a.display())])).unwrap_or_else(|| tl("(no recipients)").into())
                 } else {
                     m.from.as_ref().map(|a| a.display().to_string()).unwrap_or_else(|| tl("(unknown sender)").into())
                 };
                 let subject = if m.subject.is_empty() { tl("(no subject)").to_string() } else { m.subject.clone() };
-                let when = m.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default();
+                let when = match self.session.schedule_of(m) {
+                    // A letter with a send time shows it (or that it was not sent) instead of when it was queued.
+                    Some(ibercorreo_engine::commands::Schedule::Missed(_)) => tl("Not sent").to_string(),
+                    Some(ibercorreo_engine::commands::Schedule::Waiting(at) | ibercorreo_engine::commands::Schedule::Due(at)) => {
+                        i18n::date_style().date_time(self.session.zone().from_utc(at))
+                    }
+                    None => m.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default(),
+                };
                 let (seen, flagged, attachment, preview) = (m.seen, m.flagged, !m.attachments.is_empty(), m.preview(80));
                 let m_folder = m.folder;
                 let sender = m.from.as_ref().map(|a| a.email.clone());
@@ -2875,6 +2966,7 @@ impl App {
                 let when_w = painter.layout_no_wrap(when.clone(), font(theme::CAPTION), t.text_weak).size().x;
                 let name_galley = one_line(&painter, &who, font(15.0), strong, rect.right() - 14.0 - when_w - 10.0 - x);
                 let name = Rect::from_min_size(egui::pos2(x, rect.top() + 12.0), name_galley.size());
+                found_ui::paint(&painter, name.min, &name_galley, &ibercorreo_engine::found_marks(&who, &found), mark_tint, t.accent);
                 painter.galley(name.min, name_galley, strong);
                 if let conversations_ui::Kind::Head { count, open, .. } = row.kind {
                     // A small arrow, right when closed and down when open, drawn (the font has none).
@@ -2900,17 +2992,25 @@ impl App {
                 }
                 let subj_color = if seen { t.text } else { strong };
                 let subj_room = rect.right() - 14.0 - if flagged { 22.0 } else { 0.0 } - x;
-                painter.galley(egui::pos2(x, rect.top() + 35.0), one_line(&painter, &subj, font(theme::BODY), subj_color, subj_room), subj_color);
+                let subj_galley = one_line(&painter, &subj, font(theme::BODY), subj_color, subj_room);
+                let subj_pos = egui::pos2(x, rect.top() + 35.0);
+                found_ui::paint(&painter, subj_pos, &subj_galley, &ibercorreo_engine::found_marks(&subj, &found), mark_tint, t.accent);
+                painter.galley(subj_pos, subj_galley, subj_color);
                 // Tinta: the preview stops short of the category dots.
                 let dots_room = if category_colors.is_empty() { 0.0 } else { 14.0 + 13.0 * category_colors.len().min(6) as f32 };
                 let preview_clip = Rect::from_min_max(rect.min, egui::pos2(rect.right() - dots_room, rect.bottom()));
-                painter.with_clip_rect(preview_clip).text(
-                    egui::pos2(x, rect.top() + 57.0),
-                    egui::Align2::LEFT_TOP,
-                    &preview,
-                    font(13.0),
-                    t.text_weak,
+                let preview_painter = painter.with_clip_rect(preview_clip);
+                let preview_galley = preview_painter.layout_no_wrap(preview.clone(), font(13.0), t.text_weak);
+                let preview_pos = egui::pos2(x, rect.top() + 57.0);
+                found_ui::paint(
+                    &preview_painter,
+                    preview_pos,
+                    &preview_galley,
+                    &ibercorreo_engine::found_marks(&preview, &found),
+                    mark_tint,
+                    t.accent,
                 );
+                preview_painter.galley(preview_pos, preview_galley, t.text_weak);
                 categories_ui::dots(&painter, egui::pos2(rect.right() - 14.0, rect.top() + 65.0), &category_colors);
                 if flagged {
                     painter.text(egui::pos2(rect.right() - 14.0, rect.top() + 35.0), egui::Align2::RIGHT_TOP, "⚑", font(14.0), t.flag);
@@ -2981,6 +3081,9 @@ impl App {
             self.content = Some((id, self.session.store.content(id).map_err(|e| e.to_string())));
         }
         let content = self.content.as_ref().map(|(_, c)| c.clone());
+        if let Some(id) = self.session.message {
+            self.schedule_strip(ui, id);
+        }
         // Borrowed, not cloned: an HTML body can be megabytes, and this runs every frame.
         let Some(m) = self.session.message.and_then(|id| self.session.store.message(id).ok()) else {
             // Centred, not justified: a justified label spreads its letters apart.
@@ -3004,7 +3107,7 @@ impl App {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(
-                    RichText::new(m.date.map(|d| self.session.zone().from_utc(d).to_string().replace('T', " ")).unwrap_or_default())
+                    RichText::new(m.date.map(|d| i18n::date_style().date_time(self.session.zone().from_utc(d))).unwrap_or_default())
                         .color(t.text_weak),
                 );
             });
@@ -3174,14 +3277,21 @@ impl App {
     fn compose(&mut self, ui: &mut Ui) {
         let t = self.tokens;
         let hint = self.letter_hint();
+        // Tinta: an address the person asked to stop being offered (set in the frame before).
+        if let Some(email) = self.completion.forget.take() {
+            self.run("contact.forgetSuggestion", serde_json::json!({ "email": email }));
+            self.completion.refresh();
+        }
         let Some(d) = self.draft.as_mut() else { return };
         let mut send = false;
+        let mut later = false;
         let mut discard = false;
         let mut attach = false;
         let mut paste = false;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             send = chrome::button(ui, &t, chrome::Kind::Primary, Some(Icon::Sent), "Send", true).clicked();
+            later = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Calendar), send_later_ui::TITLE, true).clicked();
             attach = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Clip), compose_files_ui::ATTACH, true)
                 .on_hover_text(tl(compose_files_ui::ATTACH_TIP))
                 .clicked();
@@ -3270,6 +3380,8 @@ impl App {
         }
         if send {
             self.send_draft(ui.ctx(), id);
+        } else if later {
+            self.ask_send_later(&ui.ctx().clone(), id, false);
         } else if discard {
             self.run("message.delete", json!({ "id": id }));
         }
@@ -3277,11 +3389,16 @@ impl App {
 
     /// Send draft `id`; words promising a file with none attached ask first, as in Outlook (Tinta).
     fn send_draft(&mut self, ctx: &egui::Context, id: u64) {
+        self.send_draft_at(ctx, id, None);
+    }
+
+    /// [`Self::send_draft`], at a local time (`YYYY-MM-DDTHH:MM`) when there is one.
+    fn send_draft_at(&mut self, ctx: &egui::Context, id: u64, at: Option<String>) {
         let body = self.draft.as_ref().map(|d| d.body.as_str()).unwrap_or_default();
         if self.session.store.message(MessageId(id)).is_ok_and(|m| ibercorreo_engine::attach_reminder::forgot_attachment(m, body)) {
-            attach_reminder_ui::ask(ctx, id);
+            attach_reminder_ui::ask(ctx, id, at);
         } else {
-            self.run("message.send", json!({ "id": id }));
+            self.run("message.send", json!({ "id": id, "at": at }));
         }
     }
 
@@ -3399,10 +3516,13 @@ impl App {
                         birthdays_ui::chip(&p, chip, &t, b);
                         y += 22.0;
                     }
-                    for o in self.session.store.shown_events_on(day, self.session.zone()) {
+                    let day_events: Vec<_> = self.session.store.shown_events_on(day, self.session.zone()).into_iter().collect();
+                    for (n, o) in day_events.iter().enumerate() {
                         let e = o.event;
                         if y + 20.0 > rect.bottom() {
-                            p.text(egui::pos2(rect.left() + 8.0, y), egui::Align2::LEFT_TOP, "…", egui::FontId::proportional(12.0), t.text_weak);
+                            // Tinta: how many are left out, so a busy day is not read as a short one.
+                            let more = tf("+{n} more", &[("n", &day_events.len().saturating_sub(n).to_string())]);
+                            p.text(egui::pos2(rect.left() + 8.0, y), egui::Align2::LEFT_TOP, more, egui::FontId::proportional(12.0), t.text_weak);
                             break;
                         }
                         let chip = egui::Rect::from_min_size(egui::pos2(rect.left() + 4.0, y), vec2(rect.width() - 8.0, 20.0));
@@ -3969,6 +4089,7 @@ impl App {
         self.event_form = EventForm {
             open: true,
             summary: e.summary.clone(),
+            start_seen: start.clone(),
             start,
             end,
             location: e.location.clone(),
@@ -4099,6 +4220,7 @@ impl App {
         let default_id = reminder_id(&default_reminders);
         let default_label = REMINDERS.iter().find(|(id, _)| *id == default_id).map_or("15 minutes", |(_, label)| *label);
         let editing = self.event_form.editing;
+        let (today, week_start) = (self.session.today(), self.session.store.week_start());
         let title = if editing.is_some() { tl(series_ui::EDIT_TITLE) } else { tl("New Appointment") };
         chrome::dialog(ui.ctx(), &t, "new-appointment", title, 520.0, &mut open, |ui, part| {
             use chrome::{Kind, Part, form_row};
@@ -4112,16 +4234,28 @@ impl App {
                 return;
             }
             let f = &mut self.event_form;
-            for (label, field, hint) in [
-                ("Title", &mut f.summary, ""),
-                ("Start", &mut f.start, "2026-10-22T09:00 or 2026-10-22"),
-                ("End", &mut f.end, "optional"),
-                ("Location", &mut f.location, ""),
-            ] {
-                form_row(ui, &t, label, None, |ui| {
-                    theme::field(ui, egui::TextEdit::singleline(field).hint_text(tl(hint)).desired_width(f32::INFINITY));
-                });
+            form_row(ui, &t, "Title", None, |ui| {
+                theme::field(ui, egui::TextEdit::singleline(&mut f.summary).desired_width(f32::INFINITY));
+            });
+            // Tinta: dates are typed as the language writes them, or picked; the end moves with the start.
+            if f.start_seen.is_empty() {
+                f.start_seen = f.start.clone();
             }
+            let when = (today, week_start);
+            form_row(ui, &t, "Start", None, |ui| {
+                datetime_ui::field(ui, &t, egui::Id::new("event-start"), &mut f.start, when, false, true);
+            });
+            // Once the start is settled (not while it is being typed), the end follows it.
+            if f.start != f.start_seen && !datetime_ui::is_editing(ui.ctx(), egui::Id::new("event-start")) {
+                f.end = datetime_ui::moved_end(&f.start_seen, &f.start, &f.end);
+                f.start_seen = f.start.clone();
+            }
+            form_row(ui, &t, "End", None, |ui| {
+                datetime_ui::field(ui, &t, egui::Id::new("event-end"), &mut f.end, when, true, true);
+            });
+            form_row(ui, &t, "Location", None, |ui| {
+                theme::field(ui, egui::TextEdit::singleline(&mut f.location).desired_width(f32::INFINITY));
+            });
             form_row(ui, &t, "Attendees", None, |ui| {
                 theme::field(
                     ui,
@@ -4189,6 +4323,11 @@ impl App {
         });
         if cancel {
             open = false;
+        }
+        // A date typed in a form that is not a date waits for the person to fix it.
+        if save && (datetime_ui::is_bad(ui.ctx(), egui::Id::new("event-start")) || datetime_ui::is_bad(ui.ctx(), egui::Id::new("event-end"))) {
+            self.session.status = tf("Write the date like {pattern}", &[("pattern", &datetime_ui::hint(true))]);
+            save = false;
         }
         if save && let Some((id, day, series)) = editing {
             let f = &self.event_form;
@@ -4438,6 +4577,8 @@ impl App {
         }
         form_row(ui, &t, "Name", None, |ui| theme::field(ui, line(&mut f.name, "")));
         form_row(ui, &t, "Email", None, |ui| theme::field(ui, line(&mut f.email, tl("one or more, comma-separated"))));
+        // Tinta: a group is written to as one recipient: its name stands for all its addresses.
+        ui.checkbox(&mut f.group, tl("A group: its name puts in all these addresses"));
         ui.add_space(10.0);
         ui.label(RichText::new(tl("Phone")).color(t.text_weak));
         let mut remove = None;
@@ -4463,7 +4604,7 @@ impl App {
         ui.add_space(10.0);
         form_row(ui, &t, "Organization", None, |ui| theme::field(ui, line(&mut f.organization, "")));
         form_row(ui, &t, "Job title", None, |ui| theme::field(ui, line(&mut f.title, "")));
-        form_row(ui, &t, "Birthday", None, |ui| theme::field(ui, line(&mut f.birthday, "YYYY-MM-DD")));
+        form_row(ui, &t, "Birthday", None, |ui| theme::field(ui, line(&mut f.birthday, &datetime_ui::hint(false))));
         ui.add_space(10.0);
         ui.label(RichText::new(tl("Notes")).color(t.text_weak));
         theme::field(ui, egui::TextEdit::multiline(&mut f.note).desired_rows(3).desired_width(f32::INFINITY));
@@ -4628,7 +4769,7 @@ fn short_when(dt: ibercorreo_core::DateTime, today: Date) -> String {
         }
         format!("{} {}", day_num(dt.date), month_abbr(dt.date.month()))
     } else {
-        dt.date.to_string()
+        i18n::date_style().date(dt.date)
     }
 }
 

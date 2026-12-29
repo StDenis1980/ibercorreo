@@ -517,3 +517,38 @@
 	Archive conversation	Artxibatu elkarrizketa
 	Updating the search index…	Bilaketa-indizea eguneratzen…
 	Overlaps with {events}	Honekin bat dator: {events}
+	Stop offering this address	Utzi helbide hau eskaintzeari
+	Address no longer offered	Helbidea ez da gehiago eskaintzen
+	A group: its name puts in all these addresses	Talde bat: bere izenak helbide hauek guztiak jartzen ditu
+	{n} addresses	{n} helbide
+	Save this search	Gorde bilaketa hau
+	Remove this search from the saved ones	Kendu bilaketa hau gordetakoetatik
+	Saved searches	Gordetako bilaketak
+	Recent searches	Azken bilaketak
+	Clear recent searches	Garbitu azken bilaketak
+	Search saved	Bilaketa gorde da
+	Search removed	Bilaketa kendu da
+	Categorize as	Esleitu kategoria
+	categorize as {name}	esleitu {name} kategoria
+	(none)	(bat ere ez)
+	dd	ee
+	mm	hh
+	yyyy	uuuu
+	hh:mm	oo:mm
+	Pick a date	Aukeratu data
+	Write it like	Idatzi horrela:
+	Write the date like {pattern}	Idatzi data horrela: {pattern}
+	Time	Ordua
+	Clear	Garbitu
+	Send later	Bidali geroago
+	Change send time	Aldatu bidaltzeko ordua
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Mezuak irteera-ontzian itxaroten du eta ordu honetan bidaliko da, Tinta Correo irekita dagoen bitartean.
+	Choose a time that has not passed.	Aukeratu pasa ez den ordu bat.
+	Change time	Aldatu ordua
+	Send now	Bidali orain
+	Back to Drafts	Itzuli zirriborroetara
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Programatuta: {time}(e)an bidaliko da, Tinta Correo irekita dagoen bitartean.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Ez bidalia: bere ordua ({time}) pasa da Tinta Correo itxita zegoela. Bidali orain, aukeratu beste ordu bat edo itzuli zirriborroetara.
+	Not sent	Ez bidalia
+	On {when}, {who} wrote:	{when}, {who}(e)k idatzi zuen:
+	The time of a letter has come: sending it	Mezu baten ordua iritsi da: bidaltzen

@@ -59,7 +59,23 @@ pub struct Contact {
     pub legacy_phone: Option<String>,
 }
 
+/// The vCard line (RFC 6350) that marks a card as a group: a list of addresses written to as one.
+const GROUP_LINE: &str = "KIND:group";
+
 impl Contact {
+    /// Tinta: whether this card is a group, a name for several addresses.
+    pub fn is_group(&self) -> bool {
+        self.kept.iter().any(|l| l.trim().eq_ignore_ascii_case(GROUP_LINE))
+    }
+
+    /// Tinta: make this card a group, or an ordinary contact again.
+    pub fn set_group(&mut self, group: bool) {
+        self.kept.retain(|l| !l.trim().eq_ignore_ascii_case(GROUP_LINE));
+        if group {
+            self.kept.push(GROUP_LINE.to_string());
+        }
+    }
+
     /// A contact with only a name.
     pub fn new(name: &str) -> Contact {
         Contact {

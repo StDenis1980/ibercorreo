@@ -519,3 +519,38 @@
 	Archive conversation	Archiver la conversation
 	Updating the search index…	Mise à jour de l’index de recherche…
 	Overlaps with {events}	Chevauche : {events}
+	Stop offering this address	Ne plus proposer cette adresse
+	Address no longer offered	L'adresse n'est plus proposée
+	A group: its name puts in all these addresses	Un groupe : son nom insère toutes ces adresses
+	{n} addresses	{n} adresses
+	Save this search	Enregistrer cette recherche
+	Remove this search from the saved ones	Retirer cette recherche des recherches enregistrées
+	Saved searches	Recherches enregistrées
+	Recent searches	Recherches récentes
+	Clear recent searches	Effacer les recherches récentes
+	Search saved	Recherche enregistrée
+	Search removed	Recherche retirée
+	Categorize as	Attribuer la catégorie
+	categorize as {name}	attribuer la catégorie {name}
+	(none)	(aucune)
+	dd	jj
+	mm	mm
+	yyyy	aaaa
+	hh:mm	hh:mm
+	Pick a date	Choisir une date
+	Write it like	Écrivez-la ainsi :
+	Write the date like {pattern}	Écrivez la date ainsi : {pattern}
+	Time	Heure
+	Clear	Effacer
+	Send later	Envoyer plus tard
+	Change send time	Changer l'heure d'envoi
+	The letter waits in the Outbox and is sent at this time, while Tinta Correo is open.	Le message attend dans la boîte d'envoi et part à cette heure, tant que Tinta Correo est ouvert.
+	Choose a time that has not passed.	Choisissez une heure qui n'est pas passée.
+	Change time	Changer l'heure
+	Send now	Envoyer maintenant
+	Back to Drafts	Retour aux brouillons
+	Scheduled: it is sent on {time}, while Tinta Correo is open.	Planifié : il part le {time}, tant que Tinta Correo est ouvert.
+	Not sent: its time ({time}) passed while Tinta Correo was closed. Send it now, choose another time or take it back to Drafts.	Non envoyé : son heure ({time}) est passée pendant que Tinta Correo était fermé. Envoyez-le maintenant, choisissez une autre heure ou remettez-le dans les brouillons.
+	Not sent	Non envoyé
+	On {when}, {who} wrote:	Le {when}, {who} a écrit :
+	The time of a letter has come: sending it	L'heure d'un message est venue : envoi en cours

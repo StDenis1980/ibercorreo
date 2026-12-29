@@ -514,7 +514,7 @@ impl App {
                         .id(crate::keys_ui::search_id())
                         .hint_text(tl("Search mail"))
                         .frame(Frame::NONE)
-                        .desired_width(ui.available_width());
+                        .desired_width(ui.available_width() - 44.0);
                     let r = ui.add(edit).on_hover_text(tl(crate::SEARCH_HELP));
                     if r.changed() {
                         if self.session.view != View::Mail {
@@ -523,6 +523,13 @@ impl App {
                         let q = self.search.clone();
                         self.run("search.messages", json!({ "query": q, "list": false }));
                     }
+                    // Tinta: the searches run last come back by name when the box is empty.
+                    if r.lost_focus() && !self.search.trim().is_empty() {
+                        let q = self.search.clone();
+                        self.run("search.remember", json!({ "query": q }));
+                    }
+                    self.saved_search_star(ui);
+                    self.search_history_list(ui, &r);
                 });
             });
         });
@@ -552,6 +559,73 @@ impl App {
             self.share_button(ui);
             self.whats_new_button(ui);
         });
+    }
+
+    /// ☆ or ★ at the end of the search box: keep this search by its text, or let it go.
+    fn saved_search_star(&mut self, ui: &mut Ui) {
+        let t = self.tokens;
+        let query = self.search.trim().to_string();
+        if query.is_empty() {
+            return;
+        }
+        let saved = self.session.store.saved_searches.contains(&query);
+        let glyph = RichText::new(if saved { "★" } else { "☆" }).size(16.0).color(if saved { t.accent } else { t.text_weak });
+        let tip = tl(if saved { "Remove this search from the saved ones" } else { "Save this search" });
+        if ui.add(egui::Button::new(glyph).frame(false)).on_hover_text(tip).clicked() {
+            self.run("search.save", json!({ "query": query, "saved": !saved }));
+        }
+    }
+
+    /// Under an empty, focused search box: the saved searches, then the recent ones.
+    fn search_history_list(&mut self, ui: &mut Ui, edit: &egui::Response) {
+        let t = self.tokens;
+        let (saved, recent) = (self.session.store.saved_searches.clone(), self.session.store.recent_searches.clone());
+        let open = self.search.is_empty() && (edit.has_focus() || self.search_list_hover) && !(saved.is_empty() && recent.is_empty());
+        if !open {
+            self.search_list_hover = false;
+            return;
+        }
+        let mut pick = None;
+        let mut clear = false;
+        let area =
+            egui::Area::new(egui::Id::new("search-history")).order(egui::Order::Foreground).fixed_pos(edit.rect.left_bottom() + vec2(-24.0, 14.0));
+        let shown = area.show(ui.ctx(), |ui| {
+            Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_min_width(edit.rect.width().max(260.0));
+                if !saved.is_empty() {
+                    ui.label(RichText::new(tl("Saved searches")).small().color(t.text_weak));
+                    for q in &saved {
+                        if ui.selectable_label(false, RichText::new(format!("★ {q}")).color(t.text)).clicked() {
+                            pick = Some(q.clone());
+                        }
+                    }
+                }
+                if !recent.is_empty() {
+                    ui.label(RichText::new(tl("Recent searches")).small().color(t.text_weak));
+                    for q in &recent {
+                        if ui.selectable_label(false, RichText::new(q).color(t.text)).clicked() {
+                            pick = Some(q.clone());
+                        }
+                    }
+                    if ui.small_button(tl("Clear recent searches")).clicked() {
+                        clear = true;
+                    }
+                }
+            });
+        });
+        self.search_list_hover = shown.response.contains_pointer();
+        if clear {
+            self.run("search.history", json!({ "clear": true }));
+        }
+        if let Some(q) = pick {
+            self.search = q.clone();
+            self.search_list_hover = false;
+            if self.session.view != View::Mail {
+                self.run("view.mail", json!({}));
+            }
+            self.run("search.messages", json!({ "query": q, "list": false }));
+            self.run("search.remember", json!({ "query": q }));
+        }
     }
 
     /// Tinta Office: copies the link to the website, to send to someone (`app.share`).

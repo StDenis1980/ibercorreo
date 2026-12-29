@@ -9,6 +9,7 @@
 pub mod calendar;
 pub mod contact;
 pub mod date;
+pub mod date_style;
 pub mod error;
 pub mod mail;
 pub mod recur;
@@ -18,6 +19,7 @@ pub mod zone;
 pub use calendar::{Calendar, CalendarRemote, Event, EventId, EventRemote};
 pub use contact::{AddressBook, Contact, Phone};
 pub use date::{Date, DateTime, Weekday};
+pub use date_style::DateStyle;
 pub use error::{Error, Result};
 pub use mail::{Account, AccountId, Address, Category, Content, Folder, FolderId, FolderRole, Message, MessageId, RemoteFolder, RemoteRef, Security};
 pub use zone::Zone;

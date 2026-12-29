@@ -530,7 +530,8 @@ impl Default for Limits {
 
 impl Limits {
     fn allows(&self, command: &str) -> bool {
-        (command != "message.send" || self.send) && self.commands.as_ref().is_none_or(|c| c.iter().any(|x| x == command))
+        (!matches!(command, "message.send" | "message.reschedule") || self.send)
+            && self.commands.as_ref().is_none_or(|c| c.iter().any(|x| x == command))
     }
 
     fn lists(&self, t: &Tool) -> bool {
@@ -888,7 +889,7 @@ impl Server {
 
     /// Runs `command` if the limits allow it.
     fn run(&mut self, command: &str, params: Value) -> Result<Value, String> {
-        if command == "message.send" && !self.limits.send {
+        if matches!(command, "message.send" | "message.reschedule") && !self.limits.send {
             return Err("sending is off on this server: start it with --allow-send to let an assistant send approved drafts".into());
         }
         if !self.limits.allows(command) {

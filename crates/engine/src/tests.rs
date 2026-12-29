@@ -952,6 +952,8 @@ fn each_account_signs_its_own_mail_above_the_quote() {
     let reply = body(&s, v);
     let at = |needle: &str| reply.find(needle).unwrap();
     assert!(at("Tinta Office") < at("wrote:"), "the signature sits above the quote: {reply}");
+    let on_line = reply.lines().find(|l| l.starts_with("On ")).unwrap();
+    assert!(!on_line.as_bytes().windows(2).any(|w| w[0].is_ascii_digit() && w[1] == b'T'), "a date a person can read: {on_line}");
 
     // The other account has none; changing other settings keeps a signature.
     let personal = s.store.accounts.get(1).unwrap().id;
@@ -1469,6 +1471,25 @@ fn search_takes_date_words_and_folders() {
 }
 
 #[test]
+fn a_rule_can_give_a_category_that_exists() {
+    let mut s = session();
+    assert!(s.run("rule.add", &json!({"query": "presupuesto", "category": "Clients"})).is_err(), "no such category yet");
+    s.run("category.create", &json!({"name": "Clients"})).unwrap();
+    let r = s.run("rule.add", &json!({"query": "presupuesto", "category": "clients"})).unwrap();
+    assert_eq!(r["category"], "Clients");
+    s.run("folder.select", &json!({"folder": "inbox"})).unwrap();
+    let report = s.run("rule.run", &Value::Null).unwrap();
+    assert!(report["categorized"].as_u64().unwrap() >= 1);
+    let tagged: Vec<_> = s.store.all_messages().filter(|m| m.has_category("Clients")).collect();
+    assert!(!tagged.is_empty() && tagged.iter().all(|m| m.subject.to_lowercase().contains("presupuesto")));
+    // Running again changes nothing: the category is not given twice.
+    let again = s.run("rule.run", &Value::Null).unwrap();
+    assert_eq!(again["categorized"], 0);
+    let id = r["id"].as_u64().unwrap();
+    assert!(s.run("rule.set", &json!({"id": id, "category": false})).is_err(), "a rule needs an action");
+}
+
+#[test]
 fn rules_are_made_listed_reordered_and_run_on_a_folder_with_undo() {
     let mut s = session();
     let a = s.run("rule.add", &json!({"query": "presupuesto", "flag": true, "markRead": true})).unwrap();
@@ -1870,6 +1891,40 @@ fn a_sender_becomes_a_contact_and_addresses_are_suggested() {
     assert!(text(&s.run("contact.suggest", &json!({"text": "denys"})).unwrap()).is_empty(), "own address left out");
     assert_eq!(text(&s.run("contact.suggest", &json!({"text": "mar", "limit": 1})).unwrap()).len(), 1);
     assert!(s.run("contact.suggest", &json!({})).is_err());
+    // A person only written to can be forgotten; a contact cannot, and the choice is kept.
+    s.run("contact.forgetSuggestion", &json!({"email": "MARIA@example.es"})).unwrap();
+    let after = text(&s.run("contact.suggest", &json!({"text": "MAR"})).unwrap());
+    assert_eq!(after, ["Marta Iglesias <marta@example.es>", "Martín Ruiz <martin@example.es>"]);
+    assert!(s.run("contact.forgetSuggestion", &json!({"email": "marta@example.es"})).is_err(), "contacts stay");
+    assert_eq!(s.run("contact.forgetSuggestion", &json!({"email": "maria@example.es"})).unwrap()["forgotten"], json!(false));
+    assert!(s.store.export_preferences().contains("maria@example.es"));
+}
+
+#[test]
+fn a_group_is_offered_by_its_name_and_puts_in_all_its_addresses() {
+    let mut s = Session::new(Store::new(), Date::EPOCH);
+    s.run("contact.add", &json!({"name": "Equipo de ventas", "email": "ana@example.es, luis@example.es", "group": true})).unwrap();
+    s.run("contact.add", &json!({"name": "Ana Torres", "email": "ana@example.es"})).unwrap();
+    let found = s.run("contact.suggest", &json!({"text": "equi"})).unwrap();
+    let found = found.as_array().unwrap();
+    assert_eq!(found.len(), 1);
+    let text = found[0]["text"].as_str().unwrap();
+    assert!(text.contains("ana@example.es") && text.contains("luis@example.es"), "{text}");
+    assert_eq!(found[0]["members"], json!(2));
+    // Its members are not hidden behind it, and the group does not claim their addresses.
+    let one = s.run("contact.suggest", &json!({"text": "ana"})).unwrap();
+    assert_eq!(one.as_array().unwrap().len(), 1);
+    assert_eq!(one[0]["members"], json!(0));
+    // It stays a group through a vCard file (KIND:group, RFC 6350).
+    let card = ibercorreo_vcard::write_card(s.store.contact(found[0]["contact"].as_u64().unwrap()).unwrap());
+    let back = ibercorreo_vcard::parse(&card).unwrap();
+    assert!(back.contacts.first().is_some_and(|c| c.is_group() && c.emails.len() == 2), "{card}");
+    // It stays a group through an edit, and can stop being one.
+    let id = found[0]["contact"].as_u64().unwrap();
+    s.run("contact.update", &json!({"id": id, "note": "x"})).unwrap();
+    assert_eq!(s.run("contact.suggest", &json!({"text": "equi"})).unwrap().as_array().unwrap().len(), 1);
+    s.run("contact.update", &json!({"id": id, "group": false})).unwrap();
+    assert!(s.run("contact.suggest", &json!({"text": "equi"})).unwrap().as_array().unwrap().iter().all(|f| f["members"] == json!(0)));
 }
 
 #[test]
@@ -2298,4 +2353,100 @@ fn mail_that_only_shares_a_subject_is_not_one_conversation_and_a_reply_joins_wha
         ["f2@b.example"],
         "the id itself goes with the text, for the header it will be sent with"
     );
+}
+
+#[test]
+fn searches_are_remembered_newest_first_and_can_be_saved() {
+    let mut s = Session::new(Store::new(), Date::EPOCH);
+    for q in ["uno", "dos", "uno"] {
+        s.run("search.remember", &json!({"query": format!(" {q} ")})).unwrap();
+    }
+    let h = s.run("search.history", &json!({})).unwrap();
+    assert_eq!(h["recent"], json!(["uno", "dos"]));
+    for i in 0..20 {
+        s.run("search.remember", &json!({"query": format!("q{i}")})).unwrap();
+    }
+    assert!(s.run("search.history", &json!({})).unwrap()["recent"].as_array().unwrap().len() < 20, "the list is capped");
+    assert!(s.run("search.remember", &json!({"query": "  "})).is_err());
+    s.run("search.save", &json!({"query": "from:ana is:unread"})).unwrap();
+    s.run("search.save", &json!({"query": "from:ana is:unread"})).unwrap();
+    assert_eq!(s.run("search.history", &json!({"clear": true})).unwrap()["saved"], json!(["from:ana is:unread"]));
+    assert!(s.run("search.history", &json!({})).unwrap()["recent"].as_array().unwrap().is_empty());
+    assert!(s.store.export_preferences().contains("from:ana is:unread"));
+    s.run("search.save", &json!({"query": "from:ana is:unread", "saved": false})).unwrap();
+    assert!(s.run("search.history", &json!({})).unwrap()["saved"].as_array().unwrap().is_empty());
+    assert!(!s.can_undo(), "no undo step for a list of searches");
+}
+
+#[test]
+fn a_letter_with_a_time_waits_and_one_that_missed_it_is_not_sent_silently() {
+    use ibercorreo_core::DateTime;
+    let mut s = session();
+    let day = s.today();
+    let at = |h, m| DateTime::new(day, h, m, 0).unwrap();
+    s.set_now(at(9, 0));
+    let compose = |s: &mut Session| {
+        s.run("message.compose", &json!({"to": "ana@example.org", "subject": "later", "body": "Hi"})).unwrap()["id"].as_u64().unwrap()
+    };
+    let id = compose(&mut s);
+    let past = format!("{day}T08:00");
+    assert!(s.run("message.send", &json!({"id": id, "at": past})).is_err(), "a time that has passed is refused");
+    s.run("message.send", &json!({"id": id, "at": format!("{day}T11:00")})).unwrap();
+    assert!(s.outbox(AccountId(0)).is_empty(), "it waits for its time");
+    assert!(!s.sync_requested);
+    let m = s.store.message(MessageId(id)).unwrap();
+    assert!(matches!(s.schedule_of(m), Some(commands::Schedule::Waiting(_))));
+
+    // The time comes while the program is open: a sync is asked for and the letter goes with it.
+    s.set_now(at(10, 59));
+    assert!(!s.sync_requested);
+    s.set_now(at(11, 0));
+    assert!(s.sync_requested);
+    assert_eq!(s.outbox(AccountId(0)).len(), 1);
+
+    // Another letter whose time passed before the program was opened again: it stays.
+    let id2 = compose(&mut s);
+    s.run("message.send", &json!({"id": id2, "at": format!("{day}T12:00")})).unwrap();
+    s.sync_requested = false;
+    s.opened_at_for_test(at(13, 0));
+    s.set_now(at(13, 0));
+    let m = s.store.message(MessageId(id2)).unwrap();
+    assert!(matches!(s.schedule_of(m), Some(commands::Schedule::Missed(_))));
+    assert!(!s.sync_requested, "a missed letter does not start a sync");
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id2)));
+    assert_eq!(s.run("message.read", &json!({"id": id2})).unwrap()["schedule"]["state"], "missed");
+    // The person chooses: another time, now, or not at all.
+    s.run("message.reschedule", &json!({"id": id2, "at": format!("{day}T15:00")})).unwrap();
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id2)));
+    s.run("message.reschedule", &json!({"id": id2})).unwrap();
+    assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id2)));
+    assert!(s.run("message.cancelSend", &json!({"id": id2})).is_err(), "already queued for the next sync");
+    let id3 = compose(&mut s);
+    s.run("message.send", &json!({"id": id3, "at": format!("{day}T16:00")})).unwrap();
+    s.run("message.cancelSend", &json!({"id": id3})).unwrap();
+    let drafts = s.store.folder_by_role(AccountId(0), FolderRole::Drafts).unwrap();
+    assert_eq!(s.store.message(MessageId(id3)).unwrap().folder, drafts);
+}
+
+#[test]
+fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_check() {
+    let mut s = session();
+    s.quote_line = "El {when}, {who} escribió:".into();
+    let first = s.store.all_messages().find(|m| m.from.is_some()).map(|m| m.id).unwrap();
+    let reply = s.run("message.reply", &json!({"id": first.0})).unwrap();
+    let body = s.run("message.read", &json!({"id": reply["id"].as_u64().unwrap()})).unwrap()["body"].as_str().unwrap().to_string();
+    assert!(body.contains("escribió:") && !body.contains("wrote:"), "{body}");
+    for line in [
+        "El 28.12.2026 09:00, Ana escribió:",
+        "28.12.2026 09:00, Ana написав(ла):",
+        "28.12.2026, Ana napsal(a):",
+        "28.12.2026, Ana napisał(a):",
+        "28.12.2026, Ana a scris:",
+        "28.12.2026, Ana escreveu:",
+        "28.12.2026, Ana rašė:",
+        "28.12.2026, Ana idatzi zuen:",
+    ] {
+        let said = format!("Gracias.\n\n{line}\n> Te adjunto la factura.");
+        assert!(!crate::attach_reminder::mentions_attachment("", &said), "the quote is not the person's own words: {said}");
+    }
 }
