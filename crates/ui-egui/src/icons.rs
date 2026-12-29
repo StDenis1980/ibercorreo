@@ -51,6 +51,8 @@ pub enum Icon {
     Smile,
     Globe,
     Report,
+    /// Tinta Office: a four-pointed spark, the AI assistant menu.
+    Spark,
     /// A dialog's close button.
     Close,
     /// A tick: the chosen item of a menu, an accepted invitation.
@@ -347,6 +349,21 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             p.add(egui::Shape::line(page.to_vec(), w));
             p.line_segment([at(0.0, -0.14), at(0.0, 0.08)], w);
             p.circle_filled(at(0.0, 0.19), s * 0.045, color);
+        }
+        Icon::Spark => {
+            p.add(egui::Shape::closed_line(
+                vec![
+                    at(0.0, -0.32),
+                    at(0.07, -0.07),
+                    at(0.32, 0.0),
+                    at(0.07, 0.07),
+                    at(0.0, 0.32),
+                    at(-0.07, 0.07),
+                    at(-0.32, 0.0),
+                    at(-0.07, -0.07),
+                ],
+                w,
+            ));
         }
         Icon::Bell => {
             p.add(egui::Shape::line(

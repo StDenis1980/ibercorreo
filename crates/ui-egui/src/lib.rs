@@ -33,6 +33,7 @@ mod rich_table;
 mod send_later_ui;
 mod series_ui;
 pub mod theme;
+mod tinta_connect_ui;
 mod tinta_consent_card;
 pub mod tinta_feedback;
 mod tinta_reports_ui;

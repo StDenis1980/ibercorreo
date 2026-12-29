@@ -814,6 +814,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-agent-connect"
+version = "0.1.0"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=c5e710d84613d3749529a55b604d1961c7946f36#c5e710d84613d3749529a55b604d1961c7946f36"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "crc32fast"
 version = "1.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1836,6 +1844,7 @@ dependencies = [
 name = "ibercorreo-ui-egui"
 version = "0.4.0"
 dependencies = [
+ "craft-agent-connect",
  "egui",
  "ibercorreo-core",
  "ibercorreo-engine",
