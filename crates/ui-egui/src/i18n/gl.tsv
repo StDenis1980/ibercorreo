@@ -567,3 +567,10 @@
 	leave empty for no exception	déixao baleiro se non hai excepción
 	{when}, except if {except}	{when}, excepto se {except}
 	Flagged	Marcados
+	Undo send	Desfacer o envío
+	Off	Desactivado
+	{n} s	{n} s
+	Sent. {n} s left to undo	Enviado. Quedan {n} s para desfacelo
+	Sent. You can undo it for a few seconds	Enviado. Podes desfacelo uns segundos
+	Undo send is off: a letter is sent at once	Desfacer o envío está desactivado: a mensaxe sae á instante
+	Undo send is on: a letter waits a few seconds before it is sent	Desfacer o envío está activado: a mensaxe agarda uns segundos antes de saír

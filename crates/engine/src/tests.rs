@@ -2429,6 +2429,41 @@ fn a_letter_with_a_time_waits_and_one_that_missed_it_is_not_sent_silently() {
 }
 
 #[test]
+fn with_undo_send_a_letter_waits_a_few_seconds_and_can_be_taken_back() {
+    use ibercorreo_core::DateTime;
+    let mut s = session();
+    let day = s.today();
+    s.set_now(DateTime::new(day, 9, 0, 0).unwrap());
+    let compose = |s: &mut Session| {
+        s.run("message.compose", &json!({"to": "ana@example.org", "subject": "oops", "body": "Hi"})).unwrap()["id"].as_u64().unwrap()
+    };
+    // Off by default: a letter goes at once, and the setting refuses nonsense.
+    let id = compose(&mut s);
+    assert!(s.run("message.send", &json!({"id": id})).unwrap().get("undoUntil").is_none());
+    assert!(s.run("settings.undoSend", &json!({"seconds": 600})).is_err());
+    assert_eq!(s.run("settings.undoSend", &json!({"seconds": 10})).unwrap()["seconds"], 10);
+
+    // On: it waits, and taking it back returns it to Drafts.
+    let id = compose(&mut s);
+    let sent = s.run("message.send", &json!({"id": id})).unwrap();
+    assert!(sent["undoUntil"].is_string());
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id)), "it is not sent while it waits");
+    s.run("message.cancelSend", &json!({"id": id})).unwrap();
+    let drafts = s.store.folder_by_role(AccountId(0), FolderRole::Drafts).unwrap();
+    assert_eq!(s.store.message(MessageId(id)).unwrap().folder, drafts);
+
+    // Left alone, it is sent as its seconds pass, without waiting for the next minute.
+    let id = compose(&mut s);
+    s.run("message.send", &json!({"id": id})).unwrap();
+    s.sync_requested = false;
+    s.set_now(DateTime::new(day, 9, 0, 5).unwrap());
+    assert!(!s.sync_requested);
+    s.set_now(DateTime::new(day, 9, 0, 11).unwrap());
+    assert!(s.sync_requested);
+    assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id)));
+}
+
+#[test]
 fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_check() {
     let mut s = session();
     s.quote_line = "El {when}, {who} escribió:".into();

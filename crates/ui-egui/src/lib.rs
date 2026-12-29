@@ -39,6 +39,7 @@ mod tinta_consent_card;
 pub mod tinta_feedback;
 mod tinta_reports_ui;
 pub mod tinta_share;
+mod undo_send_ui;
 pub use keys_ui::SettingsFile;
 pub mod tinta_whats_new;
 
@@ -588,6 +589,8 @@ pub struct App {
     zone_names: Vec<String>,
     /// Reminders due, as `reminder.list` gave them, and when (egui time) that was asked.
     due: Vec<Value>,
+    /// Tinta: the letter just sent that Undo can still take back ([`undo_send_ui`]).
+    undo_toast: Option<u64>,
     due_checked: Option<f64>,
     /// The open message's invitation, read once per message (and again after anything runs).
     invite: Option<(ibercorreo_core::MessageId, Option<ibercorreo_engine::commands::InviteInfo>)>,
@@ -892,6 +895,7 @@ impl App {
             zone_second: false,
             zone_names: Vec::new(),
             due: Vec::new(),
+            undo_toast: None,
             due_checked: None,
             styled: None,
             folded_paths,
@@ -1536,6 +1540,7 @@ impl App {
         self.attach_reminder_window(ui);
         self.send_later_window(ui);
         self.message_reminders_window(ui);
+        self.undo_send_window(ui);
         self.keys_window(ui.ctx());
         self.categories_window(ui);
         tinta_reports_ui::first_start(self, ui.ctx());
@@ -3336,14 +3341,16 @@ impl App {
             self.run("contact.forgetSuggestion", serde_json::json!({ "email": email }));
             self.completion.refresh();
         }
+        let undo_now = self.session.store.undo_send_seconds();
+        let mut undo_chosen = undo_now;
         let Some(d) = self.draft.as_mut() else { return };
         let mut send = false;
         let mut later = false;
         let mut discard = false;
         let mut attach = false;
         let mut paste = false;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(12.0, 8.0);
             send = chrome::button(ui, &t, chrome::Kind::Primary, Some(Icon::Sent), "Send", true).clicked();
             later = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Calendar), send_later_ui::TITLE, true).clicked();
             attach = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Clip), compose_files_ui::ATTACH, true)
@@ -3353,6 +3360,13 @@ impl App {
                 .on_hover_text(tl(compose_files_ui::PASTE_TIP))
                 .clicked();
             discard = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Trash), "Discard", true).clicked();
+            // Tinta: how long Send waits so it can be undone.
+            ui.label(RichText::new(tl(undo_send_ui::LABEL)).small().color(t.text_weak));
+            egui::ComboBox::from_id_salt("undo-send-wait").selected_text(undo_send_ui::wait_label(undo_now)).width(70.0).show_ui(ui, |ui| {
+                for n in undo_send_ui::WAITS {
+                    ui.selectable_value(&mut undo_chosen, n, undo_send_ui::wait_label(n));
+                }
+            });
         });
         ui.add_space(10.0);
         let mut changed = false;
@@ -3412,6 +3426,9 @@ impl App {
         if changed || send {
             self.run("message.update", params);
         }
+        if undo_chosen != undo_now {
+            self.run("settings.undoSend", json!({ "seconds": undo_chosen }));
+        }
         match chip {
             Some(compose_files_ui::ChipAction::Remove(index)) => {
                 self.run("message.detach", json!({ "id": id, "index": index }));
@@ -3453,6 +3470,7 @@ impl App {
             attach_reminder_ui::ask(ctx, id, at);
         } else {
             self.run("message.send", json!({ "id": id, "at": at }));
+            self.note_undo(id);
         }
     }
 

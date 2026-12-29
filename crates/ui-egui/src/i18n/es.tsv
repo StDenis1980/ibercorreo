@@ -582,3 +582,10 @@
 	leave empty for no exception	déjalo vacío si no hay excepción
 	{when}, except if {except}	{when}, excepto si {except}
 	Flagged	Marcados
+	Undo send	Deshacer envío
+	Off	Desactivado
+	{n} s	{n} s
+	Sent. {n} s left to undo	Enviado. Quedan {n} s para deshacerlo
+	Sent. You can undo it for a few seconds	Enviado. Puedes deshacerlo unos segundos
+	Undo send is off: a letter is sent at once	Deshacer envío desactivado: el mensaje sale al instante
+	Undo send is on: a letter waits a few seconds before it is sent	Deshacer envío activado: el mensaje espera unos segundos antes de salir

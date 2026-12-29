@@ -568,3 +568,10 @@
 	leave empty for no exception	lasă gol dacă nu există excepție
 	{when}, except if {except}	{when}, cu excepția cazului în care {except}
 	Flagged	Cu steag
+	Undo send	Anulează trimiterea
+	Off	Dezactivat
+	{n} s	{n} s
+	Sent. {n} s left to undo	Trimis. Mai sunt {n} s pentru anulare
+	Sent. You can undo it for a few seconds	Trimis. Poți anula câteva secunde
+	Undo send is off: a letter is sent at once	Anularea trimiterii este dezactivată: mesajul pleacă imediat
+	Undo send is on: a letter waits a few seconds before it is sent	Anularea trimiterii este activă: mesajul așteaptă câteva secunde înainte să plece

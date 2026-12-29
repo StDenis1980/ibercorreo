@@ -567,3 +567,10 @@
 	leave empty for no exception	utzi hutsik salbuespenik ez badago
 	{when}, except if {except}	{when}, salbu hau bada: {except}
 	Flagged	Markatuak
+	Undo send	Desegin bidalketa
+	Off	Desaktibatuta
+	{n} s	{n} s
+	Sent. {n} s left to undo	Bidalita. {n} s geratzen dira desegiteko
+	Sent. You can undo it for a few seconds	Bidalita. Segundo batzuetan desegin dezakezu
+	Undo send is off: a letter is sent at once	Bidalketa desegitea desaktibatuta: mezua berehala irteten da
+	Undo send is on: a letter waits a few seconds before it is sent	Bidalketa desegitea aktibatuta: mezuak segundo batzuk itxaroten ditu irten aurretik

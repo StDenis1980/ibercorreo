@@ -542,6 +542,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: work_week,
     },
     CommandSpec {
+        id: "settings.undoSend",
+        label: "Undo send",
+        group: "Send-Receive/Send & Receive",
+        shortcut: None,
+        params: "seconds?: number — how long a letter waits in the Outbox after Send so message.cancelSend can take it back, 0 (off, send at once) to 60; leave it out to just say which is chosen",
+        edits: true,
+        run: undo_send_setting,
+    },
+    CommandSpec {
         id: "account.syncInterval",
         label: "Send/Receive every",
         group: "Send-Receive/Send & Receive",
@@ -2084,11 +2093,20 @@ fn message_send(s: &mut Session, p: &Value) -> Result<Value> {
     // Fails on no recipients; proves the message can be written before it leaves Drafts.
     render(s, id)?;
     let later = send_time(s, p)?;
+    // Tinta: with Undo send on, a letter sent now waits a few seconds in the Outbox.
+    let undo = match (later, s.store.undo_send_seconds()) {
+        (None, secs) if secs > 0 => Some(DateTime::from_unix(s.now().to_unix().saturating_add(i64::from(secs)))?),
+        _ => None,
+    };
     let outbox = s.store.folder_by_role(account, FolderRole::Outbox)?;
     s.store.message_mut(id)?.date = Some(s.now());
-    s.store.message_mut(id)?.send_at = later;
+    s.store.message_mut(id)?.send_at = later.or(undo);
     s.store.move_message(id, outbox)?;
     s.fix_selection();
+    if let Some(at) = undo {
+        s.status = "Sent. You can undo it for a few seconds".into();
+        return Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true, "undoUntil": format!("{at}Z") }));
+    }
     if let Some(at) = later {
         scheduled_status(s, at);
         return Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true, "sendAt": format!("{at}Z") }));
@@ -3022,6 +3040,24 @@ fn message_download(s: &mut Session, p: &Value) -> Result<Value> {
     s.sync_requested = true;
     s.status = "Downloading the message…".into();
     Ok(json!({ "id": id.0, "requested": true }))
+}
+
+/// How long a letter waits after Send so it can be taken back (`Store::undo_send`).
+fn undo_send_setting(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(n) = u64_param(p, "seconds")? {
+        let n = u8::try_from(n)
+            .ok()
+            .filter(|n| *n <= ibercorreo_store::MAX_UNDO_SEND)
+            .ok_or_else(|| Error::invalid("seconds", format!("from 0 (off) to {}", ibercorreo_store::MAX_UNDO_SEND)))?;
+        s.store.undo_send = (n > 0).then_some(n);
+    }
+    let seconds = s.store.undo_send_seconds();
+    s.status = if seconds == 0 {
+        "Undo send is off: a letter is sent at once".into()
+    } else {
+        "Undo send is on: a letter waits a few seconds before it is sent".to_string()
+    };
+    Ok(json!({ "seconds": seconds }))
 }
 
 /// How often the window sends and receives on its own (`Store::sync_minutes`).

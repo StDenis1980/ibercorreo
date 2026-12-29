@@ -96,6 +96,7 @@ impl App {
             Answer::Send => {
                 let at = ctx.data(|d| d.get_temp::<Option<String>>(at_id())).flatten();
                 self.run("message.send", json!({ "id": id, "at": at }));
+                self.note_undo(id);
             }
             Answer::Back => {}
         }

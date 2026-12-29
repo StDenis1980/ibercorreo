@@ -569,3 +569,10 @@
 	leave empty for no exception	zostaw puste, jeśli nie ma wyjątku
 	{when}, except if {except}	{when}, z wyjątkiem gdy {except}
 	Flagged	Oflagowane
+	Undo send	Cofnij wysłanie
+	Off	Wyłączone
+	{n} s	{n} s
+	Sent. {n} s left to undo	Wysłano. Zostało {n} s na cofnięcie
+	Sent. You can undo it for a few seconds	Wysłano. Przez kilka sekund można cofnąć
+	Undo send is off: a letter is sent at once	Cofanie wysłania wyłączone: wiadomość wychodzi od razu
+	Undo send is on: a letter waits a few seconds before it is sent	Cofanie wysłania włączone: wiadomość czeka kilka sekund przed wysłaniem

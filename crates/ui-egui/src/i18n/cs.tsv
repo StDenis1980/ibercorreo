@@ -568,3 +568,10 @@
 	leave empty for no exception	nechte prázdné, pokud nemá být výjimka
 	{when}, except if {except}	{when}, kromě případů {except}
 	Flagged	S příznakem
+	Undo send	Vrátit odeslání
+	Off	Vypnuto
+	{n} s	{n} s
+	Sent. {n} s left to undo	Odesláno. Zbývá {n} s na vrácení
+	Sent. You can undo it for a few seconds	Odesláno. Několik sekund to jde vrátit
+	Undo send is off: a letter is sent at once	Vrácení odeslání je vypnuté: zpráva odejde hned
+	Undo send is on: a letter waits a few seconds before it is sent	Vrácení odeslání je zapnuté: zpráva před odesláním pár sekund čeká

@@ -569,3 +569,10 @@
 	leave empty for no exception	lascia vuoto se non ci sono eccezioni
 	{when}, except if {except}	{when}, tranne se {except}
 	Flagged	Contrassegnati
+	Undo send	Annulla invio
+	Off	Disattivato
+	{n} s	{n} s
+	Sent. {n} s left to undo	Inviato. Restano {n} s per annullare
+	Sent. You can undo it for a few seconds	Inviato. Puoi annullare per qualche secondo
+	Undo send is off: a letter is sent at once	Annulla invio disattivato: il messaggio parte subito
+	Undo send is on: a letter waits a few seconds before it is sent	Annulla invio attivo: il messaggio attende qualche secondo prima di partire

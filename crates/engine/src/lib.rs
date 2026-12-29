@@ -346,8 +346,9 @@ impl Session {
             self.opened_at = Some(now);
         }
         self.now = now;
-        // Once a minute: a letter whose time has just come is sent now, not at the next timer.
-        if !first && (before.date != now.date || before.minute_of_day() != now.minute_of_day()) && self.letters_came_due(before, now) {
+        // A letter whose time has just come is sent now, not at the next timer (checked as the
+        // clock moves, so an Undo send of a few seconds is not held for a minute).
+        if !first && before != now && self.letters_came_due(before, now) {
             self.sync_requested = true;
             self.status = "The time of a letter has come: sending it".into();
         }

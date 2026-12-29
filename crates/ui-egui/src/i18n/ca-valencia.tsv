@@ -567,3 +567,10 @@
 	leave empty for no exception	deixa-ho buit si no hi ha excepció
 	{when}, except if {except}	{when}, excepte si {except}
 	Flagged	Marcats
+	Undo send	Desfés l'enviament
+	Off	Desactivat
+	{n} s	{n} s
+	Sent. {n} s left to undo	Enviat. Queden {n} s per a desfer-ho
+	Sent. You can undo it for a few seconds	Enviat. Ho pots desfer uns segons
+	Undo send is off: a letter is sent at once	Desfer l'enviament desactivat: el missatge ix a l'instant
+	Undo send is on: a letter waits a few seconds before it is sent	Desfer l'enviament activat: el missatge espera uns segons abans d'eixir

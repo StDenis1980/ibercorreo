@@ -569,3 +569,10 @@
 	leave empty for no exception	leer lassen, wenn es keine Ausnahme gibt
 	{when}, except if {except}	{when}, außer wenn {except}
 	Flagged	Markiert
+	Undo send	Senden rückgängig
+	Off	Aus
+	{n} s	{n} s
+	Sent. {n} s left to undo	Gesendet. Noch {n} s zum Rückgängigmachen
+	Sent. You can undo it for a few seconds	Gesendet. Einige Sekunden lässt es sich rückgängig machen
+	Undo send is off: a letter is sent at once	Senden rückgängig ist aus: Die Nachricht geht sofort raus
+	Undo send is on: a letter waits a few seconds before it is sent	Senden rückgängig ist an: Die Nachricht wartet einige Sekunden vor dem Senden

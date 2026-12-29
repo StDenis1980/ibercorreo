@@ -201,3 +201,10 @@ sent: it stays in the Outbox as missed (`message.read` gives `schedule.state` `w
 ## Remind me about a message
 
 `message.remind` (`id`, then `at` as a local time or `minutes` from now; with neither the reminder is cleared) keeps a time with the message. `message.remindDue` lists the messages whose time has come, oldest first. `message.list` and `message.read` give `remindAt`.
+
+## Undo send
+
+`settings.undoSend` (`seconds`, 0 to 60; 0 is off) keeps every letter sent without `at` in the Outbox for that many
+seconds: `message.send` answers with `undoUntil`, and `message.cancelSend` inside that time returns the letter to
+Drafts. It is the same wait as Send later, so a letter whose seconds pass while the program is closed stays in the
+Outbox as missed.

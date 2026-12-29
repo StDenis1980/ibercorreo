@@ -569,3 +569,10 @@
 	leave empty for no exception	laissez vide s'il n'y a pas d'exception
 	{when}, except if {except}	{when}, sauf si {except}
 	Flagged	Marqués
+	Undo send	Annuler l'envoi
+	Off	Désactivé
+	{n} s	{n} s
+	Sent. {n} s left to undo	Envoyé. Il reste {n} s pour annuler
+	Sent. You can undo it for a few seconds	Envoyé. Vous pouvez annuler pendant quelques secondes
+	Undo send is off: a letter is sent at once	Annulation de l'envoi désactivée : le message part tout de suite
+	Undo send is on: a letter waits a few seconds before it is sent	Annulation de l'envoi activée : le message attend quelques secondes avant de partir
