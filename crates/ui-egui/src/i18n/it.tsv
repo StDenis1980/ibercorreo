@@ -565,3 +565,6 @@
 	Reminder cleared	Promemoria rimosso
 	Reminder about this message: {time}	Promemoria di questo messaggio: {time}
 	Message reminders	Promemoria dei messaggi
+	Except if	Tranne se
+	leave empty for no exception	lascia vuoto se non ci sono eccezioni
+	{when}, except if {except}	{when}, tranne se {except}

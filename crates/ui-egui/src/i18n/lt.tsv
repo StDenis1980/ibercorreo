@@ -564,3 +564,6 @@
 	Reminder cleared	Priminimas pašalintas
 	Reminder about this message: {time}	Priminimas apie šį laišką: {time}
 	Message reminders	Laiškų priminimai
+	Except if	Išskyrus, jei
+	leave empty for no exception	palikite tuščią, jei išimčių nėra
+	{when}, except if {except}	{when}, išskyrus, jei {except}

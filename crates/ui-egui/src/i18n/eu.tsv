@@ -563,3 +563,6 @@
 	Reminder cleared	Gogorarazpena kendu da
 	Reminder about this message: {time}	Mezu honen gogorarazpena: {time}
 	Message reminders	Mezuen gogorarazpenak
+	Except if	Salbu hau bada
+	leave empty for no exception	utzi hutsik salbuespenik ez badago
+	{when}, except if {except}	{when}, salbu hau bada: {except}

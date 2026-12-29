@@ -565,3 +565,6 @@
 	Reminder cleared	Erinnerung entfernt
 	Reminder about this message: {time}	Erinnerung an diese Nachricht: {time}
 	Message reminders	Nachrichten-Erinnerungen
+	Except if	Außer wenn
+	leave empty for no exception	leer lassen, wenn es keine Ausnahme gibt
+	{when}, except if {except}	{when}, außer wenn {except}

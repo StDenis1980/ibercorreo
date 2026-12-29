@@ -564,3 +564,6 @@
 	Reminder cleared	Memento eliminat
 	Reminder about this message: {time}	Memento pentru acest mesaj: {time}
 	Message reminders	Memento-uri pentru mesaje
+	Except if	Cu excepția cazului în care
+	leave empty for no exception	lasă gol dacă nu există excepție
+	{when}, except if {except}	{when}, cu excepția cazului în care {except}

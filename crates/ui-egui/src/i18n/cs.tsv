@@ -564,3 +564,6 @@
 	Reminder cleared	Připomenutí zrušeno
 	Reminder about this message: {time}	Připomenutí této zprávy: {time}
 	Message reminders	Připomenutí zpráv
+	Except if	Kromě případů
+	leave empty for no exception	nechte prázdné, pokud nemá být výjimka
+	{when}, except if {except}	{when}, kromě případů {except}

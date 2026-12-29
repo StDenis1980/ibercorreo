@@ -101,6 +101,8 @@ struct RuleForm {
     editing: Option<Option<u32>>,
     name: String,
     query: String,
+    /// "Except if": a message this matches is left alone; empty: no exception.
+    except: String,
     mark_read: bool,
     flag: bool,
     /// The category the rule gives; empty: none.
@@ -129,6 +131,7 @@ impl RuleForm {
             editing: Some(r.get("id").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok())),
             name: r.get("name").and_then(Value::as_str).unwrap_or("").into(),
             query: r.get("query").and_then(Value::as_str).unwrap_or("").into(),
+            except: r.get("except").and_then(Value::as_str).unwrap_or("").into(),
             mark_read: flag("markRead"),
             flag: flag("flag"),
             category: r.get("category").and_then(Value::as_str).unwrap_or("").into(),
@@ -155,6 +158,7 @@ impl RuleForm {
             "id": id,
             "name": self.name,
             "query": self.query,
+            "except": self.except,
             "markRead": self.mark_read,
             "flag": self.flag,
             "category": if self.category.is_empty() { json!(false) } else { json!(self.category) },
@@ -246,6 +250,10 @@ fn rule_summary(r: &Value) -> String {
         actions.push(tl("stop").into());
     }
     let when = if query.is_empty() { tl("every message").to_string() } else { query.to_string() };
+    let when = match r["except"].as_str().filter(|e| !e.is_empty()) {
+        Some(except) => tf("{when}, except if {except}", &[("when", &when), ("except", except)]),
+        None => when,
+    };
     format!("{when} — {}", actions.join(", "))
 }
 
@@ -1681,6 +1689,13 @@ impl App {
             });
             form_row(ui, &t, "", None, |ui| {
                 ui.add(egui::Label::new(RichText::new(tl("Search syntax; empty: every message.")).small().color(t.text_weak)).wrap());
+            });
+            form_row(ui, &t, "Except if", None, |ui| {
+                theme::field(
+                    ui,
+                    egui::TextEdit::singleline(&mut f.except).hint_text(tl("leave empty for no exception")).desired_width(f32::INFINITY),
+                )
+                .on_hover_text(tl(SEARCH_HELP));
             });
             ui.add_space(6.0);
             form_row(ui, &t, "Do this", None, |ui| {

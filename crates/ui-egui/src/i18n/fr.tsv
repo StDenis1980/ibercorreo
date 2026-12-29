@@ -565,3 +565,6 @@
 	Reminder cleared	Rappel retiré
 	Reminder about this message: {time}	Rappel de ce message : {time}
 	Message reminders	Rappels de messages
+	Except if	Sauf si
+	leave empty for no exception	laissez vide s'il n'y a pas d'exception
+	{when}, except if {except}	{when}, sauf si {except}

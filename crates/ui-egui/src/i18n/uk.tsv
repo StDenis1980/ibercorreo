@@ -574,3 +574,6 @@
 	Reminder cleared	Нагадування прибрано
 	Reminder about this message: {time}	Нагадування про цей лист: {time}
 	Message reminders	Нагадування про листи
+	Except if	Крім випадків
+	leave empty for no exception	залиште порожнім, якщо винятків немає
+	{when}, except if {except}	{when}, крім випадків {except}

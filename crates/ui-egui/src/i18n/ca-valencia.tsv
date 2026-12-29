@@ -563,3 +563,6 @@
 	Reminder cleared	Recordatori llevat
 	Reminder about this message: {time}	Recordatori d'este missatge: {time}
 	Message reminders	Recordatoris de missatges
+	Except if	Excepte si
+	leave empty for no exception	deixa-ho buit si no hi ha excepció
+	{when}, except if {except}	{when}, excepte si {except}

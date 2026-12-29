@@ -563,3 +563,6 @@
 	Reminder cleared	Recordatorio quitado
 	Reminder about this message: {time}	Recordatorio desta mensaxe: {time}
 	Message reminders	Recordatorios de mensaxes
+	Except if	Excepto se
+	leave empty for no exception	déixao baleiro se non hai excepción
+	{when}, except if {except}	{when}, excepto se {except}

@@ -2241,6 +2241,7 @@ END:VCALENDAR\r\n";
             enabled: true,
             account: None,
             query: "body:camion".into(),
+            except: String::new(),
             actions: vec![rules::RuleAction::Flag],
             stop: false,
         })

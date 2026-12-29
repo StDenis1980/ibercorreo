@@ -1163,7 +1163,7 @@ pub static REGISTRY: &[CommandSpec] = &[
 
 // ---- rules ----
 
-const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\ncategory?: string | false — give this colour category; false: none\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
+const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\nexcept?: string — an except-if condition: a message this condition (search syntax) matches is left alone by the rule; blank: no exception\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\ncategory?: string | false — give this colour category; false: none\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
 
 fn rule_json(s: &Session, r: &Rule) -> Value {
     let move_to = r.actions.iter().find_map(|a| match a {
@@ -1176,6 +1176,7 @@ fn rule_json(s: &Session, r: &Rule) -> Value {
         "enabled": r.enabled,
         "account": r.account.map(|a| a.0),
         "query": r.query,
+        "except": r.except,
         "markRead": r.actions.contains(&RuleAction::MarkRead),
         "flag": r.actions.contains(&RuleAction::Flag),
         "category": r.actions.iter().find_map(|a| match a {
@@ -1200,6 +1201,9 @@ fn rule_from_params(s: &Session, p: &Value, mut base: Rule) -> Result<Rule> {
     }
     if let Some(q) = str_param(p, "query")? {
         base.query = q.to_string();
+    }
+    if let Some(e) = str_param(p, "except")? {
+        base.except = e.to_string();
     }
     if let Some(a) = account_param(s, p)? {
         base.account = Some(a);

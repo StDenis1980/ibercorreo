@@ -2474,3 +2474,27 @@ fn a_message_reminder_comes_due_at_its_time_and_can_be_set_back_or_cleared() {
     assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
     assert!(s.run("message.remind", &json!({"id": id, "minutes": 0})).is_err());
 }
+
+#[test]
+fn a_rule_leaves_alone_what_its_exception_matches() {
+    let mut s = session();
+    s.run("folder.select", &json!({"folder": "inbox"})).unwrap();
+    let plain = s.run("rule.add", &json!({"query": "presupuesto", "flag": true})).unwrap();
+    let flagged = |s: &Session| s.store.all_messages().filter(|m| m.flagged).count();
+    let before = flagged(&s);
+    s.run("rule.run", &Value::Null).unwrap();
+    let all = flagged(&s);
+    assert!(all > before, "the rule flags mail about the budget");
+    // The same rule except what has an attachment flags fewer; except what it matches, none.
+    let id = plain["id"].as_u64().unwrap();
+    for m in s.store.all_messages().map(|m| m.id).collect::<Vec<_>>() {
+        s.store.message_mut(m).unwrap().flagged = false;
+    }
+    s.run("rule.set", &json!({"id": id, "except": "presupuesto"})).unwrap();
+    s.run("rule.run", &Value::Null).unwrap();
+    assert_eq!(flagged(&s), 0, "everything the condition matches is also the exception");
+    let r = s.run("rule.set", &json!({"id": id, "except": ""})).unwrap();
+    assert_eq!(r["except"], "");
+    s.run("rule.run", &Value::Null).unwrap();
+    assert_eq!(flagged(&s), all, "without the exception the rule is as before");
+}
