@@ -16,7 +16,7 @@ egui.workspace = true
 serde_json.workspace = true
 sys-locale.workspace = true
 # Tinta Office: the AI assistant menu adds this app's MCP server to Claude's settings (`tinta_connect_ui.rs`).
-craft-agent-connect = { git = "https://github.com/StDenis1980/craft-libs", rev = "c5e710d84613d3749529a55b604d1961c7946f36" }
+craft-agent-connect = { git = "https://github.com/StDenis1980/craft-libs", rev = "b0df340c3ff60b9c8ac2b70e1d58dfa815458e9c" }
 
 [dev-dependencies]
 ibercorreo-store.workspace = true
