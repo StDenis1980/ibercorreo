@@ -1113,6 +1113,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: invite_respond,
     },
     CommandSpec {
+        id: "invite.propose",
+        label: "Propose New Time",
+        group: "Home/Respond",
+        shortcut: None,
+        params: "at: string — the time proposed, local, `YYYY-MM-DDTHH:MM` (not in the past)\nminutes?: number — how long the meeting lasts at the new time (default: as long as the organizer wrote)\nid?: number — the invitation (default: the open message)\ncomment?: string\nreply?: \"send\" | \"edit\" — send the proposal to the organizer now (default) or open it as a draft first\n(Tinta: a proposal for one meeting, not a series; the calendar here is not changed)",
+        edits: true,
+        run: invite_propose,
+    },
+    CommandSpec {
+        id: "invite.acceptCounter",
+        label: "Accept New Time",
+        group: "Home/Respond",
+        shortcut: None,
+        params: "id?: number — the message that proposes the time (default: the open message)\nsend?: send | edit — as event.invite\n(Tinta: moves the meeting you organise to the time an attendee proposed and sends everyone the updated invitation)",
+        edits: true,
+        run: invite_accept_counter,
+    },
+    CommandSpec {
         id: "invite.remove",
         label: "Remove from Calendar",
         group: "Home/Respond",
@@ -2459,7 +2477,7 @@ pub(crate) fn invite_info(s: &Session, m: &Message, content: &Content) -> Option
         e.when.in_zone(zone.as_ref(), s.zone())
     });
     let uid = first.map(|e| e.uid.as_str());
-    let (status, replier) = if inv.method == "REPLY" {
+    let (status, replier) = if matches!(inv.method.as_str(), "REPLY" | "COUNTER") {
         let a = inv.attendees.first();
         (a.and_then(|a| a.status.clone()), a.map(party_display))
     } else {
@@ -2764,6 +2782,110 @@ fn invite_apply_reply(s: &mut Session, p: &Value) -> Result<Value> {
         "No meeting here is waiting for an answer from that sender".into()
     };
     Ok(json!({ "id": id.0, "changed": changed }))
+}
+
+/// An attendee proposes another time for the meeting an invitation announces (`METHOD:COUNTER`).
+fn invite_propose(s: &mut Session, p: &Value) -> Result<Value> {
+    let (id, text, inv) = message_invite(s, p)?;
+    if inv.method != "REQUEST" {
+        return Err(Error::invalid("invitation", format!("a {} message holds no meeting to propose a time for", inv.method)));
+    }
+    let reply = match str_param(p, "reply")?.map(|r| r.trim().to_ascii_lowercase()) {
+        None => "send".to_string(),
+        Some(r) if matches!(r.as_str(), "send" | "edit") => r,
+        Some(r) => return Err(Error::invalid("reply", format!("{r:?}: use send or edit"))),
+    };
+    let account = account_of_message(s, id)?;
+    let me = the_user(s, account);
+    let org = inv
+        .organizer
+        .as_ref()
+        .filter(|o| !o.email.eq_ignore_ascii_case(&me.email))
+        .ok_or_else(|| Error::invalid("invitation", "there is no organizer to propose a time to"))?;
+    let first = inv.events.first().ok_or_else(|| Error::invalid("invitation", "it holds no meeting that can be read"))?;
+    if inv.events.len() > 1 || first.rrule.is_some() {
+        return Err(Error::invalid("invitation", "propose a time for one meeting, not for a series"));
+    }
+    let ibercorreo_core::calendar::When::Timed { start, end, .. } = first.when else {
+        return Err(Error::invalid("invitation", "an all-day meeting has no time to change"));
+    };
+    let at = required_str(p, "at")?;
+    let Some((date, Some((h, m)))) = s.date_style.parse(at) else {
+        return Err(Error::invalid("at", "write the date and the time, like 2026-12-29T16:00"));
+    };
+    let proposed = s.zone().to_utc(DateTime::new(date, h, m, 0)?);
+    if proposed <= s.now() {
+        return Err(Error::invalid("at", "that time has passed: choose a later one"));
+    }
+    let minutes = match u64_param(p, "minutes")? {
+        Some(0) | None => (end.to_unix().saturating_sub(start.to_unix()) / 60).max(1),
+        Some(m) if m <= 24 * 60 => m.try_into().map_err(|_| Error::invalid("minutes", "too many"))?,
+        Some(_) => return Err(Error::invalid("minutes", "from 1 minute to a day")),
+    };
+    let proposed_end = DateTime::from_unix(proposed.to_unix().saturating_add(minutes.saturating_mul(60)))?;
+    let comment = ibercorreo_core::clamp_text(str_param(p, "comment")?.unwrap_or(""), ibercorreo_core::MAX_FIELD_LEN).to_string();
+    let mut m = Message::new(MessageId(0), s.store.folder_by_role(account, if reply == "send" { FolderRole::Outbox } else { FolderRole::Drafts })?);
+    m.from = Some(me.clone());
+    m.to = vec![Address::new(org.name.as_deref(), &org.email)?];
+    m.set_subject(&format!("New time proposed: {}", first.summary));
+    let local = s.zone().from_utc(proposed);
+    let body = if comment.is_empty() { format!("{}\n{}\n", first.summary, s.date_style.date_time(local)) } else { comment.clone() };
+    let invite = Some(ibercorreo_ical::counter(&text, &me, &comment, proposed, proposed_end, s.now())?);
+    m.set_content(Arc::new(Content { body, rich: None, invite, ..Content::default() }));
+    m.seen = true;
+    m.date = Some(s.now());
+    let mid = s.store.add_message(m)?;
+    render(s, mid)?;
+    if reply == "edit" {
+        s.folder = s.store.message(mid)?.folder;
+        s.message = Some(mid);
+        s.view = View::Mail;
+        s.status = "Edit the proposal, then send it".into();
+    } else {
+        s.status = "New time proposed: it is sent at the next sync".into();
+    }
+    Ok(json!({ "id": id.0, "proposal": mid.0, "queued": reply == "send", "start": format!("{proposed}Z"), "end": format!("{proposed_end}Z") }))
+}
+
+/// The organizer takes an attendee's proposed time: the meeting moves and everyone is told.
+fn invite_accept_counter(s: &mut Session, p: &Value) -> Result<Value> {
+    let (id, _, inv) = message_invite(s, p)?;
+    if inv.method != "COUNTER" {
+        return Err(Error::invalid("message", format!("a {} message does not propose a new time", inv.method)));
+    }
+    let sender = s.store.message(id)?.from.as_ref().map(|a| a.email.clone()).ok_or_else(|| Error::invalid("message", "it has no sender"))?;
+    let account = account_of_message(s, id)?;
+    let me = the_user(s, account);
+    let proposed = inv.events.first().ok_or_else(|| Error::invalid("invitation", "it holds no meeting that can be read"))?;
+    let target = s
+        .store
+        .events()
+        .iter()
+        .find(|e| e.uid == proposed.uid && e.recurrence_id.is_none() && e.organizer.as_deref().is_some_and(|o| o.eq_ignore_ascii_case(&me.email)))
+        .map(|e| e.id)
+        .ok_or_else(|| Error::invalid("invitation", "no meeting that you organise matches it"))?;
+    let e = s.store.event(target)?;
+    if !e.attendees.iter().any(|a| a.email.eq_ignore_ascii_case(&sender)) {
+        return Err(Error::invalid("invitation", "only a person invited to the meeting can propose a new time"));
+    }
+    if e.rrule.is_some() {
+        return Err(Error::invalid("invitation", "a series is changed by hand, not from a proposal"));
+    }
+    let ibercorreo_core::calendar::When::Timed { .. } = proposed.when else {
+        return Err(Error::invalid("invitation", "the proposal holds no time"));
+    };
+    let mut meeting = e.clone();
+    meeting.when = proposed.when;
+    meeting.tzid = proposed.tzid.clone();
+    meeting.sequence = meeting.sequence.saturating_add(1);
+    // Everyone answers again for the new time.
+    for a in &mut meeting.attendees {
+        a.status = "NEEDS-ACTION".into();
+    }
+    let mid = meeting_message(s, p, &meeting, "REQUEST", account)?;
+    *s.store.event_mut(target)? = meeting;
+    s.status = "The meeting moved to the proposed time: the update is sent at the next sync".into();
+    Ok(json!({ "id": id.0, "event": target.0, "message": mid.0 }))
 }
 
 fn invite_respond(s: &mut Session, p: &Value) -> Result<Value> {

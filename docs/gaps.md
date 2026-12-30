@@ -144,7 +144,7 @@ Status: 2026-11-24 · Pick from the top.
     records the answer on the list (`invite.applyReply` does it by command). Not tried against a real
     mail client; the others are not told when someone is added or removed.
     Missing: showing tentative meetings
-    differently, `COUNTER` (propose a new time) and `DELEGATED`, conflicts with the calendar shown
+    differently, `DELEGATED`, conflicts with the calendar shown
     in the strip, the invitation's attendees and organizer kept on the event (a server calendar gets
     the meeting without them), server-side scheduling (CalDAV `schedule-inbox`, RFC 6638), and
     moving an already accepted meeting to the calendar chosen when answering again.
@@ -294,3 +294,4 @@ Status: 2026-11-24 · Pick from the top.
 - Remind me about a message: `message.remind` (`at` or `minutes`; nothing clears it) and `message.remindDue`; a bell on the toolbar, a bell in the list, a strip in the reading pane and a corner window (Open, Snooze, Dismiss) when the time comes, while the program is open. Not done: a reminder that comes due while the program is closed is shown at the next start, not signalled any other way; no flag due dates for Graph/EWS follow-up fields.
 - Rules have an "except if" condition (`except` on `rule.add`/`rule.set`, a field in the rule window): a message it matches is left alone by that rule. Not done: several conditions joined with and/or beyond the search syntax's own; rules on sent mail.
 - 2026-12-29 — Undo send (`settings.undoSend`, the wait under the compose buttons: off, 5, 10, 20 or 30 s): Send keeps the letter in the Outbox for that long, a corner window counts the seconds down and Undo (`message.cancelSend`) opens it in Drafts again. The wait is the send-later time, so a letter whose seconds pass while the program is closed is not sent silently either. Filter buttons under a search (gap 15).
+- 2026-12-29 — Propose a new time (`invite.propose`, the strip's Propose new time button): an attendee sends `METHOD:COUNTER` for one timed meeting (not a series) and the organiser's strip offers Accept new time (`invite.acceptCounter`: only from an invited person, moves the meeting, raises `SEQUENCE`, asks everyone to answer again and sends the update). Not done: declining a proposal with `DECLINECOUNTER` (the organiser just leaves it), proposals for a series; not tried against a real mail client.

@@ -3310,8 +3310,22 @@ impl App {
             self.run("message.loadPictures", p);
         }
         if let Some(p) = answer {
-            let id = if p.get("response").is_some() { "invite.respond" } else { "invite.remove" };
-            self.run(id, p);
+            if p.get("propose").is_some() {
+                if let Some((id, Some(info))) = &self.invite {
+                    let at = match info.when {
+                        Some(ibercorreo_core::calendar::When::Timed { start, .. }) => {
+                            format!("{}T{:02}:{:02}", start.date, start.hour(), start.minute())
+                        }
+                        _ => send_later_ui::tomorrow_morning(self),
+                    };
+                    send_later_ui::ask_propose(ui.ctx(), id.0, at);
+                }
+            } else if p.get("acceptCounter").is_some() {
+                self.run("invite.acceptCounter", json!({}));
+            } else {
+                let id = if p.get("response").is_some() { "invite.respond" } else { "invite.remove" };
+                self.run(id, p);
+            }
         }
     }
 
@@ -4745,7 +4759,10 @@ fn invite_banner(ui: &mut Ui, t: &Tokens, info: &ibercorreo_engine::commands::In
                 &[("who", info.replier.as_deref().unwrap_or(tl("An attendee"))), ("status", info.status.as_deref().map_or(tl("answered"), answered))],
             ),
             "PUBLISH" => tl("Event").to_string(),
-            "COUNTER" => tl("An attendee proposes a new time").to_string(),
+            "COUNTER" => match &info.replier {
+                Some(who) => tf("{who} proposes a new time", &[("who", who)]),
+                None => tl("An attendee proposes a new time").to_string(),
+            },
             _ => match &info.organizer {
                 Some(o) => tf("Meeting invitation from {organizer}", &[("organizer", o)]),
                 None => tl("Meeting invitation").to_string(),
@@ -4813,6 +4830,14 @@ fn invite_banner(ui: &mut Ui, t: &Tokens, info: &ibercorreo_engine::commands::In
                         out = Some(json!({ "response": response, "reply": mode }));
                     }
                 }
+                if info.method == "REQUEST"
+                    && info.organizer.is_some()
+                    && !info.repeats
+                    && matches!(info.when, Some(When::Timed { .. }))
+                    && chrome::button(ui, t, chrome::Kind::Secondary, None, chrome::words(tl(send_later_ui::PROPOSE_TITLE)), true).clicked()
+                {
+                    out = Some(json!({ "propose": true }));
+                }
                 if info.method == "REQUEST" && info.organizer.is_some() {
                     let names = ["Send the response now", "Edit the response first", "Do not send a response"].map(tl);
                     egui::ComboBox::from_id_salt("invite-reply").selected_text(names.get(*reply).copied().unwrap_or(names[0])).show_ui(ui, |ui| {
@@ -4821,6 +4846,12 @@ fn invite_banner(ui: &mut Ui, t: &Tokens, info: &ibercorreo_engine::commands::In
                         }
                     });
                 }
+            }
+            "COUNTER"
+                if chrome::button(ui, t, chrome::Kind::Primary, Some(Icon::Check), chrome::words(tl("Accept new time")), info.in_calendar)
+                    .clicked() =>
+            {
+                out = Some(json!({ "acceptCounter": true }))
             }
             "CANCEL" if chrome::button(ui, t, chrome::Kind::Danger, Some(Icon::Trash), "Remove from Calendar", info.in_calendar).clicked() => {
                 out = Some(json!({}))

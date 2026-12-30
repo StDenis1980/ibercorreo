@@ -575,3 +575,10 @@
 	Sent. You can undo it for a few seconds	Trimis. Poți anula câteva secunde
 	Undo send is off: a letter is sent at once	Anularea trimiterii este dezactivată: mesajul pleacă imediat
 	Undo send is on: a letter waits a few seconds before it is sent	Anularea trimiterii este activă: mesajul așteaptă câteva secunde înainte să plece
+	Propose new time	Propune altă oră
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Organizatorul este rugat să mute ședința la această oră. Calendarul tău nu se schimbă.
+	Accept new time	Acceptă ora nouă
+	{who} proposes a new time	{who} propune o oră nouă
+	Edit the proposal, then send it	Editează propunerea și trimite-o
+	New time proposed: it is sent at the next sync	Oră nouă propusă: se trimite la următoarea sincronizare
+	The meeting moved to the proposed time: the update is sent at the next sync	Ședința a fost mutată la ora propusă: actualizarea se trimite la următoarea sincronizare

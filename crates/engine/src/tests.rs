@@ -2251,6 +2251,68 @@ fn opening_an_answer_records_it_and_a_removed_attendee_is_told_alone() {
     assert!(s.store.event(EventId(ev)).unwrap().organizer.is_none());
 }
 
+/// An attendee proposes another time, and the organiser taking it moves the meeting and tells everyone.
+#[test]
+fn a_proposed_time_reaches_the_organiser_and_moves_the_meeting_when_taken() {
+    use ibercorreo_core::DateTime;
+    // The attendee's side: the sample invitation.
+    let mut s = session();
+    let day = s.today();
+    s.set_now(DateTime::new(day, 8, 0, 0).unwrap());
+    let id = invitation(&s);
+    assert!(s.run("invite.propose", &json!({"id": id.0, "at": format!("{day}T07:00")})).is_err(), "a past time is refused");
+    let v = s.run("invite.propose", &json!({"id": id.0, "at": format!("{day}T15:00"), "comment": "Better after lunch"})).unwrap();
+    let sent = MessageId(v["proposal"].as_u64().unwrap());
+    let text = s.store.content(sent).unwrap().invite.clone().unwrap();
+    let counter = ibercorreo_ical::invite(&text).unwrap();
+    assert_eq!(counter.method, "COUNTER");
+    let proposed = counter.events.first().unwrap();
+    let original = ibercorreo_ical::invite(&s.store.content(id).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!(proposed.uid, original.events.first().unwrap().uid, "it is about the same meeting");
+    assert_ne!(proposed.when, original.events.first().unwrap().when, "at another time");
+    assert!(s.outbox(s.store.account_of(s.store.message(sent).unwrap().folder).unwrap()).iter().any(|o| o.id == sent));
+
+    // The organiser's side: the same text arrives from an invited person.
+    let mut o = session();
+    o.set_now(DateTime::new(day, 8, 0, 0).unwrap());
+    let account = o.current_account();
+    let ev = o.run("event.add", &json!({"summary": "Planning", "start": format!("{day}T10:00"), "end": format!("{day}T11:00")})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    o.run("event.invite", &json!({"id": ev, "attendees": "bo@example.net"})).unwrap();
+    let uid = o.store.event(EventId(ev)).unwrap().uid.clone();
+    let counter_text = format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:COUNTER\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:{}T150000Z\r\nDTEND:{}T160000Z\r\nATTENDEE;PARTSTAT=TENTATIVE:mailto:{}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+        day.to_string().replace('-', ""),
+        day.to_string().replace('-', ""),
+        "{}"
+    );
+    let inbox = o.store.folder_by_role(account, FolderRole::Inbox).unwrap();
+    let arrive = |o: &mut Session, from: &str| {
+        let mut m = Message::new(MessageId(0), inbox);
+        m.set_subject("New time proposed: Planning");
+        m.from = Some(ibercorreo_core::Address::new(None, from).unwrap());
+        m.set_content(Arc::new(ibercorreo_core::mail::Content {
+            body: String::new(),
+            invite: Some(counter_text.replace("{}", from)),
+            ..Default::default()
+        }));
+        o.store.add_message(m).unwrap()
+    };
+    // A stranger's proposal moves nothing.
+    let stranger = arrive(&mut o, "zed@example.net");
+    assert!(o.run("invite.acceptCounter", &json!({"id": stranger.0})).is_err());
+    let before = o.store.event(EventId(ev)).unwrap().clone();
+    let bo = arrive(&mut o, "bo@example.net");
+    let v = o.run("invite.acceptCounter", &json!({"id": bo.0})).unwrap();
+    let after = o.store.event(EventId(ev)).unwrap();
+    assert_ne!(after.when, before.when, "the meeting moved");
+    assert!(after.sequence > before.sequence, "the update is newer than the invitation");
+    let update = ibercorreo_ical::invite(&o.store.content(MessageId(v["message"].as_u64().unwrap())).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!(update.method, "REQUEST", "everyone is told");
+    assert_eq!(update.events.first().unwrap().when, after.when);
+}
+
 #[test]
 fn a_whole_conversation_is_deleted_archived_or_moved_in_one_step_and_one_undo_brings_it_back() {
     let mut s = session();

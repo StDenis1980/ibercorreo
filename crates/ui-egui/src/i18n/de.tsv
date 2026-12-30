@@ -576,3 +576,10 @@
 	Sent. You can undo it for a few seconds	Gesendet. Einige Sekunden lässt es sich rückgängig machen
 	Undo send is off: a letter is sent at once	Senden rückgängig ist aus: Die Nachricht geht sofort raus
 	Undo send is on: a letter waits a few seconds before it is sent	Senden rückgängig ist an: Die Nachricht wartet einige Sekunden vor dem Senden
+	Propose new time	Anderen Zeitpunkt vorschlagen
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Der Organisator wird gebeten, die Besprechung auf diesen Zeitpunkt zu verschieben. Ihr Kalender ändert sich nicht.
+	Accept new time	Neuen Zeitpunkt annehmen
+	{who} proposes a new time	{who} schlägt einen neuen Zeitpunkt vor
+	Edit the proposal, then send it	Bearbeiten Sie den Vorschlag und senden Sie ihn dann
+	New time proposed: it is sent at the next sync	Neuer Zeitpunkt vorgeschlagen: wird bei der nächsten Synchronisierung gesendet
+	The meeting moved to the proposed time: the update is sent at the next sync	Die Besprechung wurde auf den vorgeschlagenen Zeitpunkt verschoben: die Aktualisierung wird bei der nächsten Synchronisierung gesendet
