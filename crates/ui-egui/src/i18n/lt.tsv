@@ -582,3 +582,7 @@
 	Edit the proposal, then send it	Redaguokite pasiūlymą ir išsiųskite
 	New time proposed: it is sent at the next sync	Naujas laikas pasiūlytas: bus išsiųstas per kitą sinchronizaciją
 	The meeting moved to the proposed time: the update is sent at the next sync	Susitikimas perkeltas į pasiūlytą laiką: atnaujinimas bus išsiųstas per kitą sinchronizaciją
+	Mark all as read	Pažymėti viską kaip perskaitytą
+	Empty folder…	Ištuštinti aplanką…
+	Empty this folder?	Ištuštinti šį aplanką?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	Visam laikui bus ištrinta {n} laiškų, taip pat serveryje per kitą sinchronizaciją.

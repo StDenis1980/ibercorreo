@@ -21,6 +21,7 @@ mod conversations_ui;
 mod datetime_ui;
 mod delete_ui;
 mod export_ui;
+mod folder_actions_ui;
 mod found_ui;
 pub mod i18n;
 pub mod icons;
@@ -647,6 +648,8 @@ pub struct App {
     inline_images: inline_images::InlineImages,
     /// Tinta: the message in Deleted Items the window asks about deleting for good.
     confirm_delete: Option<MessageId>,
+    /// Tinta: the folder Empty folder asks about ([`folder_actions_ui`]).
+    confirm_empty: Option<FolderId>,
     /// Tinta: an occurrence of a series dropped elsewhere, waiting for "this one or the series".
     series_move: Option<series_ui::PendingMove>,
     /// Tinta: the Categories window.
@@ -919,6 +922,7 @@ impl App {
             calendar_day_drag: None,
             inline_images: inline_images::InlineImages::default(),
             confirm_delete: None,
+            confirm_empty: None,
             series_move: None,
             categories_form: categories_ui::CategoriesForm::default(),
             conversations: conversations_ui::Conversations::default(),
@@ -1535,6 +1539,7 @@ impl App {
         self.rules_window(ui);
         self.reminder_window(ui);
         self.delete_window(ui);
+        self.empty_folder_window(ui);
         self.series_window(ui);
         self.link_window(ui);
         self.attach_reminder_window(ui);
@@ -2802,6 +2807,17 @@ impl App {
             let label = tl(if favorite { "Remove from Favorites" } else { "Add to Favorites" });
             if ui.button(label).clicked() {
                 self.run("folder.favorite", json!({ "folder": id.0, "favorite": !favorite }));
+                ui.close();
+            }
+            if unread > 0 && ui.button(tl(folder_actions_ui::MARK_ALL)).clicked() {
+                self.run("folder.markAllRead", json!({ "folder": id.0 }));
+                ui.close();
+            }
+            if matches!(role, FolderRole::Trash | FolderRole::Junk)
+                && !self.session.store.messages_in(id).is_empty()
+                && ui.button(tl(folder_actions_ui::EMPTY)).clicked()
+            {
+                self.ask_empty(id);
                 ui.close();
             }
             // Tinta: the order of Favorites, by menu so the keyboard reaches it too.

@@ -581,3 +581,7 @@
 	Edit the proposal, then send it	Edita la proposta i envia-la
 	New time proposed: it is sent at the next sync	Hora nova proposada: s'envia en la pròxima sincronització
 	The meeting moved to the proposed time: the update is sent at the next sync	La reunió s'ha mogut a l'hora proposada: l'actualització s'envia en la pròxima sincronització
+	Mark all as read	Marca-ho tot com a llegit
+	Empty folder…	Buida la carpeta…
+	Empty this folder?	Vols buidar esta carpeta?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	S'eliminaran {n} missatges per sempre, també del servidor en el pròxim enviament i recepció.

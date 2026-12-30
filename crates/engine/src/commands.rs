@@ -164,6 +164,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: folder_favorite_move,
     },
     CommandSpec {
+        id: "folder.markAllRead",
+        label: "Mark All as Read",
+        group: "Folder/Actions",
+        shortcut: None,
+        params: "folder?: number | role — default the open folder",
+        edits: true,
+        run: folder_mark_all_read,
+    },
+    CommandSpec {
+        id: "folder.empty",
+        label: "Empty Folder",
+        group: "Folder/Actions",
+        shortcut: None,
+        params: "folder?: number | role — Deleted Items or Junk only; default the open folder\nconfirm: number — how many messages it holds now (read folder.list or message.list first): they are deleted for good, also from the server at the next Send/Receive",
+        edits: true,
+        run: folder_empty,
+    },
+    CommandSpec {
         id: "folder.delete",
         label: "Delete folder",
         group: "Folder/Actions",
@@ -1571,6 +1589,37 @@ fn folder_favorite_move(s: &mut Session, p: &Value) -> Result<Value> {
     let moved = s.store.move_favorite(f, to)?;
     let at = s.store.favorites().iter().position(|x| *x == f).unwrap_or(0);
     Ok(json!({ "folder": f.0, "moved": moved, "position": at }))
+}
+
+/// Tinta: every unread message of a folder becomes read.
+fn folder_mark_all_read(s: &mut Session, p: &Value) -> Result<Value> {
+    let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
+    s.store.folder(f)?;
+    let unread: Vec<MessageId> = s.store.messages_in(f).into_iter().filter(|m| !m.seen).map(|m| m.id).collect();
+    for id in &unread {
+        s.store.message_mut(*id)?.seen = true;
+    }
+    s.status = format!("{} marked as read", plural_messages(unread.len()));
+    Ok(json!({ "folder": f.0, "marked": unread.len() }))
+}
+
+/// Tinta: delete everything in Deleted Items or Junk for good. Like deleting a conversation for
+/// good, it needs the number of messages back.
+fn folder_empty(s: &mut Session, p: &Value) -> Result<Value> {
+    let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
+    if !matches!(s.store.folder(f)?.role, FolderRole::Trash | FolderRole::Junk) {
+        return Err(Error::invalid("folder", "only Deleted Items and Junk can be emptied"));
+    }
+    let ids: Vec<MessageId> = s.store.messages_in(f).into_iter().map(|m| m.id).collect();
+    if u64_param(p, "confirm")? != Some(ids.len() as u64) {
+        return Err(Error::invalid("confirm", format!("this deletes {} messages for good; pass confirm: {} to do it", ids.len(), ids.len())));
+    }
+    for id in &ids {
+        s.store.remove_message(*id)?;
+    }
+    s.fix_selection();
+    s.status = format!("{} deleted for good", plural_messages(ids.len()));
+    Ok(json!({ "folder": f.0, "deleted": ids.len() }))
 }
 
 fn folder_delete(s: &mut Session, p: &Value) -> Result<Value> {

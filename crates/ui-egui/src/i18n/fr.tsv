@@ -583,3 +583,7 @@
 	Edit the proposal, then send it	Modifiez la proposition, puis envoyez-la
 	New time proposed: it is sent at the next sync	Nouvelle heure proposée : elle part à la prochaine synchronisation
 	The meeting moved to the proposed time: the update is sent at the next sync	La réunion a été déplacée à l'heure proposée : la mise à jour part à la prochaine synchronisation
+	Mark all as read	Tout marquer comme lu
+	Empty folder…	Vider le dossier…
+	Empty this folder?	Vider ce dossier ?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	{n} messages seront supprimés définitivement, aussi sur le serveur à la prochaine synchronisation.

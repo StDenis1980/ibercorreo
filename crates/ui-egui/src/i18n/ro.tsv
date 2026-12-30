@@ -582,3 +582,7 @@
 	Edit the proposal, then send it	Editează propunerea și trimite-o
 	New time proposed: it is sent at the next sync	Oră nouă propusă: se trimite la următoarea sincronizare
 	The meeting moved to the proposed time: the update is sent at the next sync	Ședința a fost mutată la ora propusă: actualizarea se trimite la următoarea sincronizare
+	Mark all as read	Marchează tot ca citit
+	Empty folder…	Golește dosarul…
+	Empty this folder?	Golești acest dosar?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	{n} mesaje vor fi șterse definitiv, inclusiv de pe server la următoarea sincronizare.

@@ -592,3 +592,7 @@
 	Edit the proposal, then send it	Відредагуйте пропозицію й надішліть її
 	New time proposed: it is sent at the next sync	Новий час запропоновано: лист піде під час наступної синхронізації
 	The meeting moved to the proposed time: the update is sent at the next sync	Зустріч перенесено на запропонований час: оновлення піде під час наступної синхронізації
+	Mark all as read	Позначити всі як прочитані
+	Empty folder…	Очистити папку…
+	Empty this folder?	Очистити цю папку?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	Буде видалено назавжди {n} повідомлень, також із сервера під час наступної синхронізації.

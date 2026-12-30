@@ -2538,6 +2538,30 @@ fn with_undo_send_a_letter_waits_a_few_seconds_and_can_be_taken_back() {
 }
 
 #[test]
+fn a_folder_is_marked_read_and_deleted_items_are_emptied_only_when_the_count_is_confirmed() {
+    let mut s = session();
+    let account = s.store.first_account();
+    let inbox = s.store.folder_by_role(account, FolderRole::Inbox).unwrap();
+    let unread = |s: &Session, f| s.store.messages_in(f).iter().filter(|m| !m.seen).count();
+    assert!(unread(&s, inbox) > 0);
+    let v = s.run("folder.markAllRead", &json!({"folder": inbox.0})).unwrap();
+    assert!(v["marked"].as_u64().unwrap() > 0);
+    assert_eq!(unread(&s, inbox), 0);
+    assert_eq!(s.run("folder.markAllRead", &json!({"folder": inbox.0})).unwrap()["marked"], 0, "nothing left to mark");
+
+    let trash = s.store.folder_by_role(account, FolderRole::Trash).unwrap();
+    let first = s.store.messages_in(inbox).first().map(|m| m.id).unwrap();
+    s.store.move_message(first, trash).unwrap();
+    assert!(s.run("folder.empty", &json!({"folder": inbox.0, "confirm": 1})).is_err(), "only Deleted Items and Junk");
+    assert!(s.run("folder.empty", &json!({"folder": trash.0})).is_err(), "the count is asked for");
+    assert!(s.run("folder.empty", &json!({"folder": trash.0, "confirm": 99})).is_err(), "the wrong count");
+    assert!(s.store.message(first).is_ok(), "nothing went");
+    let n = s.store.messages_in(trash).len();
+    s.run("folder.empty", &json!({"folder": trash.0, "confirm": n})).unwrap();
+    assert!(s.store.messages_in(trash).is_empty());
+}
+
+#[test]
 fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_check() {
     let mut s = session();
     s.quote_line = "El {when}, {who} escribió:".into();
