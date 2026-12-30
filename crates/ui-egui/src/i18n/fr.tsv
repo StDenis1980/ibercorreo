@@ -554,3 +554,25 @@
 	Not sent	Non envoyé
 	On {when}, {who} wrote:	Le {when}, {who} a écrit :
 	The time of a letter has come: sending it	L'heure d'un message est venue : envoi en cours
+	Remind me	Me le rappeler
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo vous rappellera ce message à cette heure, tant qu'il est ouvert.
+	In 1 hour	Dans 1 heure
+	Tomorrow morning	Demain matin
+	In a week	Dans une semaine
+	Choose a date…	Choisir une date…
+	Clear reminder	Retirer le rappel
+	Reminder set for {time}	Rappel fixé au {time}
+	Reminder cleared	Rappel retiré
+	Reminder about this message: {time}	Rappel de ce message : {time}
+	Message reminders	Rappels de messages
+	Except if	Sauf si
+	leave empty for no exception	laissez vide s'il n'y a pas d'exception
+	{when}, except if {except}	{when}, sauf si {except}
+	Flagged	Marqués
+	Undo send	Annuler l'envoi
+	Off	Désactivé
+	{n} s	{n} s
+	Sent. {n} s left to undo	Envoyé. Il reste {n} s pour annuler
+	Sent. You can undo it for a few seconds	Envoyé. Vous pouvez annuler pendant quelques secondes
+	Undo send is off: a letter is sent at once	Annulation de l'envoi désactivée : le message part tout de suite
+	Undo send is on: a letter waits a few seconds before it is sent	Annulation de l'envoi activée : le message attend quelques secondes avant de partir

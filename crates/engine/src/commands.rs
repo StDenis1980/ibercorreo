@@ -353,6 +353,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: message_send,
     },
     CommandSpec {
+        id: "message.remind",
+        label: "Remind me about this message",
+        group: "Message/Actions",
+        shortcut: None,
+        params: "id?: number — default: the open message\nat?: string — local time in the future, `YYYY-MM-DDTHH:MM` or the person's own form\nminutes?: number — from now, at most a year (instead of `at`)\nWithout `at` and `minutes` the reminder is cleared. Due reminders are listed by message.remindDue",
+        edits: true,
+        run: message_remind,
+    },
+    CommandSpec {
+        id: "message.remindDue",
+        label: "Messages to remind about",
+        group: "View/Window",
+        shortcut: None,
+        params: "",
+        edits: false,
+        run: message_remind_due,
+    },
+    CommandSpec {
         id: "message.reschedule",
         label: "Change send time",
         group: "Message/Send",
@@ -522,6 +540,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         params: "days?: the working days, a list of weekday names ([\"mon\", \"tue\", …] or in full) or \"default\" (Monday to Friday) — the Work Week view shows them; firstDay?: the weekday weeks start on (\"monday\", \"sunday\", …) or \"default\" (Monday) — leave both out to just say which are chosen",
         edits: true,
         run: work_week,
+    },
+    CommandSpec {
+        id: "settings.undoSend",
+        label: "Undo send",
+        group: "Send-Receive/Send & Receive",
+        shortcut: None,
+        params: "seconds?: number — how long a letter waits in the Outbox after Send so message.cancelSend can take it back, 0 (off, send at once) to 60; leave it out to just say which is chosen",
+        edits: true,
+        run: undo_send_setting,
     },
     CommandSpec {
         id: "account.syncInterval",
@@ -1145,7 +1172,7 @@ pub static REGISTRY: &[CommandSpec] = &[
 
 // ---- rules ----
 
-const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\ncategory?: string | false — give this colour category; false: none\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
+const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\nexcept?: string — an except-if condition: a message this condition (search syntax) matches is left alone by the rule; blank: no exception\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\ncategory?: string | false — give this colour category; false: none\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
 
 fn rule_json(s: &Session, r: &Rule) -> Value {
     let move_to = r.actions.iter().find_map(|a| match a {
@@ -1158,6 +1185,7 @@ fn rule_json(s: &Session, r: &Rule) -> Value {
         "enabled": r.enabled,
         "account": r.account.map(|a| a.0),
         "query": r.query,
+        "except": r.except,
         "markRead": r.actions.contains(&RuleAction::MarkRead),
         "flag": r.actions.contains(&RuleAction::Flag),
         "category": r.actions.iter().find_map(|a| match a {
@@ -1182,6 +1210,9 @@ fn rule_from_params(s: &Session, p: &Value, mut base: Rule) -> Result<Rule> {
     }
     if let Some(q) = str_param(p, "query")? {
         base.query = q.to_string();
+    }
+    if let Some(e) = str_param(p, "except")? {
+        base.except = e.to_string();
     }
     if let Some(a) = account_param(s, p)? {
         base.account = Some(a);
@@ -1399,6 +1430,7 @@ fn summary(m: &Message) -> Value {
         "seen": m.seen,
         "flagged": m.flagged,
         "sendAt": m.send_at.map(|d| format!("{d}Z")),
+        "remindAt": m.remind_at.map(|d| format!("{d}Z")),
         "categories": m.categories,
         "partial": m.partial,
         "attachments": m.attachments.len(),
@@ -2061,11 +2093,20 @@ fn message_send(s: &mut Session, p: &Value) -> Result<Value> {
     // Fails on no recipients; proves the message can be written before it leaves Drafts.
     render(s, id)?;
     let later = send_time(s, p)?;
+    // Tinta: with Undo send on, a letter sent now waits a few seconds in the Outbox.
+    let undo = match (later, s.store.undo_send_seconds()) {
+        (None, secs) if secs > 0 => Some(DateTime::from_unix(s.now().to_unix().saturating_add(i64::from(secs)))?),
+        _ => None,
+    };
     let outbox = s.store.folder_by_role(account, FolderRole::Outbox)?;
     s.store.message_mut(id)?.date = Some(s.now());
-    s.store.message_mut(id)?.send_at = later;
+    s.store.message_mut(id)?.send_at = later.or(undo);
     s.store.move_message(id, outbox)?;
     s.fix_selection();
+    if let Some(at) = undo {
+        s.status = "Sent. You can undo it for a few seconds".into();
+        return Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true, "undoUntil": format!("{at}Z") }));
+    }
     if let Some(at) = later {
         scheduled_status(s, at);
         return Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true, "sendAt": format!("{at}Z") }));
@@ -2118,6 +2159,47 @@ fn waiting_letter(s: &Session, p: &Value) -> Result<MessageId> {
         ));
     }
     Ok(id)
+}
+
+fn message_remind(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = target_message(s, p)?;
+    let at = match (send_time(s, p)?, u64_param(p, "minutes")?) {
+        (Some(at), _) => Some(at),
+        (None, Some(minutes)) => {
+            if minutes == 0 || minutes > 525_600 {
+                return Err(Error::invalid("minutes", "from 1 minute to a year"));
+            }
+            let minutes = i64::try_from(minutes).map_err(|_| Error::invalid("minutes", "too many"))?;
+            Some(DateTime::from_unix(s.now().to_unix().saturating_add(minutes.saturating_mul(60)))?)
+        }
+        (None, None) => None,
+    };
+    s.store.message_mut(id)?.remind_at = at;
+    s.status = match at {
+        Some(at) => {
+            s.status_time = s.date_style.date_time(s.zone().from_utc(at));
+            "Reminder set for {time}".into()
+        }
+        None => "Reminder cleared".into(),
+    };
+    Ok(json!({ "id": id.0, "remindAt": at.map(|d| format!("{d}Z")) }))
+}
+
+fn message_remind_due(s: &mut Session, _: &Value) -> Result<Value> {
+    let now = s.now();
+    let mut due: Vec<&Message> = s.store.all_messages().filter(|m| m.remind_at.is_some_and(|at| at <= now)).collect();
+    due.sort_by_key(|m| m.remind_at);
+    Ok(Value::Array(
+        due.into_iter()
+            .map(|m| {
+                let mut v = summary(m);
+                if let Some(o) = v.as_object_mut() {
+                    o.insert("remindAt".into(), json!(m.remind_at.map(|d| format!("{d}Z"))));
+                }
+                v
+            })
+            .collect(),
+    ))
 }
 
 fn message_reschedule(s: &mut Session, p: &Value) -> Result<Value> {
@@ -2958,6 +3040,24 @@ fn message_download(s: &mut Session, p: &Value) -> Result<Value> {
     s.sync_requested = true;
     s.status = "Downloading the message…".into();
     Ok(json!({ "id": id.0, "requested": true }))
+}
+
+/// How long a letter waits after Send so it can be taken back (`Store::undo_send`).
+fn undo_send_setting(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(n) = u64_param(p, "seconds")? {
+        let n = u8::try_from(n)
+            .ok()
+            .filter(|n| *n <= ibercorreo_store::MAX_UNDO_SEND)
+            .ok_or_else(|| Error::invalid("seconds", format!("from 0 (off) to {}", ibercorreo_store::MAX_UNDO_SEND)))?;
+        s.store.undo_send = (n > 0).then_some(n);
+    }
+    let seconds = s.store.undo_send_seconds();
+    s.status = if seconds == 0 {
+        "Undo send is off: a letter is sent at once".into()
+    } else {
+        "Undo send is on: a letter waits a few seconds before it is sent".to_string()
+    };
+    Ok(json!({ "seconds": seconds }))
 }
 
 /// How often the window sends and receives on its own (`Store::sync_minutes`).

@@ -553,3 +553,25 @@
 	Not sent	Netrimis
 	On {when}, {who} wrote:	Pe {when}, {who} a scris:
 	The time of a letter has come: sending it	A venit ora unui mesaj: se trimite
+	Remind me	Amintește-mi
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo îți va aminti de acest mesaj la această oră, cât timp este deschisă.
+	In 1 hour	Peste 1 oră
+	Tomorrow morning	Mâine dimineață
+	In a week	Peste o săptămână
+	Choose a date…	Alege o dată…
+	Clear reminder	Elimină memento-ul
+	Reminder set for {time}	Memento setat pentru {time}
+	Reminder cleared	Memento eliminat
+	Reminder about this message: {time}	Memento pentru acest mesaj: {time}
+	Message reminders	Memento-uri pentru mesaje
+	Except if	Cu excepția cazului în care
+	leave empty for no exception	lasă gol dacă nu există excepție
+	{when}, except if {except}	{when}, cu excepția cazului în care {except}
+	Flagged	Cu steag
+	Undo send	Anulează trimiterea
+	Off	Dezactivat
+	{n} s	{n} s
+	Sent. {n} s left to undo	Trimis. Mai sunt {n} s pentru anulare
+	Sent. You can undo it for a few seconds	Trimis. Poți anula câteva secunde
+	Undo send is off: a letter is sent at once	Anularea trimiterii este dezactivată: mesajul pleacă imediat
+	Undo send is on: a letter waits a few seconds before it is sent	Anularea trimiterii este activă: mesajul așteaptă câteva secunde înainte să plece

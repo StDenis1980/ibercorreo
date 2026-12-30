@@ -2429,6 +2429,41 @@ fn a_letter_with_a_time_waits_and_one_that_missed_it_is_not_sent_silently() {
 }
 
 #[test]
+fn with_undo_send_a_letter_waits_a_few_seconds_and_can_be_taken_back() {
+    use ibercorreo_core::DateTime;
+    let mut s = session();
+    let day = s.today();
+    s.set_now(DateTime::new(day, 9, 0, 0).unwrap());
+    let compose = |s: &mut Session| {
+        s.run("message.compose", &json!({"to": "ana@example.org", "subject": "oops", "body": "Hi"})).unwrap()["id"].as_u64().unwrap()
+    };
+    // Off by default: a letter goes at once, and the setting refuses nonsense.
+    let id = compose(&mut s);
+    assert!(s.run("message.send", &json!({"id": id})).unwrap().get("undoUntil").is_none());
+    assert!(s.run("settings.undoSend", &json!({"seconds": 600})).is_err());
+    assert_eq!(s.run("settings.undoSend", &json!({"seconds": 10})).unwrap()["seconds"], 10);
+
+    // On: it waits, and taking it back returns it to Drafts.
+    let id = compose(&mut s);
+    let sent = s.run("message.send", &json!({"id": id})).unwrap();
+    assert!(sent["undoUntil"].is_string());
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id)), "it is not sent while it waits");
+    s.run("message.cancelSend", &json!({"id": id})).unwrap();
+    let drafts = s.store.folder_by_role(AccountId(0), FolderRole::Drafts).unwrap();
+    assert_eq!(s.store.message(MessageId(id)).unwrap().folder, drafts);
+
+    // Left alone, it is sent as its seconds pass, without waiting for the next minute.
+    let id = compose(&mut s);
+    s.run("message.send", &json!({"id": id})).unwrap();
+    s.sync_requested = false;
+    s.set_now(DateTime::new(day, 9, 0, 5).unwrap());
+    assert!(!s.sync_requested);
+    s.set_now(DateTime::new(day, 9, 0, 11).unwrap());
+    assert!(s.sync_requested);
+    assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id)));
+}
+
+#[test]
 fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_check() {
     let mut s = session();
     s.quote_line = "El {when}, {who} escribió:".into();
@@ -2449,4 +2484,52 @@ fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_che
         let said = format!("Gracias.\n\n{line}\n> Te adjunto la factura.");
         assert!(!crate::attach_reminder::mentions_attachment("", &said), "the quote is not the person's own words: {said}");
     }
+}
+
+#[test]
+fn a_message_reminder_comes_due_at_its_time_and_can_be_set_back_or_cleared() {
+    use ibercorreo_core::DateTime;
+    let mut s = session();
+    let day = s.today();
+    let at = |h, m| DateTime::new(day, h, m, 0).unwrap();
+    s.set_now(at(9, 0));
+    let id = s.store.all_messages().next().map(|m| m.id.0).unwrap();
+    assert!(s.run("message.remind", &json!({"id": id, "at": format!("{day}T08:00")})).is_err(), "a past time is refused");
+    s.run("message.remind", &json!({"id": id, "at": format!("{day}T10:00")})).unwrap();
+    assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
+    s.set_now(at(10, 0));
+    let due = s.run("message.remindDue", &json!({})).unwrap();
+    assert_eq!(due[0]["id"], id);
+    // Later by minutes: not due until then; clearing removes it.
+    s.run("message.remind", &json!({"id": id, "minutes": 60})).unwrap();
+    assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
+    s.set_now(at(11, 0));
+    assert_eq!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().len(), 1);
+    s.run("message.remind", &json!({"id": id})).unwrap();
+    assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
+    assert!(s.run("message.remind", &json!({"id": id, "minutes": 0})).is_err());
+}
+
+#[test]
+fn a_rule_leaves_alone_what_its_exception_matches() {
+    let mut s = session();
+    s.run("folder.select", &json!({"folder": "inbox"})).unwrap();
+    let plain = s.run("rule.add", &json!({"query": "presupuesto", "flag": true})).unwrap();
+    let flagged = |s: &Session| s.store.all_messages().filter(|m| m.flagged).count();
+    let before = flagged(&s);
+    s.run("rule.run", &Value::Null).unwrap();
+    let all = flagged(&s);
+    assert!(all > before, "the rule flags mail about the budget");
+    // The same rule except what has an attachment flags fewer; except what it matches, none.
+    let id = plain["id"].as_u64().unwrap();
+    for m in s.store.all_messages().map(|m| m.id).collect::<Vec<_>>() {
+        s.store.message_mut(m).unwrap().flagged = false;
+    }
+    s.run("rule.set", &json!({"id": id, "except": "presupuesto"})).unwrap();
+    s.run("rule.run", &Value::Null).unwrap();
+    assert_eq!(flagged(&s), 0, "everything the condition matches is also the exception");
+    let r = s.run("rule.set", &json!({"id": id, "except": ""})).unwrap();
+    assert_eq!(r["except"], "");
+    s.run("rule.run", &Value::Null).unwrap();
+    assert_eq!(flagged(&s), all, "without the exception the rule is as before");
 }

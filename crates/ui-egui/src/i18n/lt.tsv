@@ -553,3 +553,25 @@
 	Not sent	Neišsiųsta
 	On {when}, {who} wrote:	{when} {who} rašė:
 	The time of a letter has come: sending it	Atėjo laiško laikas: siunčiama
+	Remind me	Priminti man
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo primins apie šį laišką šiuo laiku, kol ji atidaryta.
+	In 1 hour	Po 1 valandos
+	Tomorrow morning	Rytoj ryte
+	In a week	Po savaitės
+	Choose a date…	Pasirinkti datą…
+	Clear reminder	Pašalinti priminimą
+	Reminder set for {time}	Priminimas nustatytas {time}
+	Reminder cleared	Priminimas pašalintas
+	Reminder about this message: {time}	Priminimas apie šį laišką: {time}
+	Message reminders	Laiškų priminimai
+	Except if	Išskyrus, jei
+	leave empty for no exception	palikite tuščią, jei išimčių nėra
+	{when}, except if {except}	{when}, išskyrus, jei {except}
+	Flagged	Pažymėti
+	Undo send	Atšaukti siuntimą
+	Off	Išjungta
+	{n} s	{n} s
+	Sent. {n} s left to undo	Išsiųsta. Atšaukti galima dar {n} s
+	Sent. You can undo it for a few seconds	Išsiųsta. Kelias sekundes dar galima atšaukti
+	Undo send is off: a letter is sent at once	Siuntimo atšaukimas išjungtas: laiškas išsiunčiamas iš karto
+	Undo send is on: a letter waits a few seconds before it is sent	Siuntimo atšaukimas įjungtas: laiškas kelias sekundes laukia prieš siunčiant

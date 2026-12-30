@@ -90,6 +90,9 @@ pub const DEFAULT_WORK_HOURS: (u16, u16) = (8 * 60, 17 * 60);
 pub const DEFAULT_WORK_DAYS: u8 = 0b001_1111;
 /// The longest period that can be chosen: a day.
 pub const MAX_SYNC_MINUTES: u32 = 24 * 60;
+
+/// The longest wait Undo send can be given, in seconds.
+pub const MAX_UNDO_SEND: u8 = 60;
 /// The most the size limit for whole messages can be set to, in kilobytes (1 GB).
 pub const MAX_WHOLE_KB: u32 = 1_000_000;
 
@@ -160,6 +163,10 @@ pub struct Store {
     /// The colour theme (an id from [`THEMES`]), chosen by the person; `None` the first one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
+    /// Tinta: how many seconds a letter waits in the Outbox after Send, so Undo can still take it
+    /// back; `None` (or 0) sends at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo_send: Option<u8>,
     /// Light or dark, chosen by the person (`"light"`, `"dark"`); `None` follows the computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appearance: Option<String>,
@@ -607,6 +614,10 @@ impl Store {
     /// The account shown first: the first one added, or the folders of a store with none.
     /// Minutes between automatic Send/Receives (0: none), as the person chose them, else the
     /// default; never more than [`MAX_SYNC_MINUTES`].
+    pub fn undo_send_seconds(&self) -> u8 {
+        self.undo_send.unwrap_or(0).min(MAX_UNDO_SEND)
+    }
+
     pub fn sync_minutes(&self) -> u32 {
         self.sync_minutes.unwrap_or(DEFAULT_SYNC_MINUTES).min(MAX_SYNC_MINUTES)
     }
@@ -2241,6 +2252,7 @@ END:VCALENDAR\r\n";
             enabled: true,
             account: None,
             query: "body:camion".into(),
+            except: String::new(),
             actions: vec![rules::RuleAction::Flag],
             stop: false,
         })
