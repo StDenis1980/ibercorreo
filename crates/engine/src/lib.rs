@@ -365,7 +365,10 @@ impl Session {
     pub fn schedule_of(&self, m: &Message) -> Option<commands::Schedule> {
         let at = m.send_at?;
         let opened = self.opened_at.unwrap_or(self.now);
-        Some(if at <= opened {
+        // A letter held only for Undo send (a few seconds after Send) is one the person meant to
+        // send: closing the program inside those seconds does not make it a missed one.
+        let undo_wait = m.date.is_some_and(|sent| at.to_unix().saturating_sub(sent.to_unix()) <= i64::from(ibercorreo_store::MAX_UNDO_SEND));
+        Some(if at <= opened && !undo_wait {
             commands::Schedule::Missed(at)
         } else if at <= self.now {
             commands::Schedule::Due(at)

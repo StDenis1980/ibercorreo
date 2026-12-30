@@ -2514,6 +2514,18 @@ fn with_undo_send_a_letter_waits_a_few_seconds_and_can_be_taken_back() {
     let drafts = s.store.folder_by_role(AccountId(0), FolderRole::Drafts).unwrap();
     assert_eq!(s.store.message(MessageId(id)).unwrap().folder, drafts);
 
+    // Closed within its seconds, the letter goes at the next start: it was meant to be sent.
+    let id = compose(&mut s);
+    s.run("message.send", &json!({"id": id})).unwrap();
+    s.opened_at_for_test(DateTime::new(day, 9, 5, 0).unwrap());
+    s.set_now(DateTime::new(day, 9, 5, 0).unwrap());
+    let m = s.store.message(MessageId(id)).unwrap();
+    assert!(!matches!(s.schedule_of(m), Some(commands::Schedule::Missed(_))), "not a missed letter");
+    assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id)), "it is sent with the next sync");
+    s.run("message.cancelSend", &json!({"id": id})).ok();
+    s.opened_at_for_test(DateTime::new(day, 9, 0, 0).unwrap());
+    s.set_now(DateTime::new(day, 9, 0, 0).unwrap());
+
     // Left alone, it is sent as its seconds pass, without waiting for the next minute.
     let id = compose(&mut s);
     s.run("message.send", &json!({"id": id})).unwrap();
