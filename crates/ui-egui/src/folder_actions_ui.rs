@@ -21,7 +21,7 @@ pub(crate) const DELETE: &str = "Delete for good";
 const STRINGS: &[&str] = &[MARK_ALL, EMPTY, TITLE, ASK, DELETE];
 
 impl App {
-    /// The question, while one is open. Enter empties, Escape keeps everything.
+    /// The question, while one is open. Only the button empties (Enter does not: it cannot be undone); Escape keeps everything.
     pub(crate) fn empty_folder_window(&mut self, ui: &mut Ui) {
         let Some(folder) = self.confirm_empty else { return };
         let count = self.session.store.messages_in(folder).len();
@@ -52,10 +52,7 @@ impl App {
                 }
             }
         });
-        let (enter, escape) = ui.input(|i| (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
-        if enter {
-            answer = answer.or(Some(true));
-        }
+        let escape = ui.input(|i| i.key_pressed(Key::Escape));
         if escape || !open {
             answer = answer.or(Some(false));
         }

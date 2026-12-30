@@ -152,6 +152,10 @@ pub struct Session {
     redo: Vec<Arc<Store>>,
 }
 
+/// How long after its Undo-send time a letter still goes without asking (the program was closed
+/// right after Send and is opened again soon).
+const UNDO_GRACE_SECONDS: i64 = 15 * 60;
+
 impl Session {
     pub fn new(store: Store, today: Date) -> Session {
         let folder = store.folder_by_role(store.first_account(), FolderRole::Inbox).unwrap_or(FolderId(0));
@@ -366,8 +370,11 @@ impl Session {
         let at = m.send_at?;
         let opened = self.opened_at.unwrap_or(self.now);
         // A letter held only for Undo send (a few seconds after Send) is one the person meant to
-        // send: closing the program inside those seconds does not make it a missed one.
-        let undo_wait = m.date.is_some_and(|sent| at.to_unix().saturating_sub(sent.to_unix()) <= i64::from(ibercorreo_store::MAX_UNDO_SEND));
+        // send: closing the program inside those seconds does not make it a missed one. Only if the
+        // program is back soon: a letter that waited longer (days) is shown as missed, never sent
+        // without the person seeing it first.
+        let undo_wait = m.date.is_some_and(|sent| at.to_unix().saturating_sub(sent.to_unix()) <= i64::from(ibercorreo_store::MAX_UNDO_SEND))
+            && opened.to_unix().saturating_sub(at.to_unix()) <= UNDO_GRACE_SECONDS;
         Some(if at <= opened && !undo_wait {
             commands::Schedule::Missed(at)
         } else if at <= self.now {

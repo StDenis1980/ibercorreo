@@ -2522,6 +2522,12 @@ fn with_undo_send_a_letter_waits_a_few_seconds_and_can_be_taken_back() {
     let m = s.store.message(MessageId(id)).unwrap();
     assert!(!matches!(s.schedule_of(m), Some(commands::Schedule::Missed(_))), "not a missed letter");
     assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id)), "it is sent with the next sync");
+    // Opened again only after hours, it is shown as missed instead of leaving on its own.
+    s.opened_at_for_test(DateTime::new(day, 18, 0, 0).unwrap());
+    s.set_now(DateTime::new(day, 18, 0, 0).unwrap());
+    let m = s.store.message(MessageId(id)).unwrap();
+    assert!(matches!(s.schedule_of(m), Some(commands::Schedule::Missed(_))), "a late letter is asked about");
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id)));
     s.run("message.cancelSend", &json!({"id": id})).ok();
     s.opened_at_for_test(DateTime::new(day, 9, 0, 0).unwrap());
     s.set_now(DateTime::new(day, 9, 0, 0).unwrap());
