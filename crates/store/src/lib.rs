@@ -96,6 +96,13 @@ pub const MAX_UNDO_SEND: u8 = 60;
 /// The most the size limit for whole messages can be set to, in kilobytes (1 GB).
 pub const MAX_WHOLE_KB: u32 = 1_000_000;
 
+/// The orders the message list can take (`view.sort`): newest first (the usual), oldest first,
+/// by sender, by subject, unread first, flagged first.
+pub const LIST_SORTS: [&str; 6] = ["newest", "oldest", "sender", "subject", "unread", "flagged"];
+
+/// What the message list can be narrowed to (`view.filter`).
+pub const LIST_FILTERS: [&str; 3] = ["unread", "flagged", "attachments"];
+
 /// Where a favorite folder goes ([`Store::move_favorite`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FavoritePlace {
@@ -189,6 +196,13 @@ pub struct Store {
     /// Tinta: the message list shows mail grouped by conversation (View › Conversations).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub conversations: bool,
+    /// Tinta: how the message list is ordered ([`LIST_SORTS`]); `None` is newest first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_sort: Option<String>,
+    /// Tinta: the message list shows only unread, flagged or mail with attachments
+    /// ([`LIST_FILTERS`]); `None` shows everything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_filter: Option<String>,
     /// The interface's size in percent (View › Size); `None` is [`DEFAULT_ZOOM`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zoom: Option<u16>,

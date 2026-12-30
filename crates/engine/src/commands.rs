@@ -63,6 +63,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: |s, _| set_view(s, View::Contacts),
     },
     CommandSpec {
+        id: "view.sort",
+        label: "Sort Messages",
+        group: "View/Arrangement",
+        shortcut: None,
+        params: "by?: \"newest\" | \"oldest\" | \"sender\" | \"subject\" | \"unread\" | \"flagged\" — how a folder's messages are ordered (unread and flagged come first, then newest first); leave it out to just say which is chosen",
+        edits: true,
+        run: view_sort,
+    },
+    CommandSpec {
+        id: "view.filter",
+        label: "Filter Messages",
+        group: "View/Arrangement",
+        shortcut: None,
+        params: "only?: \"all\" | \"unread\" | \"flagged\" | \"attachments\" — narrow a folder's list to those messages; leave it out to just say which is chosen",
+        edits: true,
+        run: view_filter,
+    },
+    CommandSpec {
         id: "view.conversations",
         label: "Conversations",
         group: "View/Messages",
@@ -2379,6 +2397,33 @@ fn message_load_pictures(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Tinta: group the message list by conversation, or not.
+/// Tinta: how the message list is ordered (`Store::list_sort`).
+fn view_sort(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(by) = str_param(p, "by")? {
+        let by = by.trim().to_ascii_lowercase();
+        if !ibercorreo_store::LIST_SORTS.contains(&by.as_str()) {
+            return Err(Error::invalid("by", format!("use one of {}", ibercorreo_store::LIST_SORTS.join(", "))));
+        }
+        s.store.list_sort = (by != "newest").then_some(by);
+        s.dirty = true;
+    }
+    Ok(json!({ "by": s.store.list_sort.as_deref().unwrap_or("newest") }))
+}
+
+/// Tinta: what the message list is narrowed to (`Store::list_filter`).
+fn view_filter(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(only) = str_param(p, "only")? {
+        let only = only.trim().to_ascii_lowercase();
+        if only != "all" && !ibercorreo_store::LIST_FILTERS.contains(&only.as_str()) {
+            return Err(Error::invalid("only", format!("use all or one of {}", ibercorreo_store::LIST_FILTERS.join(", "))));
+        }
+        s.store.list_filter = (only != "all").then_some(only);
+        s.dirty = true;
+        s.fix_selection();
+    }
+    Ok(json!({ "only": s.store.list_filter.as_deref().unwrap_or("all") }))
+}
+
 fn view_conversations(s: &mut Session, p: &Value) -> Result<Value> {
     let was = s.store.conversations;
     s.store.conversations = bool_param(p, "on")?.unwrap_or(!was);

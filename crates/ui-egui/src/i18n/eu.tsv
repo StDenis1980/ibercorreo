@@ -585,3 +585,15 @@
 	Empty folder…	Hustu karpeta…
 	Empty this folder?	Karpeta hau hustu nahi duzu?
 	This deletes {n} messages for good, also from the server at the next Send/Receive.	{n} mezu betiko ezabatuko dira, baita zerbitzaritik ere hurrengo bidalketa eta harreran.
+	Show and sort	Erakutsi eta ordenatu
+	Show	Erakutsi
+	Sort by	Ordenatu honen arabera
+	All messages	Mezu guztiak
+	Unread only	Irakurri gabeak soilik
+	Flagged only	Markatuak soilik
+	With attachments only	Eranskinak dituztenak soilik
+	Newest first	Berrienak lehenengo
+	Oldest first	Zaharrenak lehenengo
+	Sender	Bidaltzailea
+	Unread first	Irakurri gabeak lehenengo
+	Flagged first	Markatuak lehenengo

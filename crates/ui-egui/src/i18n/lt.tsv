@@ -586,3 +586,15 @@
 	Empty folder…	Ištuštinti aplanką…
 	Empty this folder?	Ištuštinti šį aplanką?
 	This deletes {n} messages for good, also from the server at the next Send/Receive.	Visam laikui bus ištrinta {n} laiškų, taip pat serveryje per kitą sinchronizaciją.
+	Show and sort	Rodymas ir rikiavimas
+	Show	Rodyti
+	Sort by	Rikiuoti pagal
+	All messages	Visi laiškai
+	Unread only	Tik neperskaityti
+	Flagged only	Tik pažymėti
+	With attachments only	Tik su priedais
+	Newest first	Naujausi pirmiausia
+	Oldest first	Seniausi pirmiausia
+	Sender	Siuntėją
+	Unread first	Neperskaityti pirmiausia
+	Flagged first	Pažymėti pirmiausia

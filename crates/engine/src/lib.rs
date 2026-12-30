@@ -398,7 +398,24 @@ impl Session {
     /// Tinta: the messages the list shows: the open folder's, or with All Inboxes every Inbox's,
     /// newest first.
     pub fn listed(&self) -> Vec<&ibercorreo_core::Message> {
-        if self.all_inboxes { self.store.messages_in_any(&self.inboxes()) } else { self.store.messages_in(self.folder) }
+        let mut v = if self.all_inboxes { self.store.messages_in_any(&self.inboxes()) } else { self.store.messages_in(self.folder) };
+        match self.store.list_filter.as_deref() {
+            Some("unread") => v.retain(|m| !m.seen),
+            Some("flagged") => v.retain(|m| m.flagged),
+            Some("attachments") => v.retain(|m| !m.attachments.is_empty()),
+            _ => {}
+        }
+        // The lists come newest first; the sorts below are stable, so equal keys keep that order.
+        let name = |m: &ibercorreo_core::Message| m.from.as_ref().map(|a| a.display().to_string().to_lowercase()).unwrap_or_default();
+        match self.store.list_sort.as_deref() {
+            Some("oldest") => v.reverse(),
+            Some("sender") => v.sort_by_cached_key(|m| name(m)),
+            Some("subject") => v.sort_by_cached_key(|m| m.subject.to_lowercase()),
+            Some("unread") => v.sort_by_key(|m| m.seen),
+            Some("flagged") => v.sort_by_key(|m| !m.flagged),
+            _ => {}
+        }
+        v
     }
 
     /// Tinta: whether `folder` is shown in the list now.

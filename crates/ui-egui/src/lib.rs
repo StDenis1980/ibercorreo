@@ -28,6 +28,7 @@ pub mod icons;
 mod inline_images;
 mod keys_ui;
 mod link_ui;
+mod list_view_ui;
 mod message_remind_ui;
 mod partial_ui;
 mod pictures_ui;
@@ -2964,6 +2965,9 @@ impl App {
                         if self.icon_button(ui, Icon::Thread, tip, grouped).clicked() {
                             toggle_grouping = true;
                         }
+                        let active = self.list_view_changed();
+                        let funnel = self.icon_button(ui, Icon::Rules, list_view_ui::TIP, active);
+                        egui::Popup::menu(&funnel).show(|ui| self.list_view_menu(ui));
                     });
                 }
             });

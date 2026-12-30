@@ -2562,6 +2562,41 @@ fn a_folder_is_marked_read_and_deleted_items_are_emptied_only_when_the_count_is_
 }
 
 #[test]
+fn the_message_list_can_be_ordered_and_narrowed_and_the_choice_is_kept() {
+    let mut s = session();
+    s.run("folder.select", &json!({"folder": "inbox"})).unwrap();
+    let all = s.listed().len();
+    assert!(all > 2);
+    // Narrowing leaves only what matches, and "all" brings the rest back.
+    s.run("view.filter", &json!({"only": "unread"})).unwrap();
+    let unread = s.listed();
+    assert!(!unread.is_empty() && unread.len() < all && unread.iter().all(|m| !m.seen));
+    s.run("view.filter", &json!({"only": "flagged"})).unwrap();
+    assert!(s.listed().iter().all(|m| m.flagged));
+    assert!(s.run("view.filter", &json!({"only": "nonsense"})).is_err());
+    s.run("view.filter", &json!({"only": "all"})).unwrap();
+    assert_eq!(s.listed().len(), all);
+    // Orders: oldest is the reverse of newest; by sender puts the names in order; unread first.
+    let newest: Vec<_> = s.listed().iter().map(|m| m.id).collect();
+    s.run("view.sort", &json!({"by": "oldest"})).unwrap();
+    let mut oldest: Vec<_> = s.listed().iter().map(|m| m.id).collect();
+    oldest.reverse();
+    assert_eq!(oldest, newest);
+    s.run("view.sort", &json!({"by": "sender"})).unwrap();
+    let names: Vec<String> = s.listed().iter().map(|m| m.from.as_ref().map(|a| a.display().to_string().to_lowercase()).unwrap_or_default()).collect();
+    assert!(names.windows(2).all(|w| w[0] <= w[1]), "{names:?}");
+    s.run("view.sort", &json!({"by": "unread"})).unwrap();
+    let seen: Vec<bool> = s.listed().iter().map(|m| m.seen).collect();
+    assert!(seen.windows(2).all(|w| w[0] <= w[1]), "unread come first");
+    assert!(s.run("view.sort", &json!({"by": "size"})).is_err());
+    // Kept with the store.
+    let back = ibercorreo_store::Store::from_json(&serde_json::to_vec(&s.store).unwrap()).unwrap();
+    assert_eq!(back.list_sort.as_deref(), Some("unread"));
+    s.run("view.sort", &json!({"by": "newest"})).unwrap();
+    assert!(s.store.list_sort.is_none());
+}
+
+#[test]
 fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_check() {
     let mut s = session();
     s.quote_line = "El {when}, {who} escribió:".into();

@@ -596,3 +596,15 @@
 	Empty folder…	Очистити папку…
 	Empty this folder?	Очистити цю папку?
 	This deletes {n} messages for good, also from the server at the next Send/Receive.	Буде видалено назавжди {n} повідомлень, також із сервера під час наступної синхронізації.
+	Show and sort	Показ і сортування
+	Show	Показувати
+	Sort by	Сортувати за
+	All messages	Усі повідомлення
+	Unread only	Лише непрочитані
+	Flagged only	Лише з позначкою
+	With attachments only	Лише з вкладеннями
+	Newest first	Спершу нові
+	Oldest first	Спершу старі
+	Sender	Відправником
+	Unread first	Спершу непрочитані
+	Flagged first	Спершу з позначкою

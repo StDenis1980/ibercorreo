@@ -586,3 +586,15 @@
 	Empty folder…	Vyprázdnit složku…
 	Empty this folder?	Vyprázdnit tuto složku?
 	This deletes {n} messages for good, also from the server at the next Send/Receive.	Trvale se smaže {n} zpráv, i na serveru při příštím odeslání a příjmu.
+	Show and sort	Zobrazení a řazení
+	Show	Zobrazit
+	Sort by	Seřadit podle
+	All messages	Všechny zprávy
+	Unread only	Jen nepřečtené
+	Flagged only	Jen s příznakem
+	With attachments only	Jen s přílohami
+	Newest first	Nejnovější první
+	Oldest first	Nejstarší první
+	Sender	Odesílatel
+	Unread first	Nepřečtené první
+	Flagged first	S příznakem první

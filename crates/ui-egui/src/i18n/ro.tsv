@@ -586,3 +586,15 @@
 	Empty folder…	Golește dosarul…
 	Empty this folder?	Golești acest dosar?
 	This deletes {n} messages for good, also from the server at the next Send/Receive.	{n} mesaje vor fi șterse definitiv, inclusiv de pe server la următoarea sincronizare.
+	Show and sort	Afișare și sortare
+	Show	Afișează
+	Sort by	Sortează după
+	All messages	Toate mesajele
+	Unread only	Doar necitite
+	Flagged only	Doar cu steag
+	With attachments only	Doar cu atașamente
+	Newest first	Cele mai noi primele
+	Oldest first	Cele mai vechi primele
+	Sender	Expeditor
+	Unread first	Necitite primele
+	Flagged first	Cu steag primele
