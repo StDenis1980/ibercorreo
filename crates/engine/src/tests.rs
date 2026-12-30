@@ -2514,6 +2514,24 @@ fn with_undo_send_a_letter_waits_a_few_seconds_and_can_be_taken_back() {
     let drafts = s.store.folder_by_role(AccountId(0), FolderRole::Drafts).unwrap();
     assert_eq!(s.store.message(MessageId(id)).unwrap().folder, drafts);
 
+    // Closed within its seconds, the letter goes at the next start: it was meant to be sent.
+    let id = compose(&mut s);
+    s.run("message.send", &json!({"id": id})).unwrap();
+    s.opened_at_for_test(DateTime::new(day, 9, 5, 0).unwrap());
+    s.set_now(DateTime::new(day, 9, 5, 0).unwrap());
+    let m = s.store.message(MessageId(id)).unwrap();
+    assert!(!matches!(s.schedule_of(m), Some(commands::Schedule::Missed(_))), "not a missed letter");
+    assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id)), "it is sent with the next sync");
+    // Opened again only after hours, it is shown as missed instead of leaving on its own.
+    s.opened_at_for_test(DateTime::new(day, 18, 0, 0).unwrap());
+    s.set_now(DateTime::new(day, 18, 0, 0).unwrap());
+    let m = s.store.message(MessageId(id)).unwrap();
+    assert!(matches!(s.schedule_of(m), Some(commands::Schedule::Missed(_))), "a late letter is asked about");
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id)));
+    s.run("message.cancelSend", &json!({"id": id})).ok();
+    s.opened_at_for_test(DateTime::new(day, 9, 0, 0).unwrap());
+    s.set_now(DateTime::new(day, 9, 0, 0).unwrap());
+
     // Left alone, it is sent as its seconds pass, without waiting for the next minute.
     let id = compose(&mut s);
     s.run("message.send", &json!({"id": id})).unwrap();
@@ -2523,6 +2541,65 @@ fn with_undo_send_a_letter_waits_a_few_seconds_and_can_be_taken_back() {
     s.set_now(DateTime::new(day, 9, 0, 11).unwrap());
     assert!(s.sync_requested);
     assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id)));
+}
+
+#[test]
+fn a_folder_is_marked_read_and_deleted_items_are_emptied_only_when_the_count_is_confirmed() {
+    let mut s = session();
+    let account = s.store.first_account();
+    let inbox = s.store.folder_by_role(account, FolderRole::Inbox).unwrap();
+    let unread = |s: &Session, f| s.store.messages_in(f).iter().filter(|m| !m.seen).count();
+    assert!(unread(&s, inbox) > 0);
+    let v = s.run("folder.markAllRead", &json!({"folder": inbox.0})).unwrap();
+    assert!(v["marked"].as_u64().unwrap() > 0);
+    assert_eq!(unread(&s, inbox), 0);
+    assert_eq!(s.run("folder.markAllRead", &json!({"folder": inbox.0})).unwrap()["marked"], 0, "nothing left to mark");
+
+    let trash = s.store.folder_by_role(account, FolderRole::Trash).unwrap();
+    let first = s.store.messages_in(inbox).first().map(|m| m.id).unwrap();
+    s.store.move_message(first, trash).unwrap();
+    assert!(s.run("folder.empty", &json!({"folder": inbox.0, "confirm": 1})).is_err(), "only Deleted Items and Junk");
+    assert!(s.run("folder.empty", &json!({"folder": trash.0})).is_err(), "the count is asked for");
+    assert!(s.run("folder.empty", &json!({"folder": trash.0, "confirm": 99})).is_err(), "the wrong count");
+    assert!(s.store.message(first).is_ok(), "nothing went");
+    let n = s.store.messages_in(trash).len();
+    s.run("folder.empty", &json!({"folder": trash.0, "confirm": n})).unwrap();
+    assert!(s.store.messages_in(trash).is_empty());
+}
+
+#[test]
+fn the_message_list_can_be_ordered_and_narrowed_and_the_choice_is_kept() {
+    let mut s = session();
+    s.run("folder.select", &json!({"folder": "inbox"})).unwrap();
+    let all = s.listed().len();
+    assert!(all > 2);
+    // Narrowing leaves only what matches, and "all" brings the rest back.
+    s.run("view.filter", &json!({"only": "unread"})).unwrap();
+    let unread = s.listed();
+    assert!(!unread.is_empty() && unread.len() < all && unread.iter().all(|m| !m.seen));
+    s.run("view.filter", &json!({"only": "flagged"})).unwrap();
+    assert!(s.listed().iter().all(|m| m.flagged));
+    assert!(s.run("view.filter", &json!({"only": "nonsense"})).is_err());
+    s.run("view.filter", &json!({"only": "all"})).unwrap();
+    assert_eq!(s.listed().len(), all);
+    // Orders: oldest is the reverse of newest; by sender puts the names in order; unread first.
+    let newest: Vec<_> = s.listed().iter().map(|m| m.id).collect();
+    s.run("view.sort", &json!({"by": "oldest"})).unwrap();
+    let mut oldest: Vec<_> = s.listed().iter().map(|m| m.id).collect();
+    oldest.reverse();
+    assert_eq!(oldest, newest);
+    s.run("view.sort", &json!({"by": "sender"})).unwrap();
+    let names: Vec<String> = s.listed().iter().map(|m| m.from.as_ref().map(|a| a.display().to_string().to_lowercase()).unwrap_or_default()).collect();
+    assert!(names.windows(2).all(|w| w[0] <= w[1]), "{names:?}");
+    s.run("view.sort", &json!({"by": "unread"})).unwrap();
+    let seen: Vec<bool> = s.listed().iter().map(|m| m.seen).collect();
+    assert!(seen.windows(2).all(|w| w[0] <= w[1]), "unread come first");
+    assert!(s.run("view.sort", &json!({"by": "size"})).is_err());
+    // Kept with the store.
+    let back = ibercorreo_store::Store::from_json(&serde_json::to_vec(&s.store).unwrap()).unwrap();
+    assert_eq!(back.list_sort.as_deref(), Some("unread"));
+    s.run("view.sort", &json!({"by": "newest"})).unwrap();
+    assert!(s.store.list_sort.is_none());
 }
 
 #[test]

@@ -63,6 +63,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: |s, _| set_view(s, View::Contacts),
     },
     CommandSpec {
+        id: "view.sort",
+        label: "Sort Messages",
+        group: "View/Arrangement",
+        shortcut: None,
+        params: "by?: \"newest\" | \"oldest\" | \"sender\" | \"subject\" | \"unread\" | \"flagged\" — how a folder's messages are ordered (unread and flagged come first, then newest first); leave it out to just say which is chosen",
+        edits: true,
+        run: view_sort,
+    },
+    CommandSpec {
+        id: "view.filter",
+        label: "Filter Messages",
+        group: "View/Arrangement",
+        shortcut: None,
+        params: "only?: \"all\" | \"unread\" | \"flagged\" | \"attachments\" — narrow a folder's list to those messages; leave it out to just say which is chosen",
+        edits: true,
+        run: view_filter,
+    },
+    CommandSpec {
         id: "view.conversations",
         label: "Conversations",
         group: "View/Messages",
@@ -159,9 +177,27 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Move in Favorites",
         group: "Folder/Favorites",
         shortcut: None,
-        params: "folder?: number | role — default the open folder; it must be in Favorites\nto: \"up\" | \"down\" | \"first\" | \"last\"",
+        params: "folder?: number | role — default the open folder; it must be in Favorites\nto: \"up\" | \"down\" | \"first\" | \"last\" | a place, 0 for first",
         edits: true,
         run: folder_favorite_move,
+    },
+    CommandSpec {
+        id: "folder.markAllRead",
+        label: "Mark All as Read",
+        group: "Folder/Actions",
+        shortcut: None,
+        params: "folder?: number | role — default the open folder",
+        edits: true,
+        run: folder_mark_all_read,
+    },
+    CommandSpec {
+        id: "folder.empty",
+        label: "Empty Folder",
+        group: "Folder/Actions",
+        shortcut: None,
+        params: "folder?: number | role — Deleted Items or Junk only; default the open folder\nconfirm: number — how many messages it holds now (read folder.list or message.list first): they are deleted for good, also from the server at the next Send/Receive",
+        edits: true,
+        run: folder_empty,
     },
     CommandSpec {
         id: "folder.delete",
@@ -1561,16 +1597,48 @@ fn folder_favorite(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn folder_favorite_move(s: &mut Session, p: &Value) -> Result<Value> {
     let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
-    let to = match p.get("to").and_then(Value::as_str) {
-        Some("up") => FavoritePlace::Up,
-        Some("down") => FavoritePlace::Down,
-        Some("first") => FavoritePlace::First,
-        Some("last") => FavoritePlace::Last,
-        _ => return Err(Error::invalid("to", "to must be up, down, first or last")),
+    let to = match (p.get("to").and_then(Value::as_str), p.get("to").and_then(Value::as_u64)) {
+        (Some("up"), _) => FavoritePlace::Up,
+        (Some("down"), _) => FavoritePlace::Down,
+        (Some("first"), _) => FavoritePlace::First,
+        (Some("last"), _) => FavoritePlace::Last,
+        (_, Some(i)) => FavoritePlace::At(usize::try_from(i).unwrap_or(usize::MAX)),
+        _ => return Err(Error::invalid("to", "to must be up, down, first, last or a place (0 is first)")),
     };
     let moved = s.store.move_favorite(f, to)?;
     let at = s.store.favorites().iter().position(|x| *x == f).unwrap_or(0);
     Ok(json!({ "folder": f.0, "moved": moved, "position": at }))
+}
+
+/// Tinta: every unread message of a folder becomes read.
+fn folder_mark_all_read(s: &mut Session, p: &Value) -> Result<Value> {
+    let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
+    s.store.folder(f)?;
+    let unread: Vec<MessageId> = s.store.messages_in(f).into_iter().filter(|m| !m.seen).map(|m| m.id).collect();
+    for id in &unread {
+        s.store.message_mut(*id)?.seen = true;
+    }
+    s.status = format!("{} marked as read", plural_messages(unread.len()));
+    Ok(json!({ "folder": f.0, "marked": unread.len() }))
+}
+
+/// Tinta: delete everything in Deleted Items or Junk for good. Like deleting a conversation for
+/// good, it needs the number of messages back.
+fn folder_empty(s: &mut Session, p: &Value) -> Result<Value> {
+    let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
+    if !matches!(s.store.folder(f)?.role, FolderRole::Trash | FolderRole::Junk) {
+        return Err(Error::invalid("folder", "only Deleted Items and Junk can be emptied"));
+    }
+    let ids: Vec<MessageId> = s.store.messages_in(f).into_iter().map(|m| m.id).collect();
+    if u64_param(p, "confirm")? != Some(ids.len() as u64) {
+        return Err(Error::invalid("confirm", format!("this deletes {} messages for good; pass confirm: {} to do it", ids.len(), ids.len())));
+    }
+    for id in &ids {
+        s.store.remove_message(*id)?;
+    }
+    s.fix_selection();
+    s.status = format!("{} deleted for good", plural_messages(ids.len()));
+    Ok(json!({ "folder": f.0, "deleted": ids.len() }))
 }
 
 fn folder_delete(s: &mut Session, p: &Value) -> Result<Value> {
@@ -2329,6 +2397,33 @@ fn message_load_pictures(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Tinta: group the message list by conversation, or not.
+/// Tinta: how the message list is ordered (`Store::list_sort`).
+fn view_sort(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(by) = str_param(p, "by")? {
+        let by = by.trim().to_ascii_lowercase();
+        if !ibercorreo_store::LIST_SORTS.contains(&by.as_str()) {
+            return Err(Error::invalid("by", format!("use one of {}", ibercorreo_store::LIST_SORTS.join(", "))));
+        }
+        s.store.list_sort = (by != "newest").then_some(by);
+        s.dirty = true;
+    }
+    Ok(json!({ "by": s.store.list_sort.as_deref().unwrap_or("newest") }))
+}
+
+/// Tinta: what the message list is narrowed to (`Store::list_filter`).
+fn view_filter(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(only) = str_param(p, "only")? {
+        let only = only.trim().to_ascii_lowercase();
+        if only != "all" && !ibercorreo_store::LIST_FILTERS.contains(&only.as_str()) {
+            return Err(Error::invalid("only", format!("use all or one of {}", ibercorreo_store::LIST_FILTERS.join(", "))));
+        }
+        s.store.list_filter = (only != "all").then_some(only);
+        s.dirty = true;
+        s.fix_selection();
+    }
+    Ok(json!({ "only": s.store.list_filter.as_deref().unwrap_or("all") }))
+}
+
 fn view_conversations(s: &mut Session, p: &Value) -> Result<Value> {
     let was = s.store.conversations;
     s.store.conversations = bool_param(p, "on")?.unwrap_or(!was);
