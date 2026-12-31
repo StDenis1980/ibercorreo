@@ -2594,10 +2594,14 @@ fn the_message_list_can_be_ordered_and_narrowed_and_the_choice_is_kept() {
     s.run("view.sort", &json!({"by": "unread"})).unwrap();
     let seen: Vec<bool> = s.listed().iter().map(|m| m.seen).collect();
     assert!(seen.windows(2).all(|w| w[0] <= w[1]), "unread come first");
+    s.run("view.sort", &json!({"by": "flagged"})).unwrap();
+    let flagged: Vec<bool> = s.listed().iter().map(|m| !m.flagged).collect();
+    assert!(flagged.iter().any(|f| !f), "the sample has flagged mail");
+    assert!(flagged.windows(2).all(|w| w[0] <= w[1]), "flagged come first");
     assert!(s.run("view.sort", &json!({"by": "size"})).is_err());
     // Kept with the store.
     let back = ibercorreo_store::Store::from_json(&serde_json::to_vec(&s.store).unwrap()).unwrap();
-    assert_eq!(back.list_sort.as_deref(), Some("unread"));
+    assert_eq!(back.list_sort.as_deref(), Some("flagged"));
     s.run("view.sort", &json!({"by": "newest"})).unwrap();
     assert!(s.store.list_sort.is_none());
 }
