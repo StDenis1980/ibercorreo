@@ -105,6 +105,12 @@
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Vcf\DefaultIcon" Value="[#FileIcon_vcf]" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Vcf\shell\open\command" Value="&quot;[#TintaCorreoExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.vcf\DefaultIcon" Value="[#FileIcon_vcf]" Type="string" />
+        <!-- mailto: links: a URL ProgID (its "URL Protocol" value marks it as one), offered in
+             Settings > Default apps. The link opens a draft and never sends. -->
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Mailto" Value="URL:E-mail link" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Mailto" Name="URL Protocol" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Mailto\DefaultIcon" Value="&quot;[#TintaCorreoExe]&quot;,0" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCorreo.Mailto\shell\open\command" Value="&quot;[#TintaCorreoExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\.eml\OpenWithProgids" Name="TintaCorreo.Eml" Value="" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\.ics\OpenWithProgids" Name="TintaCorreo.Ics" Value="" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\.vcf\OpenWithProgids" Name="TintaCorreo.Vcf" Value="" Type="string" />
@@ -124,6 +130,7 @@
         <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".vcf" Value="TintaCorreo.Vcf" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".msg" Value="TintaCorreo.Msg" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\FileAssociations" Name=".pst" Value="TintaCorreo.Pst" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Correo\Capabilities\UrlAssociations" Name="mailto" Value="TintaCorreo.Mailto" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Tinta Correo" Value="Software\Tinta Office\Tinta Correo\Capabilities" Type="string" />
       </Component>
 
