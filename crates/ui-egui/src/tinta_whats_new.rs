@@ -345,6 +345,10 @@ const EN: List = List {
         ("Search and rules", "Found words are highlighted, searches can be saved, and rules can set a category or have exceptions."),
         ("Calendar", "A second time zone, a default reminder, dates in your region's format, and appointments that move to another calendar."),
         (
+            "Message list",
+            "Narrow and sort the message list, mark a whole folder as read, empty Deleted Items and Junk, and drag favourite folders into order.",
+        ),
+        (
             "Keyboard shortcuts and settings",
             "Change any keyboard shortcut in the settings, and save all your settings to a file to bring them back after a reinstall or on another computer.",
         ),
@@ -381,6 +385,10 @@ const ES: List = List {
             "Una segunda zona horaria, un recordatorio predeterminado, fechas en el formato de su región y citas que se pueden mover a otro calendario.",
         ),
         (
+            "Lista de mensajes",
+            "Filtre y ordene la lista de mensajes, marque toda una carpeta como leída, vacíe Eliminados y Correo no deseado, y ordene las carpetas favoritas arrastrándolas.",
+        ),
+        (
             "Atajos de teclado y ajustes",
             "Cambie cualquier atajo de teclado en los ajustes y guarde toda su configuración en un archivo para recuperarla tras reinstalar o en otro equipo.",
         ),
@@ -410,6 +418,10 @@ const UK: List = List {
         ),
         ("Пошук і правила", "Знайдені слова підсвічуються, пошуки можна зберігати, а правила можуть ставити категорію або мати винятки."),
         ("Календар", "Другий часовий пояс, типове нагадування, дати у форматі вашого регіону й перенесення подій в інший календар."),
+        (
+            "Список листів",
+            "Фільтруйте й сортуйте список листів, позначайте всю теку прочитаною, очищуйте видалені листи й спам і впорядковуйте вибрані теки перетягуванням.",
+        ),
         (
             "Клавіші й налаштування",
             "Змінюйте будь-яку комбінацію клавіш у налаштуваннях і зберігайте всі налаштування у файл, щоб повернути їх після перевстановлення чи на іншому комп'ютері.",
