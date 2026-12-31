@@ -90,8 +90,18 @@ pub const DEFAULT_WORK_HOURS: (u16, u16) = (8 * 60, 17 * 60);
 pub const DEFAULT_WORK_DAYS: u8 = 0b001_1111;
 /// The longest period that can be chosen: a day.
 pub const MAX_SYNC_MINUTES: u32 = 24 * 60;
+
+/// The longest wait Undo send can be given, in seconds.
+pub const MAX_UNDO_SEND: u8 = 60;
 /// The most the size limit for whole messages can be set to, in kilobytes (1 GB).
 pub const MAX_WHOLE_KB: u32 = 1_000_000;
+
+/// The orders the message list can take (`view.sort`): newest first (the usual), oldest first,
+/// by sender, by subject, unread first, flagged first.
+pub const LIST_SORTS: [&str; 6] = ["newest", "oldest", "sender", "subject", "unread", "flagged"];
+
+/// What the message list can be narrowed to (`view.filter`).
+pub const LIST_FILTERS: [&str; 3] = ["unread", "flagged", "attachments"];
 
 /// Where a favorite folder goes ([`Store::move_favorite`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,6 +110,8 @@ pub enum FavoritePlace {
     Down,
     First,
     Last,
+    /// Tinta: this place in the list (0 is first; past the end is last), for dragging.
+    At(usize),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -160,6 +172,10 @@ pub struct Store {
     /// The colour theme (an id from [`THEMES`]), chosen by the person; `None` the first one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
+    /// Tinta: how many seconds a letter waits in the Outbox after Send, so Undo can still take it
+    /// back; `None` (or 0) sends at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo_send: Option<u8>,
     /// Light or dark, chosen by the person (`"light"`, `"dark"`); `None` follows the computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appearance: Option<String>,
@@ -180,6 +196,13 @@ pub struct Store {
     /// Tinta: the message list shows mail grouped by conversation (View › Conversations).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub conversations: bool,
+    /// Tinta: how the message list is ordered ([`LIST_SORTS`]); `None` is newest first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_sort: Option<String>,
+    /// Tinta: the message list shows only unread, flagged or mail with attachments
+    /// ([`LIST_FILTERS`]); `None` shows everything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_filter: Option<String>,
     /// The interface's size in percent (View › Size); `None` is [`DEFAULT_ZOOM`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zoom: Option<u16>,
@@ -559,6 +582,7 @@ impl Store {
             FavoritePlace::Down => at.saturating_add(1).min(last),
             FavoritePlace::First => 0,
             FavoritePlace::Last => last,
+            FavoritePlace::At(i) => i.min(last),
         };
         if target == at {
             return Ok(false);
@@ -607,6 +631,10 @@ impl Store {
     /// The account shown first: the first one added, or the folders of a store with none.
     /// Minutes between automatic Send/Receives (0: none), as the person chose them, else the
     /// default; never more than [`MAX_SYNC_MINUTES`].
+    pub fn undo_send_seconds(&self) -> u8 {
+        self.undo_send.unwrap_or(0).min(MAX_UNDO_SEND)
+    }
+
     pub fn sync_minutes(&self) -> u32 {
         self.sync_minutes.unwrap_or(DEFAULT_SYNC_MINUTES).min(MAX_SYNC_MINUTES)
     }
@@ -1731,6 +1759,11 @@ mod tests {
         assert!(!s.set_favorite(ana_sent, true).unwrap(), "once only");
         assert_eq!(s.favorites(), [bob_inbox, ana_sent]);
         assert!(s.set_favorite(FolderId(9999), true).is_err());
+        assert!(s.move_favorite(ana_sent, FavoritePlace::At(0)).unwrap(), "dragged to the top");
+        assert_eq!(s.favorites(), [ana_sent, bob_inbox]);
+        assert!(!s.move_favorite(ana_sent, FavoritePlace::At(0)).unwrap(), "already there");
+        assert!(s.move_favorite(ana_sent, FavoritePlace::At(99)).unwrap(), "past the end is the end");
+        assert_eq!(s.favorites(), [bob_inbox, ana_sent]);
 
         let back = Store::from_json(&serde_json::to_vec(&s).unwrap()).unwrap();
         assert_eq!(back.favorites(), [bob_inbox, ana_sent]);
@@ -2241,6 +2274,7 @@ END:VCALENDAR\r\n";
             enabled: true,
             account: None,
             query: "body:camion".into(),
+            except: String::new(),
             actions: vec![rules::RuleAction::Flag],
             stop: false,
         })

@@ -567,3 +567,48 @@
 	Not sent	No enviado
 	On {when}, {who} wrote:	El {when}, {who} escribió:
 	The time of a letter has come: sending it	Ha llegado la hora de un mensaje: se envía
+	Remind me	Recordármelo
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo te recordará este mensaje a esta hora, mientras esté abierta.
+	In 1 hour	En 1 hora
+	Tomorrow morning	Mañana por la mañana
+	In a week	En una semana
+	Choose a date…	Elegir fecha…
+	Clear reminder	Quitar recordatorio
+	Reminder set for {time}	Recordatorio puesto para el {time}
+	Reminder cleared	Recordatorio quitado
+	Reminder about this message: {time}	Recordatorio de este mensaje: {time}
+	Message reminders	Recordatorios de mensajes
+	Except if	Excepto si
+	leave empty for no exception	déjalo vacío si no hay excepción
+	{when}, except if {except}	{when}, excepto si {except}
+	Flagged	Marcados
+	Undo send	Deshacer envío
+	Off	Desactivado
+	{n} s	{n} s
+	Sent. {n} s left to undo	Enviado. Quedan {n} s para deshacerlo
+	Sent. You can undo it for a few seconds	Enviado. Puedes deshacerlo unos segundos
+	Undo send is off: a letter is sent at once	Deshacer envío desactivado: el mensaje sale al instante
+	Undo send is on: a letter waits a few seconds before it is sent	Deshacer envío activado: el mensaje espera unos segundos antes de salir
+	Propose new time	Proponer otra hora
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Se pide al organizador que traslade la reunión a esta hora. Tu calendario no cambia.
+	Accept new time	Aceptar la nueva hora
+	{who} proposes a new time	{who} propone una nueva hora
+	Edit the proposal, then send it	Edita la propuesta y envíala
+	New time proposed: it is sent at the next sync	Nueva hora propuesta: se envía en la próxima sincronización
+	The meeting moved to the proposed time: the update is sent at the next sync	La reunión se ha movido a la hora propuesta: la actualización se envía en la próxima sincronización
+	Mark all as read	Marcar todo como leído
+	Empty folder…	Vaciar carpeta…
+	Empty this folder?	¿Vaciar esta carpeta?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	Se eliminarán {n} mensajes para siempre, también del servidor en el próximo envío y recepción.
+	Show and sort	Mostrar y ordenar
+	Show	Mostrar
+	Sort by	Ordenar por
+	All messages	Todos los mensajes
+	Unread only	Solo no leídos
+	Flagged only	Solo marcados
+	With attachments only	Solo con adjuntos
+	Newest first	Más recientes primero
+	Oldest first	Más antiguos primero
+	Sender	Remitente
+	Unread first	No leídos primero
+	Flagged first	Marcados primero

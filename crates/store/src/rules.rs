@@ -51,6 +51,10 @@ pub struct Rule {
     pub account: Option<AccountId>,
     /// The condition, in search syntax; blank matches every message.
     pub query: String,
+    /// Tinta: "except if": a message that matches this condition (search syntax) is passed over
+    /// even when `query` matches; blank: no exception.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub except: String,
     pub actions: Vec<RuleAction>,
     /// Stop processing more rules for a message this one matched.
     #[serde(default)]
@@ -65,7 +69,7 @@ impl Rule {
     /// A rule with `name`, `query` and `actions`, enabled, for every account (its id is set when
     /// it is added).
     pub fn new(name: &str, query: &str, actions: Vec<RuleAction>) -> Rule {
-        Rule { id: 0, name: name.into(), enabled: true, account: None, query: query.into(), actions, stop: false }
+        Rule { id: 0, name: name.into(), enabled: true, account: None, query: query.into(), except: String::new(), actions, stop: false }
     }
 }
 
@@ -105,6 +109,7 @@ impl Store {
     fn clean_rule(&self, mut rule: Rule) -> Result<Rule> {
         rule.name = clamp_text(rule.name.trim(), MAX_NAME).to_string();
         rule.query = clamp_text(rule.query.trim(), MAX_QUERY).to_string();
+        rule.except = clamp_text(rule.except.trim(), MAX_QUERY).to_string();
         if rule.name.is_empty() {
             rule.name = if rule.query.is_empty() { "All messages".into() } else { rule.query.clone() };
         }
@@ -177,14 +182,14 @@ impl Store {
     /// Run the enabled rules (or only rule `only`, enabled or not) over `ids`, in the rules'
     /// order. Messages that are gone are passed over.
     pub fn run_rules(&mut self, ids: &[MessageId], only: Option<u32>) -> RulesReport {
-        let rules: Vec<(Rule, Query)> = self
+        let rules: Vec<(Rule, Query, Option<Query>)> = self
             .rules
             .iter()
             .filter(|r| match only {
                 Some(id) => r.id == id,
                 None => r.enabled,
             })
-            .map(|r| (r.clone(), Query::parse(&r.query)))
+            .map(|r| (r.clone(), Query::parse(&r.query), (!r.except.is_empty()).then(|| Query::parse(&r.except))))
             .collect();
         let mut report = RulesReport::default();
         if rules.is_empty() {
@@ -192,12 +197,16 @@ impl Store {
         }
         for &id in ids {
             let mut matched = false;
-            for (rule, query) in &rules {
+            for (rule, query, except) in &rules {
                 let Ok(m) = self.message(id) else { break };
                 let Ok(account) = self.account_of(m.folder) else { break };
                 // The body is read from disk only for a rule that looks at it.
-                let content = if query.reads_body() { self.content(id).ok() } else { None };
+                let content = if query.reads_body() || except.as_ref().is_some_and(Query::reads_body) { self.content(id).ok() } else { None };
                 if rule.account.is_some_and(|a| a != account) || !query.matches(m, content.as_deref()) {
+                    continue;
+                }
+                // "Except if": a message the exception matches is left alone by this rule.
+                if except.as_ref().is_some_and(|e| e.matches(m, content.as_deref())) {
                     continue;
                 }
                 matched = true;

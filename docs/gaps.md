@@ -17,7 +17,7 @@ Status: 2026-11-24 · Pick from the top.
    a tree of subfolders, as Outlook's does, its folds kept after a restart; each account has its own signature, compose has Bcc, and the
    status bar shows sync progress; All Inboxes shows every account's Inbox together (M3.4). Moving mail between
    accounts copies it into a linked mailbox of an IMAP account and removes the original only after the server confirmed the copy
-   (`message.move`; not yet into Microsoft 365/Exchange accounts, and not checked against a real server). Missing: reordering Favorites by dragging (the menu moves a favorite up or down, `folder.favoriteMove`), DNS SRV (RFC 6186) and MX lookups (no DNS
+   (`message.move`; not yet into Microsoft 365/Exchange accounts, and not checked against a real server). Favorites are reordered by dragging a row (2026-12-29; the menu moves one up or down too, `folder.favoriteMove`, which also takes a place number). Missing: DNS SRV (RFC 6186) and MX lookups (no DNS
    resolver yet), a separate CardDAV/CalDAV address in Find settings, OAuth for Google's
    calendars and contacts, other OAuth providers. Sent copies are saved to the server's Sent
    except on Gmail, which files them itself (Microsoft 365 may too: unchecked, an account setting
@@ -144,7 +144,7 @@ Status: 2026-11-24 · Pick from the top.
     records the answer on the list (`invite.applyReply` does it by command). Not tried against a real
     mail client; the others are not told when someone is added or removed.
     Missing: showing tentative meetings
-    differently, `COUNTER` (propose a new time) and `DELEGATED`, conflicts with the calendar shown
+    differently, `DELEGATED`, conflicts with the calendar shown
     in the strip, the invitation's attendees and organizer kept on the event (a server calendar gets
     the meeting without them), server-side scheduling (CalDAV `schedule-inbox`, RFC 6638), and
     moving an already accepted meeting to the calendar chosen when answering again.
@@ -177,8 +177,8 @@ Status: 2026-11-24 · Pick from the top.
     dates) and the All mailboxes / Current mailbox / Current folder scope. The index is kept
     on disk (gap 7); only the messages changed since it was written are indexed at start or
     after a Send/Receive. Missing: searching
-    attachment contents, the server's search (IMAP `SEARCH`) for mail not downloaded, a Search ribbon tab with filter buttons, search folders that count their mail (saved searches are kept, listed under the empty box and as a Saved searches group in the folder pane since 2026-12-28, with the last 10 searches), relevance order (results are newest first) and `size:` (the size of a
-    message is not kept). The words found are marked in the list rows (sender, subject, preview) since 2026-12-28; the reading pane does not mark them yet. Date words (`received:yesterday`, `"last week"`, `"минулого місяця"`,
+    attachment contents, the server's search (IMAP `SEARCH`) for mail not downloaded, a Search ribbon tab (filter buttons Unread, Flagged and Has attachment under the results add or take out `is:unread`, `is:flagged` and `has:attachment` since 2026-12-29), search folders that count their mail (saved searches are kept, listed under the empty box and as a Saved searches group in the folder pane since 2026-12-28, with the last 10 searches), relevance order (results are newest first) and `size:` (the size of a
+    message is not kept). The words found are marked in the list rows (sender, subject, preview) since 2026-12-28; the reading pane marks them too, in plain and formatted text (2026-12-29). Date words (`received:yesterday`, `"last week"`, `"минулого місяця"`,
     `"semana pasada"`…) and `in:` a folder by name or role came 2026-11-24; in rules they are
     still words.16. **Rules (M3.5).** Client-side rules on new Inbox mail and on demand: a search-syntax
     condition; mark read, flag, categorize (2026-12-28; a category that exists), move, delete, stop. Missing: server-side rules (Sieve,
@@ -291,3 +291,8 @@ Status: 2026-11-24 · Pick from the top.
 
 - Dates follow the person's region (`DateStyle`): event start/end have a text box in that form (ISO still accepted), a small calendar and a time list, the end follows the start, whole-day events take no time. Birthday, reminder, reading pane and the reply quote line use the same form. Not done: search `after:`/`before:` stay ISO.
 - Send later: `message.send` with `at`, Outbox shows the time, change/send now/back to Drafts; a time that passes while the program is closed is never sent silently (shown as not sent until the person chooses). Not done: sending while the program is closed (no background service).
+- Remind me about a message: `message.remind` (`at` or `minutes`; nothing clears it) and `message.remindDue`; a bell on the toolbar, a bell in the list, a strip in the reading pane and a corner window (Open, Snooze, Dismiss) when the time comes, while the program is open. Not done: a reminder that comes due while the program is closed is shown at the next start, not signalled any other way; no flag due dates for Graph/EWS follow-up fields.
+- Rules have an "except if" condition (`except` on `rule.add`/`rule.set`, a field in the rule window): a message it matches is left alone by that rule. Not done: several conditions joined with and/or beyond the search syntax's own; rules on sent mail.
+- 2026-12-29 — Undo send (`settings.undoSend`, the wait under the compose buttons: off, 5, 10, 20 or 30 s): Send keeps the letter in the Outbox for that long, a corner window counts the seconds down and Undo (`message.cancelSend`) opens it in Drafts again. The wait is the send-later time, so a letter whose seconds pass while the program is closed is not sent silently either. Filter buttons under a search (gap 15).
+- 2026-12-29 — Propose a new time (`invite.propose`, the strip's Propose new time button): an attendee sends `METHOD:COUNTER` for one timed meeting (not a series) and the organiser's strip offers Accept new time (`invite.acceptCounter`: only from an invited person, moves the meeting, raises `SEQUENCE`, asks everyone to answer again and sends the update). Not done: declining a proposal with `DECLINECOUNTER` (the organiser just leaves it), proposals for a series; not tried against a real mail client.
+- 2026-12-30 — The message list can be narrowed (all, unread, flagged, with attachments: `view.filter`) and ordered (newest, oldest, sender, subject, unread first, flagged first: `view.sort`) from the funnel beside the folder's name; the choice is kept with the mail and shown by a lit funnel. Missing: ordering by size (the size of a message is not kept) and by category, a separate choice for each folder.
