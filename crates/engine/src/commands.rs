@@ -63,6 +63,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: |s, _| set_view(s, View::Contacts),
     },
     CommandSpec {
+        id: "view.sort",
+        label: "Sort Messages",
+        group: "View/Arrangement",
+        shortcut: None,
+        params: "by?: \"newest\" | \"oldest\" | \"sender\" | \"subject\" | \"unread\" | \"flagged\" — how a folder's messages are ordered (unread and flagged come first, then newest first); leave it out to just say which is chosen",
+        edits: true,
+        run: view_sort,
+    },
+    CommandSpec {
+        id: "view.filter",
+        label: "Filter Messages",
+        group: "View/Arrangement",
+        shortcut: None,
+        params: "only?: \"all\" | \"unread\" | \"flagged\" | \"attachments\" — narrow a folder's list to those messages; leave it out to just say which is chosen",
+        edits: true,
+        run: view_filter,
+    },
+    CommandSpec {
         id: "view.conversations",
         label: "Conversations",
         group: "View/Messages",
@@ -159,9 +177,27 @@ pub static REGISTRY: &[CommandSpec] = &[
         label: "Move in Favorites",
         group: "Folder/Favorites",
         shortcut: None,
-        params: "folder?: number | role — default the open folder; it must be in Favorites\nto: \"up\" | \"down\" | \"first\" | \"last\"",
+        params: "folder?: number | role — default the open folder; it must be in Favorites\nto: \"up\" | \"down\" | \"first\" | \"last\" | a place, 0 for first",
         edits: true,
         run: folder_favorite_move,
+    },
+    CommandSpec {
+        id: "folder.markAllRead",
+        label: "Mark All as Read",
+        group: "Folder/Actions",
+        shortcut: None,
+        params: "folder?: number | role — default the open folder",
+        edits: true,
+        run: folder_mark_all_read,
+    },
+    CommandSpec {
+        id: "folder.empty",
+        label: "Empty Folder",
+        group: "Folder/Actions",
+        shortcut: None,
+        params: "folder?: number | role — Deleted Items or Junk only; default the open folder\nconfirm: number — how many messages it holds now (read folder.list or message.list first): they are deleted for good, also from the server at the next Send/Receive",
+        edits: true,
+        run: folder_empty,
     },
     CommandSpec {
         id: "folder.delete",
@@ -353,6 +389,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: message_send,
     },
     CommandSpec {
+        id: "message.remind",
+        label: "Remind me about this message",
+        group: "Message/Actions",
+        shortcut: None,
+        params: "id?: number — default: the open message\nat?: string — local time in the future, `YYYY-MM-DDTHH:MM` or the person's own form\nminutes?: number — from now, at most a year (instead of `at`)\nWithout `at` and `minutes` the reminder is cleared. Due reminders are listed by message.remindDue",
+        edits: true,
+        run: message_remind,
+    },
+    CommandSpec {
+        id: "message.remindDue",
+        label: "Messages to remind about",
+        group: "View/Window",
+        shortcut: None,
+        params: "",
+        edits: false,
+        run: message_remind_due,
+    },
+    CommandSpec {
         id: "message.reschedule",
         label: "Change send time",
         group: "Message/Send",
@@ -522,6 +576,15 @@ pub static REGISTRY: &[CommandSpec] = &[
         params: "days?: the working days, a list of weekday names ([\"mon\", \"tue\", …] or in full) or \"default\" (Monday to Friday) — the Work Week view shows them; firstDay?: the weekday weeks start on (\"monday\", \"sunday\", …) or \"default\" (Monday) — leave both out to just say which are chosen",
         edits: true,
         run: work_week,
+    },
+    CommandSpec {
+        id: "settings.undoSend",
+        label: "Undo send",
+        group: "Send-Receive/Send & Receive",
+        shortcut: None,
+        params: "seconds?: number — how long a letter waits in the Outbox after Send so message.cancelSend can take it back, 0 (off, send at once) to 60; leave it out to just say which is chosen",
+        edits: true,
+        run: undo_send_setting,
     },
     CommandSpec {
         id: "account.syncInterval",
@@ -1086,6 +1149,24 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: invite_respond,
     },
     CommandSpec {
+        id: "invite.propose",
+        label: "Propose New Time",
+        group: "Home/Respond",
+        shortcut: None,
+        params: "at: string — the time proposed, local, `YYYY-MM-DDTHH:MM` (not in the past)\nminutes?: number — how long the meeting lasts at the new time (default: as long as the organizer wrote)\nid?: number — the invitation (default: the open message)\ncomment?: string\nreply?: \"send\" | \"edit\" — send the proposal to the organizer now (default) or open it as a draft first\n(Tinta: a proposal for one meeting, not a series; the calendar here is not changed)",
+        edits: true,
+        run: invite_propose,
+    },
+    CommandSpec {
+        id: "invite.acceptCounter",
+        label: "Accept New Time",
+        group: "Home/Respond",
+        shortcut: None,
+        params: "id?: number — the message that proposes the time (default: the open message)\nsend?: send | edit — as event.invite\n(Tinta: moves the meeting you organise to the time an attendee proposed and sends everyone the updated invitation)",
+        edits: true,
+        run: invite_accept_counter,
+    },
+    CommandSpec {
         id: "invite.remove",
         label: "Remove from Calendar",
         group: "Home/Respond",
@@ -1145,7 +1226,7 @@ pub static REGISTRY: &[CommandSpec] = &[
 
 // ---- rules ----
 
-const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\ncategory?: string | false — give this colour category; false: none\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
+const RULE_PARAMS: &str = "name?: string — default: the condition\nquery?: string — the condition, in search syntax (search.messages); blank: every message\nexcept?: string — an except-if condition: a message this condition (search syntax) matches is left alone by the rule; blank: no exception\naccount?: number — only this account's mail; default: the move target's account, else every account\nmarkRead?: boolean\nflag?: boolean\ncategory?: string | false — give this colour category; false: none\nmoveTo?: number | role | false — move to this folder; false: no move\ndelete?: boolean — move to Deleted Items\nstop?: boolean — stop processing more rules\nenabled?: boolean — default true";
 
 fn rule_json(s: &Session, r: &Rule) -> Value {
     let move_to = r.actions.iter().find_map(|a| match a {
@@ -1158,6 +1239,7 @@ fn rule_json(s: &Session, r: &Rule) -> Value {
         "enabled": r.enabled,
         "account": r.account.map(|a| a.0),
         "query": r.query,
+        "except": r.except,
         "markRead": r.actions.contains(&RuleAction::MarkRead),
         "flag": r.actions.contains(&RuleAction::Flag),
         "category": r.actions.iter().find_map(|a| match a {
@@ -1182,6 +1264,9 @@ fn rule_from_params(s: &Session, p: &Value, mut base: Rule) -> Result<Rule> {
     }
     if let Some(q) = str_param(p, "query")? {
         base.query = q.to_string();
+    }
+    if let Some(e) = str_param(p, "except")? {
+        base.except = e.to_string();
     }
     if let Some(a) = account_param(s, p)? {
         base.account = Some(a);
@@ -1399,6 +1484,7 @@ fn summary(m: &Message) -> Value {
         "seen": m.seen,
         "flagged": m.flagged,
         "sendAt": m.send_at.map(|d| format!("{d}Z")),
+        "remindAt": m.remind_at.map(|d| format!("{d}Z")),
         "categories": m.categories,
         "partial": m.partial,
         "attachments": m.attachments.len(),
@@ -1511,16 +1597,48 @@ fn folder_favorite(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn folder_favorite_move(s: &mut Session, p: &Value) -> Result<Value> {
     let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
-    let to = match p.get("to").and_then(Value::as_str) {
-        Some("up") => FavoritePlace::Up,
-        Some("down") => FavoritePlace::Down,
-        Some("first") => FavoritePlace::First,
-        Some("last") => FavoritePlace::Last,
-        _ => return Err(Error::invalid("to", "to must be up, down, first or last")),
+    let to = match (p.get("to").and_then(Value::as_str), p.get("to").and_then(Value::as_u64)) {
+        (Some("up"), _) => FavoritePlace::Up,
+        (Some("down"), _) => FavoritePlace::Down,
+        (Some("first"), _) => FavoritePlace::First,
+        (Some("last"), _) => FavoritePlace::Last,
+        (_, Some(i)) => FavoritePlace::At(usize::try_from(i).unwrap_or(usize::MAX)),
+        _ => return Err(Error::invalid("to", "to must be up, down, first, last or a place (0 is first)")),
     };
     let moved = s.store.move_favorite(f, to)?;
     let at = s.store.favorites().iter().position(|x| *x == f).unwrap_or(0);
     Ok(json!({ "folder": f.0, "moved": moved, "position": at }))
+}
+
+/// Tinta: every unread message of a folder becomes read.
+fn folder_mark_all_read(s: &mut Session, p: &Value) -> Result<Value> {
+    let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
+    s.store.folder(f)?;
+    let unread: Vec<MessageId> = s.store.messages_in(f).into_iter().filter(|m| !m.seen).map(|m| m.id).collect();
+    for id in &unread {
+        s.store.message_mut(*id)?.seen = true;
+    }
+    s.status = format!("{} marked as read", plural_messages(unread.len()));
+    Ok(json!({ "folder": f.0, "marked": unread.len() }))
+}
+
+/// Tinta: delete everything in Deleted Items or Junk for good. Like deleting a conversation for
+/// good, it needs the number of messages back.
+fn folder_empty(s: &mut Session, p: &Value) -> Result<Value> {
+    let f = folder_param(s, p, "folder")?.unwrap_or(s.folder);
+    if !matches!(s.store.folder(f)?.role, FolderRole::Trash | FolderRole::Junk) {
+        return Err(Error::invalid("folder", "only Deleted Items and Junk can be emptied"));
+    }
+    let ids: Vec<MessageId> = s.store.messages_in(f).into_iter().map(|m| m.id).collect();
+    if u64_param(p, "confirm")? != Some(ids.len() as u64) {
+        return Err(Error::invalid("confirm", format!("this deletes {} messages for good; pass confirm: {} to do it", ids.len(), ids.len())));
+    }
+    for id in &ids {
+        s.store.remove_message(*id)?;
+    }
+    s.fix_selection();
+    s.status = format!("{} deleted for good", plural_messages(ids.len()));
+    Ok(json!({ "folder": f.0, "deleted": ids.len() }))
 }
 
 fn folder_delete(s: &mut Session, p: &Value) -> Result<Value> {
@@ -2061,11 +2179,20 @@ fn message_send(s: &mut Session, p: &Value) -> Result<Value> {
     // Fails on no recipients; proves the message can be written before it leaves Drafts.
     render(s, id)?;
     let later = send_time(s, p)?;
+    // Tinta: with Undo send on, a letter sent now waits a few seconds in the Outbox.
+    let undo = match (later, s.store.undo_send_seconds()) {
+        (None, secs) if secs > 0 => Some(DateTime::from_unix(s.now().to_unix().saturating_add(i64::from(secs)))?),
+        _ => None,
+    };
     let outbox = s.store.folder_by_role(account, FolderRole::Outbox)?;
     s.store.message_mut(id)?.date = Some(s.now());
-    s.store.message_mut(id)?.send_at = later;
+    s.store.message_mut(id)?.send_at = later.or(undo);
     s.store.move_message(id, outbox)?;
     s.fix_selection();
+    if let Some(at) = undo {
+        s.status = "Sent. You can undo it for a few seconds".into();
+        return Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true, "undoUntil": format!("{at}Z") }));
+    }
     if let Some(at) = later {
         scheduled_status(s, at);
         return Ok(json!({ "id": id.0, "folder": outbox.0, "queued": true, "sendAt": format!("{at}Z") }));
@@ -2118,6 +2245,47 @@ fn waiting_letter(s: &Session, p: &Value) -> Result<MessageId> {
         ));
     }
     Ok(id)
+}
+
+fn message_remind(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = target_message(s, p)?;
+    let at = match (send_time(s, p)?, u64_param(p, "minutes")?) {
+        (Some(at), _) => Some(at),
+        (None, Some(minutes)) => {
+            if minutes == 0 || minutes > 525_600 {
+                return Err(Error::invalid("minutes", "from 1 minute to a year"));
+            }
+            let minutes = i64::try_from(minutes).map_err(|_| Error::invalid("minutes", "too many"))?;
+            Some(DateTime::from_unix(s.now().to_unix().saturating_add(minutes.saturating_mul(60)))?)
+        }
+        (None, None) => None,
+    };
+    s.store.message_mut(id)?.remind_at = at;
+    s.status = match at {
+        Some(at) => {
+            s.status_time = s.date_style.date_time(s.zone().from_utc(at));
+            "Reminder set for {time}".into()
+        }
+        None => "Reminder cleared".into(),
+    };
+    Ok(json!({ "id": id.0, "remindAt": at.map(|d| format!("{d}Z")) }))
+}
+
+fn message_remind_due(s: &mut Session, _: &Value) -> Result<Value> {
+    let now = s.now();
+    let mut due: Vec<&Message> = s.store.all_messages().filter(|m| m.remind_at.is_some_and(|at| at <= now)).collect();
+    due.sort_by_key(|m| m.remind_at);
+    Ok(Value::Array(
+        due.into_iter()
+            .map(|m| {
+                let mut v = summary(m);
+                if let Some(o) = v.as_object_mut() {
+                    o.insert("remindAt".into(), json!(m.remind_at.map(|d| format!("{d}Z"))));
+                }
+                v
+            })
+            .collect(),
+    ))
 }
 
 fn message_reschedule(s: &mut Session, p: &Value) -> Result<Value> {
@@ -2229,6 +2397,33 @@ fn message_load_pictures(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Tinta: group the message list by conversation, or not.
+/// Tinta: how the message list is ordered (`Store::list_sort`).
+fn view_sort(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(by) = str_param(p, "by")? {
+        let by = by.trim().to_ascii_lowercase();
+        if !ibercorreo_store::LIST_SORTS.contains(&by.as_str()) {
+            return Err(Error::invalid("by", format!("use one of {}", ibercorreo_store::LIST_SORTS.join(", "))));
+        }
+        s.store.list_sort = (by != "newest").then_some(by);
+        s.dirty = true;
+    }
+    Ok(json!({ "by": s.store.list_sort.as_deref().unwrap_or("newest") }))
+}
+
+/// Tinta: what the message list is narrowed to (`Store::list_filter`).
+fn view_filter(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(only) = str_param(p, "only")? {
+        let only = only.trim().to_ascii_lowercase();
+        if only != "all" && !ibercorreo_store::LIST_FILTERS.contains(&only.as_str()) {
+            return Err(Error::invalid("only", format!("use all or one of {}", ibercorreo_store::LIST_FILTERS.join(", "))));
+        }
+        s.store.list_filter = (only != "all").then_some(only);
+        s.dirty = true;
+        s.fix_selection();
+    }
+    Ok(json!({ "only": s.store.list_filter.as_deref().unwrap_or("all") }))
+}
+
 fn view_conversations(s: &mut Session, p: &Value) -> Result<Value> {
     let was = s.store.conversations;
     s.store.conversations = bool_param(p, "on")?.unwrap_or(!was);
@@ -2377,7 +2572,7 @@ pub(crate) fn invite_info(s: &Session, m: &Message, content: &Content) -> Option
         e.when.in_zone(zone.as_ref(), s.zone())
     });
     let uid = first.map(|e| e.uid.as_str());
-    let (status, replier) = if inv.method == "REPLY" {
+    let (status, replier) = if matches!(inv.method.as_str(), "REPLY" | "COUNTER") {
         let a = inv.attendees.first();
         (a.and_then(|a| a.status.clone()), a.map(party_display))
     } else {
@@ -2684,6 +2879,110 @@ fn invite_apply_reply(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "id": id.0, "changed": changed }))
 }
 
+/// An attendee proposes another time for the meeting an invitation announces (`METHOD:COUNTER`).
+fn invite_propose(s: &mut Session, p: &Value) -> Result<Value> {
+    let (id, text, inv) = message_invite(s, p)?;
+    if inv.method != "REQUEST" {
+        return Err(Error::invalid("invitation", format!("a {} message holds no meeting to propose a time for", inv.method)));
+    }
+    let reply = match str_param(p, "reply")?.map(|r| r.trim().to_ascii_lowercase()) {
+        None => "send".to_string(),
+        Some(r) if matches!(r.as_str(), "send" | "edit") => r,
+        Some(r) => return Err(Error::invalid("reply", format!("{r:?}: use send or edit"))),
+    };
+    let account = account_of_message(s, id)?;
+    let me = the_user(s, account);
+    let org = inv
+        .organizer
+        .as_ref()
+        .filter(|o| !o.email.eq_ignore_ascii_case(&me.email))
+        .ok_or_else(|| Error::invalid("invitation", "there is no organizer to propose a time to"))?;
+    let first = inv.events.first().ok_or_else(|| Error::invalid("invitation", "it holds no meeting that can be read"))?;
+    if inv.events.len() > 1 || first.rrule.is_some() {
+        return Err(Error::invalid("invitation", "propose a time for one meeting, not for a series"));
+    }
+    let ibercorreo_core::calendar::When::Timed { start, end, .. } = first.when else {
+        return Err(Error::invalid("invitation", "an all-day meeting has no time to change"));
+    };
+    let at = required_str(p, "at")?;
+    let Some((date, Some((h, m)))) = s.date_style.parse(at) else {
+        return Err(Error::invalid("at", "write the date and the time, like 2026-12-29T16:00"));
+    };
+    let proposed = s.zone().to_utc(DateTime::new(date, h, m, 0)?);
+    if proposed <= s.now() {
+        return Err(Error::invalid("at", "that time has passed: choose a later one"));
+    }
+    let minutes = match u64_param(p, "minutes")? {
+        Some(0) | None => (end.to_unix().saturating_sub(start.to_unix()) / 60).max(1),
+        Some(m) if m <= 24 * 60 => m.try_into().map_err(|_| Error::invalid("minutes", "too many"))?,
+        Some(_) => return Err(Error::invalid("minutes", "from 1 minute to a day")),
+    };
+    let proposed_end = DateTime::from_unix(proposed.to_unix().saturating_add(minutes.saturating_mul(60)))?;
+    let comment = ibercorreo_core::clamp_text(str_param(p, "comment")?.unwrap_or(""), ibercorreo_core::MAX_FIELD_LEN).to_string();
+    let mut m = Message::new(MessageId(0), s.store.folder_by_role(account, if reply == "send" { FolderRole::Outbox } else { FolderRole::Drafts })?);
+    m.from = Some(me.clone());
+    m.to = vec![Address::new(org.name.as_deref(), &org.email)?];
+    m.set_subject(&format!("New time proposed: {}", first.summary));
+    let local = s.zone().from_utc(proposed);
+    let body = if comment.is_empty() { format!("{}\n{}\n", first.summary, s.date_style.date_time(local)) } else { comment.clone() };
+    let invite = Some(ibercorreo_ical::counter(&text, &me, &comment, proposed, proposed_end, s.now())?);
+    m.set_content(Arc::new(Content { body, rich: None, invite, ..Content::default() }));
+    m.seen = true;
+    m.date = Some(s.now());
+    let mid = s.store.add_message(m)?;
+    render(s, mid)?;
+    if reply == "edit" {
+        s.folder = s.store.message(mid)?.folder;
+        s.message = Some(mid);
+        s.view = View::Mail;
+        s.status = "Edit the proposal, then send it".into();
+    } else {
+        s.status = "New time proposed: it is sent at the next sync".into();
+    }
+    Ok(json!({ "id": id.0, "proposal": mid.0, "queued": reply == "send", "start": format!("{proposed}Z"), "end": format!("{proposed_end}Z") }))
+}
+
+/// The organizer takes an attendee's proposed time: the meeting moves and everyone is told.
+fn invite_accept_counter(s: &mut Session, p: &Value) -> Result<Value> {
+    let (id, _, inv) = message_invite(s, p)?;
+    if inv.method != "COUNTER" {
+        return Err(Error::invalid("message", format!("a {} message does not propose a new time", inv.method)));
+    }
+    let sender = s.store.message(id)?.from.as_ref().map(|a| a.email.clone()).ok_or_else(|| Error::invalid("message", "it has no sender"))?;
+    let account = account_of_message(s, id)?;
+    let me = the_user(s, account);
+    let proposed = inv.events.first().ok_or_else(|| Error::invalid("invitation", "it holds no meeting that can be read"))?;
+    let target = s
+        .store
+        .events()
+        .iter()
+        .find(|e| e.uid == proposed.uid && e.recurrence_id.is_none() && e.organizer.as_deref().is_some_and(|o| o.eq_ignore_ascii_case(&me.email)))
+        .map(|e| e.id)
+        .ok_or_else(|| Error::invalid("invitation", "no meeting that you organise matches it"))?;
+    let e = s.store.event(target)?;
+    if !e.attendees.iter().any(|a| a.email.eq_ignore_ascii_case(&sender)) {
+        return Err(Error::invalid("invitation", "only a person invited to the meeting can propose a new time"));
+    }
+    if e.rrule.is_some() {
+        return Err(Error::invalid("invitation", "a series is changed by hand, not from a proposal"));
+    }
+    let ibercorreo_core::calendar::When::Timed { .. } = proposed.when else {
+        return Err(Error::invalid("invitation", "the proposal holds no time"));
+    };
+    let mut meeting = e.clone();
+    meeting.when = proposed.when;
+    meeting.tzid = proposed.tzid.clone();
+    meeting.sequence = meeting.sequence.saturating_add(1);
+    // Everyone answers again for the new time.
+    for a in &mut meeting.attendees {
+        a.status = "NEEDS-ACTION".into();
+    }
+    let mid = meeting_message(s, p, &meeting, "REQUEST", account)?;
+    *s.store.event_mut(target)? = meeting;
+    s.status = "The meeting moved to the proposed time: the update is sent at the next sync".into();
+    Ok(json!({ "id": id.0, "event": target.0, "message": mid.0 }))
+}
+
 fn invite_respond(s: &mut Session, p: &Value) -> Result<Value> {
     let (id, text, inv) = message_invite(s, p)?;
     let (status, verb) = match required_str(p, "response")?.trim().to_ascii_lowercase().as_str() {
@@ -2958,6 +3257,24 @@ fn message_download(s: &mut Session, p: &Value) -> Result<Value> {
     s.sync_requested = true;
     s.status = "Downloading the message…".into();
     Ok(json!({ "id": id.0, "requested": true }))
+}
+
+/// How long a letter waits after Send so it can be taken back (`Store::undo_send`).
+fn undo_send_setting(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(n) = u64_param(p, "seconds")? {
+        let n = u8::try_from(n)
+            .ok()
+            .filter(|n| *n <= ibercorreo_store::MAX_UNDO_SEND)
+            .ok_or_else(|| Error::invalid("seconds", format!("from 0 (off) to {}", ibercorreo_store::MAX_UNDO_SEND)))?;
+        s.store.undo_send = (n > 0).then_some(n);
+    }
+    let seconds = s.store.undo_send_seconds();
+    s.status = if seconds == 0 {
+        "Undo send is off: a letter is sent at once".into()
+    } else {
+        "Undo send is on: a letter waits a few seconds before it is sent".to_string()
+    };
+    Ok(json!({ "seconds": seconds }))
 }
 
 /// How often the window sends and receives on its own (`Store::sync_minutes`).

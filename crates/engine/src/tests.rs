@@ -2251,6 +2251,68 @@ fn opening_an_answer_records_it_and_a_removed_attendee_is_told_alone() {
     assert!(s.store.event(EventId(ev)).unwrap().organizer.is_none());
 }
 
+/// An attendee proposes another time, and the organiser taking it moves the meeting and tells everyone.
+#[test]
+fn a_proposed_time_reaches_the_organiser_and_moves_the_meeting_when_taken() {
+    use ibercorreo_core::DateTime;
+    // The attendee's side: the sample invitation.
+    let mut s = session();
+    let day = s.today();
+    s.set_now(DateTime::new(day, 8, 0, 0).unwrap());
+    let id = invitation(&s);
+    assert!(s.run("invite.propose", &json!({"id": id.0, "at": format!("{day}T07:00")})).is_err(), "a past time is refused");
+    let v = s.run("invite.propose", &json!({"id": id.0, "at": format!("{day}T15:00"), "comment": "Better after lunch"})).unwrap();
+    let sent = MessageId(v["proposal"].as_u64().unwrap());
+    let text = s.store.content(sent).unwrap().invite.clone().unwrap();
+    let counter = ibercorreo_ical::invite(&text).unwrap();
+    assert_eq!(counter.method, "COUNTER");
+    let proposed = counter.events.first().unwrap();
+    let original = ibercorreo_ical::invite(&s.store.content(id).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!(proposed.uid, original.events.first().unwrap().uid, "it is about the same meeting");
+    assert_ne!(proposed.when, original.events.first().unwrap().when, "at another time");
+    assert!(s.outbox(s.store.account_of(s.store.message(sent).unwrap().folder).unwrap()).iter().any(|o| o.id == sent));
+
+    // The organiser's side: the same text arrives from an invited person.
+    let mut o = session();
+    o.set_now(DateTime::new(day, 8, 0, 0).unwrap());
+    let account = o.current_account();
+    let ev = o.run("event.add", &json!({"summary": "Planning", "start": format!("{day}T10:00"), "end": format!("{day}T11:00")})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    o.run("event.invite", &json!({"id": ev, "attendees": "bo@example.net"})).unwrap();
+    let uid = o.store.event(EventId(ev)).unwrap().uid.clone();
+    let counter_text = format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:COUNTER\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:{}T150000Z\r\nDTEND:{}T160000Z\r\nATTENDEE;PARTSTAT=TENTATIVE:mailto:{}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+        day.to_string().replace('-', ""),
+        day.to_string().replace('-', ""),
+        "{}"
+    );
+    let inbox = o.store.folder_by_role(account, FolderRole::Inbox).unwrap();
+    let arrive = |o: &mut Session, from: &str| {
+        let mut m = Message::new(MessageId(0), inbox);
+        m.set_subject("New time proposed: Planning");
+        m.from = Some(ibercorreo_core::Address::new(None, from).unwrap());
+        m.set_content(Arc::new(ibercorreo_core::mail::Content {
+            body: String::new(),
+            invite: Some(counter_text.replace("{}", from)),
+            ..Default::default()
+        }));
+        o.store.add_message(m).unwrap()
+    };
+    // A stranger's proposal moves nothing.
+    let stranger = arrive(&mut o, "zed@example.net");
+    assert!(o.run("invite.acceptCounter", &json!({"id": stranger.0})).is_err());
+    let before = o.store.event(EventId(ev)).unwrap().clone();
+    let bo = arrive(&mut o, "bo@example.net");
+    let v = o.run("invite.acceptCounter", &json!({"id": bo.0})).unwrap();
+    let after = o.store.event(EventId(ev)).unwrap();
+    assert_ne!(after.when, before.when, "the meeting moved");
+    assert!(after.sequence > before.sequence, "the update is newer than the invitation");
+    let update = ibercorreo_ical::invite(&o.store.content(MessageId(v["message"].as_u64().unwrap())).unwrap().invite.clone().unwrap()).unwrap();
+    assert_eq!(update.method, "REQUEST", "everyone is told");
+    assert_eq!(update.events.first().unwrap().when, after.when);
+}
+
 #[test]
 fn a_whole_conversation_is_deleted_archived_or_moved_in_one_step_and_one_undo_brings_it_back() {
     let mut s = session();
@@ -2429,6 +2491,118 @@ fn a_letter_with_a_time_waits_and_one_that_missed_it_is_not_sent_silently() {
 }
 
 #[test]
+fn with_undo_send_a_letter_waits_a_few_seconds_and_can_be_taken_back() {
+    use ibercorreo_core::DateTime;
+    let mut s = session();
+    let day = s.today();
+    s.set_now(DateTime::new(day, 9, 0, 0).unwrap());
+    let compose = |s: &mut Session| {
+        s.run("message.compose", &json!({"to": "ana@example.org", "subject": "oops", "body": "Hi"})).unwrap()["id"].as_u64().unwrap()
+    };
+    // Off by default: a letter goes at once, and the setting refuses nonsense.
+    let id = compose(&mut s);
+    assert!(s.run("message.send", &json!({"id": id})).unwrap().get("undoUntil").is_none());
+    assert!(s.run("settings.undoSend", &json!({"seconds": 600})).is_err());
+    assert_eq!(s.run("settings.undoSend", &json!({"seconds": 10})).unwrap()["seconds"], 10);
+
+    // On: it waits, and taking it back returns it to Drafts.
+    let id = compose(&mut s);
+    let sent = s.run("message.send", &json!({"id": id})).unwrap();
+    assert!(sent["undoUntil"].is_string());
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id)), "it is not sent while it waits");
+    s.run("message.cancelSend", &json!({"id": id})).unwrap();
+    let drafts = s.store.folder_by_role(AccountId(0), FolderRole::Drafts).unwrap();
+    assert_eq!(s.store.message(MessageId(id)).unwrap().folder, drafts);
+
+    // Closed within its seconds, the letter goes at the next start: it was meant to be sent.
+    let id = compose(&mut s);
+    s.run("message.send", &json!({"id": id})).unwrap();
+    s.opened_at_for_test(DateTime::new(day, 9, 5, 0).unwrap());
+    s.set_now(DateTime::new(day, 9, 5, 0).unwrap());
+    let m = s.store.message(MessageId(id)).unwrap();
+    assert!(!matches!(s.schedule_of(m), Some(commands::Schedule::Missed(_))), "not a missed letter");
+    assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id)), "it is sent with the next sync");
+    // Opened again only after hours, it is shown as missed instead of leaving on its own.
+    s.opened_at_for_test(DateTime::new(day, 18, 0, 0).unwrap());
+    s.set_now(DateTime::new(day, 18, 0, 0).unwrap());
+    let m = s.store.message(MessageId(id)).unwrap();
+    assert!(matches!(s.schedule_of(m), Some(commands::Schedule::Missed(_))), "a late letter is asked about");
+    assert!(s.outbox(AccountId(0)).iter().all(|o| o.id != MessageId(id)));
+    s.run("message.cancelSend", &json!({"id": id})).ok();
+    s.opened_at_for_test(DateTime::new(day, 9, 0, 0).unwrap());
+    s.set_now(DateTime::new(day, 9, 0, 0).unwrap());
+
+    // Left alone, it is sent as its seconds pass, without waiting for the next minute.
+    let id = compose(&mut s);
+    s.run("message.send", &json!({"id": id})).unwrap();
+    s.sync_requested = false;
+    s.set_now(DateTime::new(day, 9, 0, 5).unwrap());
+    assert!(!s.sync_requested);
+    s.set_now(DateTime::new(day, 9, 0, 11).unwrap());
+    assert!(s.sync_requested);
+    assert!(s.outbox(AccountId(0)).iter().any(|o| o.id == MessageId(id)));
+}
+
+#[test]
+fn a_folder_is_marked_read_and_deleted_items_are_emptied_only_when_the_count_is_confirmed() {
+    let mut s = session();
+    let account = s.store.first_account();
+    let inbox = s.store.folder_by_role(account, FolderRole::Inbox).unwrap();
+    let unread = |s: &Session, f| s.store.messages_in(f).iter().filter(|m| !m.seen).count();
+    assert!(unread(&s, inbox) > 0);
+    let v = s.run("folder.markAllRead", &json!({"folder": inbox.0})).unwrap();
+    assert!(v["marked"].as_u64().unwrap() > 0);
+    assert_eq!(unread(&s, inbox), 0);
+    assert_eq!(s.run("folder.markAllRead", &json!({"folder": inbox.0})).unwrap()["marked"], 0, "nothing left to mark");
+
+    let trash = s.store.folder_by_role(account, FolderRole::Trash).unwrap();
+    let first = s.store.messages_in(inbox).first().map(|m| m.id).unwrap();
+    s.store.move_message(first, trash).unwrap();
+    assert!(s.run("folder.empty", &json!({"folder": inbox.0, "confirm": 1})).is_err(), "only Deleted Items and Junk");
+    assert!(s.run("folder.empty", &json!({"folder": trash.0})).is_err(), "the count is asked for");
+    assert!(s.run("folder.empty", &json!({"folder": trash.0, "confirm": 99})).is_err(), "the wrong count");
+    assert!(s.store.message(first).is_ok(), "nothing went");
+    let n = s.store.messages_in(trash).len();
+    s.run("folder.empty", &json!({"folder": trash.0, "confirm": n})).unwrap();
+    assert!(s.store.messages_in(trash).is_empty());
+}
+
+#[test]
+fn the_message_list_can_be_ordered_and_narrowed_and_the_choice_is_kept() {
+    let mut s = session();
+    s.run("folder.select", &json!({"folder": "inbox"})).unwrap();
+    let all = s.listed().len();
+    assert!(all > 2);
+    // Narrowing leaves only what matches, and "all" brings the rest back.
+    s.run("view.filter", &json!({"only": "unread"})).unwrap();
+    let unread = s.listed();
+    assert!(!unread.is_empty() && unread.len() < all && unread.iter().all(|m| !m.seen));
+    s.run("view.filter", &json!({"only": "flagged"})).unwrap();
+    assert!(s.listed().iter().all(|m| m.flagged));
+    assert!(s.run("view.filter", &json!({"only": "nonsense"})).is_err());
+    s.run("view.filter", &json!({"only": "all"})).unwrap();
+    assert_eq!(s.listed().len(), all);
+    // Orders: oldest is the reverse of newest; by sender puts the names in order; unread first.
+    let newest: Vec<_> = s.listed().iter().map(|m| m.id).collect();
+    s.run("view.sort", &json!({"by": "oldest"})).unwrap();
+    let mut oldest: Vec<_> = s.listed().iter().map(|m| m.id).collect();
+    oldest.reverse();
+    assert_eq!(oldest, newest);
+    s.run("view.sort", &json!({"by": "sender"})).unwrap();
+    let names: Vec<String> = s.listed().iter().map(|m| m.from.as_ref().map(|a| a.display().to_string().to_lowercase()).unwrap_or_default()).collect();
+    assert!(names.windows(2).all(|w| w[0] <= w[1]), "{names:?}");
+    s.run("view.sort", &json!({"by": "unread"})).unwrap();
+    let seen: Vec<bool> = s.listed().iter().map(|m| m.seen).collect();
+    assert!(seen.windows(2).all(|w| w[0] <= w[1]), "unread come first");
+    assert!(s.run("view.sort", &json!({"by": "size"})).is_err());
+    // Kept with the store.
+    let back = ibercorreo_store::Store::from_json(&serde_json::to_vec(&s.store).unwrap()).unwrap();
+    assert_eq!(back.list_sort.as_deref(), Some("unread"));
+    s.run("view.sort", &json!({"by": "newest"})).unwrap();
+    assert!(s.store.list_sort.is_none());
+}
+
+#[test]
 fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_check() {
     let mut s = session();
     s.quote_line = "El {when}, {who} escribió:".into();
@@ -2449,4 +2623,52 @@ fn the_quote_line_is_in_the_language_of_the_window_and_still_ends_a_reminder_che
         let said = format!("Gracias.\n\n{line}\n> Te adjunto la factura.");
         assert!(!crate::attach_reminder::mentions_attachment("", &said), "the quote is not the person's own words: {said}");
     }
+}
+
+#[test]
+fn a_message_reminder_comes_due_at_its_time_and_can_be_set_back_or_cleared() {
+    use ibercorreo_core::DateTime;
+    let mut s = session();
+    let day = s.today();
+    let at = |h, m| DateTime::new(day, h, m, 0).unwrap();
+    s.set_now(at(9, 0));
+    let id = s.store.all_messages().next().map(|m| m.id.0).unwrap();
+    assert!(s.run("message.remind", &json!({"id": id, "at": format!("{day}T08:00")})).is_err(), "a past time is refused");
+    s.run("message.remind", &json!({"id": id, "at": format!("{day}T10:00")})).unwrap();
+    assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
+    s.set_now(at(10, 0));
+    let due = s.run("message.remindDue", &json!({})).unwrap();
+    assert_eq!(due[0]["id"], id);
+    // Later by minutes: not due until then; clearing removes it.
+    s.run("message.remind", &json!({"id": id, "minutes": 60})).unwrap();
+    assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
+    s.set_now(at(11, 0));
+    assert_eq!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().len(), 1);
+    s.run("message.remind", &json!({"id": id})).unwrap();
+    assert!(s.run("message.remindDue", &json!({})).unwrap().as_array().unwrap().is_empty());
+    assert!(s.run("message.remind", &json!({"id": id, "minutes": 0})).is_err());
+}
+
+#[test]
+fn a_rule_leaves_alone_what_its_exception_matches() {
+    let mut s = session();
+    s.run("folder.select", &json!({"folder": "inbox"})).unwrap();
+    let plain = s.run("rule.add", &json!({"query": "presupuesto", "flag": true})).unwrap();
+    let flagged = |s: &Session| s.store.all_messages().filter(|m| m.flagged).count();
+    let before = flagged(&s);
+    s.run("rule.run", &Value::Null).unwrap();
+    let all = flagged(&s);
+    assert!(all > before, "the rule flags mail about the budget");
+    // The same rule except what has an attachment flags fewer; except what it matches, none.
+    let id = plain["id"].as_u64().unwrap();
+    for m in s.store.all_messages().map(|m| m.id).collect::<Vec<_>>() {
+        s.store.message_mut(m).unwrap().flagged = false;
+    }
+    s.run("rule.set", &json!({"id": id, "except": "presupuesto"})).unwrap();
+    s.run("rule.run", &Value::Null).unwrap();
+    assert_eq!(flagged(&s), 0, "everything the condition matches is also the exception");
+    let r = s.run("rule.set", &json!({"id": id, "except": ""})).unwrap();
+    assert_eq!(r["except"], "");
+    s.run("rule.run", &Value::Null).unwrap();
+    assert_eq!(flagged(&s), all, "without the exception the rule is as before");
 }

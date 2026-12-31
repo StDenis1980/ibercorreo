@@ -552,3 +552,48 @@
 	Not sent	No enviat
 	On {when}, {who} wrote:	El {when}, {who} va escriure:
 	The time of a letter has come: sending it	Ha arribat l'hora d'un missatge: s'envia
+	Remind me	Recorda-m'ho
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo et recordarà aquest missatge a aquesta hora, mentre sigui oberta.
+	In 1 hour	D'aquí a 1 hora
+	Tomorrow morning	Demà al matí
+	In a week	D'aquí a una setmana
+	Choose a date…	Tria una data…
+	Clear reminder	Treu el recordatori
+	Reminder set for {time}	Recordatori posat per al {time}
+	Reminder cleared	Recordatori tret
+	Reminder about this message: {time}	Recordatori d'aquest missatge: {time}
+	Message reminders	Recordatoris de missatges
+	Except if	Excepte si
+	leave empty for no exception	deixa-ho buit si no hi ha excepció
+	{when}, except if {except}	{when}, excepte si {except}
+	Flagged	Marcats
+	Undo send	Desfés l'enviament
+	Off	Desactivat
+	{n} s	{n} s
+	Sent. {n} s left to undo	Enviat. Queden {n} s per desfer-ho
+	Sent. You can undo it for a few seconds	Enviat. Ho pots desfer uns segons
+	Undo send is off: a letter is sent at once	Desfer l'enviament desactivat: el missatge surt a l'instant
+	Undo send is on: a letter waits a few seconds before it is sent	Desfer l'enviament activat: el missatge espera uns segons abans de sortir
+	Propose new time	Proposa una altra hora
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Es demana a l'organitzador que mogui la reunió a aquesta hora. El teu calendari no canvia.
+	Accept new time	Accepta la nova hora
+	{who} proposes a new time	{who} proposa una hora nova
+	Edit the proposal, then send it	Edita la proposta i envia-la
+	New time proposed: it is sent at the next sync	Hora nova proposada: s'envia a la propera sincronització
+	The meeting moved to the proposed time: the update is sent at the next sync	La reunió s'ha mogut a l'hora proposada: l'actualització s'envia a la propera sincronització
+	Mark all as read	Marca-ho tot com a llegit
+	Empty folder…	Buida la carpeta…
+	Empty this folder?	Vols buidar aquesta carpeta?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	S'eliminaran {n} missatges per sempre, també del servidor en el proper enviament i recepció.
+	Show and sort	Mostra i ordena
+	Show	Mostra
+	Sort by	Ordena per
+	All messages	Tots els missatges
+	Unread only	Només no llegits
+	Flagged only	Només marcats
+	With attachments only	Només amb adjunts
+	Newest first	Més recents primer
+	Oldest first	Més antics primer
+	Sender	Remitent
+	Unread first	No llegits primer
+	Flagged first	Marcats primer

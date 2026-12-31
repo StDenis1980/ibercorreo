@@ -553,3 +553,48 @@
 	Not sent	Neodesláno
 	On {when}, {who} wrote:	{when}, {who} napsal(a):
 	The time of a letter has come: sending it	Nastal čas zprávy: odesílá se
+	Remind me	Připomenout
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo vám tuto zprávu připomene v tento čas, dokud je otevřená.
+	In 1 hour	Za 1 hodinu
+	Tomorrow morning	Zítra ráno
+	In a week	Za týden
+	Choose a date…	Vybrat datum…
+	Clear reminder	Zrušit připomenutí
+	Reminder set for {time}	Připomenutí nastaveno na {time}
+	Reminder cleared	Připomenutí zrušeno
+	Reminder about this message: {time}	Připomenutí této zprávy: {time}
+	Message reminders	Připomenutí zpráv
+	Except if	Kromě případů
+	leave empty for no exception	nechte prázdné, pokud nemá být výjimka
+	{when}, except if {except}	{when}, kromě případů {except}
+	Flagged	S příznakem
+	Undo send	Vrátit odeslání
+	Off	Vypnuto
+	{n} s	{n} s
+	Sent. {n} s left to undo	Odesláno. Zbývá {n} s na vrácení
+	Sent. You can undo it for a few seconds	Odesláno. Několik sekund to jde vrátit
+	Undo send is off: a letter is sent at once	Vrácení odeslání je vypnuté: zpráva odejde hned
+	Undo send is on: a letter waits a few seconds before it is sent	Vrácení odeslání je zapnuté: zpráva před odesláním pár sekund čeká
+	Propose new time	Navrhnout jiný čas
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Organizátor je požádán, aby schůzku přesunul na tento čas. Váš kalendář se nemění.
+	Accept new time	Přijmout nový čas
+	{who} proposes a new time	{who} navrhuje nový čas
+	Edit the proposal, then send it	Upravte návrh a odešlete ho
+	New time proposed: it is sent at the next sync	Nový čas navržen: odešle se při další synchronizaci
+	The meeting moved to the proposed time: the update is sent at the next sync	Schůzka byla přesunuta na navržený čas: aktualizace se odešle při další synchronizaci
+	Mark all as read	Označit vše jako přečtené
+	Empty folder…	Vyprázdnit složku…
+	Empty this folder?	Vyprázdnit tuto složku?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	Trvale se smaže {n} zpráv, i na serveru při příštím odeslání a příjmu.
+	Show and sort	Zobrazení a řazení
+	Show	Zobrazit
+	Sort by	Seřadit podle
+	All messages	Všechny zprávy
+	Unread only	Jen nepřečtené
+	Flagged only	Jen s příznakem
+	With attachments only	Jen s přílohami
+	Newest first	Nejnovější první
+	Oldest first	Nejstarší první
+	Sender	Odesílatel
+	Unread first	Nepřečtené první
+	Flagged first	S příznakem první

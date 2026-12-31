@@ -554,3 +554,48 @@
 	Not sent	Non inviato
 	On {when}, {who} wrote:	Il {when}, {who} ha scritto:
 	The time of a letter has come: sending it	È arrivata l'ora di un messaggio: lo sto inviando
+	Remind me	Ricordamelo
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo ti ricorderà questo messaggio a quest'ora, finché è aperta.
+	In 1 hour	Tra 1 ora
+	Tomorrow morning	Domani mattina
+	In a week	Tra una settimana
+	Choose a date…	Scegli una data…
+	Clear reminder	Rimuovi promemoria
+	Reminder set for {time}	Promemoria impostato per il {time}
+	Reminder cleared	Promemoria rimosso
+	Reminder about this message: {time}	Promemoria di questo messaggio: {time}
+	Message reminders	Promemoria dei messaggi
+	Except if	Tranne se
+	leave empty for no exception	lascia vuoto se non ci sono eccezioni
+	{when}, except if {except}	{when}, tranne se {except}
+	Flagged	Contrassegnati
+	Undo send	Annulla invio
+	Off	Disattivato
+	{n} s	{n} s
+	Sent. {n} s left to undo	Inviato. Restano {n} s per annullare
+	Sent. You can undo it for a few seconds	Inviato. Puoi annullare per qualche secondo
+	Undo send is off: a letter is sent at once	Annulla invio disattivato: il messaggio parte subito
+	Undo send is on: a letter waits a few seconds before it is sent	Annulla invio attivo: il messaggio attende qualche secondo prima di partire
+	Propose new time	Proponi un altro orario
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	All'organizzatore viene chiesto di spostare la riunione a quest'ora. Il tuo calendario non cambia.
+	Accept new time	Accetta il nuovo orario
+	{who} proposes a new time	{who} propone un nuovo orario
+	Edit the proposal, then send it	Modifica la proposta e inviala
+	New time proposed: it is sent at the next sync	Nuovo orario proposto: viene inviato alla prossima sincronizzazione
+	The meeting moved to the proposed time: the update is sent at the next sync	La riunione è stata spostata all'orario proposto: l'aggiornamento viene inviato alla prossima sincronizzazione
+	Mark all as read	Segna tutto come letto
+	Empty folder…	Svuota cartella…
+	Empty this folder?	Svuotare questa cartella?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	{n} messaggi verranno eliminati definitivamente, anche dal server alla prossima sincronizzazione.
+	Show and sort	Mostra e ordina
+	Show	Mostra
+	Sort by	Ordina per
+	All messages	Tutti i messaggi
+	Unread only	Solo non letti
+	Flagged only	Solo contrassegnati
+	With attachments only	Solo con allegati
+	Newest first	Più recenti prima
+	Oldest first	Più vecchi prima
+	Sender	Mittente
+	Unread first	Non letti prima
+	Flagged first	Contrassegnati prima

@@ -552,3 +552,48 @@
 	Not sent	Non enviada
 	On {when}, {who} wrote:	O {when}, {who} escribiu:
 	The time of a letter has come: sending it	Chegou a hora dunha mensaxe: envíase
+	Remind me	Lembrarmo
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo lembrarache esta mensaxe a esta hora, mentres estea aberta.
+	In 1 hour	Nunha hora
+	Tomorrow morning	Mañá pola mañá
+	In a week	Nunha semana
+	Choose a date…	Escoller data…
+	Clear reminder	Quitar o recordatorio
+	Reminder set for {time}	Recordatorio posto para o {time}
+	Reminder cleared	Recordatorio quitado
+	Reminder about this message: {time}	Recordatorio desta mensaxe: {time}
+	Message reminders	Recordatorios de mensaxes
+	Except if	Excepto se
+	leave empty for no exception	déixao baleiro se non hai excepción
+	{when}, except if {except}	{when}, excepto se {except}
+	Flagged	Marcados
+	Undo send	Desfacer o envío
+	Off	Desactivado
+	{n} s	{n} s
+	Sent. {n} s left to undo	Enviado. Quedan {n} s para desfacelo
+	Sent. You can undo it for a few seconds	Enviado. Podes desfacelo uns segundos
+	Undo send is off: a letter is sent at once	Desfacer o envío está desactivado: a mensaxe sae á instante
+	Undo send is on: a letter waits a few seconds before it is sent	Desfacer o envío está activado: a mensaxe agarda uns segundos antes de saír
+	Propose new time	Propor outra hora
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Pídese ao organizador que mova a reunión a esta hora. O teu calendario non cambia.
+	Accept new time	Aceptar a nova hora
+	{who} proposes a new time	{who} propón unha nova hora
+	Edit the proposal, then send it	Edita a proposta e envíaa
+	New time proposed: it is sent at the next sync	Nova hora proposta: envíase na próxima sincronización
+	The meeting moved to the proposed time: the update is sent at the next sync	A reunión moveuse á hora proposta: a actualización envíase na próxima sincronización
+	Mark all as read	Marcar todo como lido
+	Empty folder…	Baleirar o cartafol…
+	Empty this folder?	Baleirar este cartafol?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	Eliminaranse {n} mensaxes para sempre, tamén do servidor no próximo envío e recepción.
+	Show and sort	Mostrar e ordenar
+	Show	Mostrar
+	Sort by	Ordenar por
+	All messages	Todas as mensaxes
+	Unread only	Só non lidas
+	Flagged only	Só marcadas
+	With attachments only	Só con anexos
+	Newest first	Máis recentes primeiro
+	Oldest first	Máis antigas primeiro
+	Sender	Remitente
+	Unread first	Non lidas primeiro
+	Flagged first	Marcadas primeiro

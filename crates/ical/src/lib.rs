@@ -861,17 +861,42 @@ fn param_value(v: &str) -> String {
 /// wrote them, a fresh `DTSTAMP`, and one `ATTENDEE` (`me`) with `status` (`ACCEPTED`,
 /// `TENTATIVE` or `DECLINED`) and an optional `COMMENT`. Time zones the times refer to go along.
 pub fn reply(text: &str, me: &ibercorreo_core::Address, status: &str, comment: &str, now: DateTime) -> Result<String> {
-    if text.len() > MAX_ICS_BYTES {
-        return Err(Error::TooLarge { what: "calendar file", size: text.len(), limit: MAX_ICS_BYTES });
-    }
     let status = status.to_ascii_uppercase();
     if !matches!(status.as_str(), "ACCEPTED" | "TENTATIVE" | "DECLINED") {
         return Err(Error::invalid("status", "ACCEPTED, TENTATIVE or DECLINED"));
     }
+    answer(text, me, "REPLY", &status, comment, now, None)
+}
+
+/// The `METHOD:COUNTER` an attendee sends to propose another time for invitation `text`
+/// (RFC 5546 §3.2.7): as [`reply`], with the proposed `start` and `end` (UTC) in place of the
+/// times the organizer wrote, and the attendee's answer so far as tentative.
+pub fn counter(text: &str, me: &ibercorreo_core::Address, comment: &str, start: DateTime, end: DateTime, now: DateTime) -> Result<String> {
+    if end <= start {
+        return Err(Error::invalid("end", "the meeting must end after it starts"));
+    }
+    answer(text, me, "COUNTER", "TENTATIVE", comment, now, Some((start, end)))
+}
+
+/// What [`reply`] and [`counter`] share: `method` over the events of `text`, with `proposal`
+/// (UTC start and end) standing in for the organizer's times when there is one.
+fn answer(
+    text: &str,
+    me: &ibercorreo_core::Address,
+    method: &str,
+    status: &str,
+    comment: &str,
+    now: DateTime,
+    proposal: Option<(DateTime, DateTime)>,
+) -> Result<String> {
+    if text.len() > MAX_ICS_BYTES {
+        return Err(Error::TooLarge { what: "calendar file", size: text.len(), limit: MAX_ICS_BYTES });
+    }
     let mut out = String::new();
-    for l in ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tinta Office//Tinta Correo//EN", "CALSCALE:GREGORIAN", "METHOD:REPLY"] {
+    for l in ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tinta Office//Tinta Correo//EN", "CALSCALE:GREGORIAN"] {
         push_folded(&mut out, l);
     }
+    push_folded(&mut out, &format!("METHOD:{method}"));
     let unfolded = unfold(text.trim_start_matches('\u{feff}'));
     let mut stack: Vec<String> = Vec::new();
     let mut events = 0usize;
@@ -916,12 +941,17 @@ pub fn reply(text: &str, me: &ibercorreo_core::Address, status: &str, comment: &
                     if !has_uid {
                         return Err(Error::invalid("invitation", "an event has no UID"));
                     }
+                    if let Some((start, end)) = proposal {
+                        push_folded(&mut out, &format!("DTSTART:{}", basic_time(start, true)));
+                        push_folded(&mut out, &format!("DTEND:{}", basic_time(end, true)));
+                    }
                     push_folded(&mut out, &attendee);
                     if !comment.trim().is_empty() {
                         push_folded(&mut out, &format!("COMMENT:{}", escape(clamp_text(comment.trim(), MAX_FIELD_LEN))));
                     }
                     push_folded(&mut out, "END:VEVENT");
                 }
+                "DTSTART" | "DTEND" | "DURATION" if proposal.is_some() => {}
                 "UID" | "RECURRENCE-ID" | "SEQUENCE" | "ORGANIZER" | "DTSTART" | "DTEND" | "DURATION" | "SUMMARY" => {
                     has_uid |= name == "UID";
                     push_folded(&mut out, raw);

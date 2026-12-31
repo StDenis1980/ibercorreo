@@ -21,15 +21,19 @@ mod conversations_ui;
 mod datetime_ui;
 mod delete_ui;
 mod export_ui;
+mod folder_actions_ui;
 mod found_ui;
 pub mod i18n;
 pub mod icons;
 mod inline_images;
 mod keys_ui;
 mod link_ui;
+mod list_view_ui;
+mod message_remind_ui;
 mod partial_ui;
 mod pictures_ui;
 mod rich_table;
+mod search_chips_ui;
 mod send_later_ui;
 mod series_ui;
 pub mod theme;
@@ -38,6 +42,7 @@ mod tinta_consent_card;
 pub mod tinta_feedback;
 mod tinta_reports_ui;
 pub mod tinta_share;
+mod undo_send_ui;
 pub use keys_ui::SettingsFile;
 pub mod tinta_whats_new;
 
@@ -101,6 +106,8 @@ struct RuleForm {
     editing: Option<Option<u32>>,
     name: String,
     query: String,
+    /// "Except if": a message this matches is left alone; empty: no exception.
+    except: String,
     mark_read: bool,
     flag: bool,
     /// The category the rule gives; empty: none.
@@ -129,6 +136,7 @@ impl RuleForm {
             editing: Some(r.get("id").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok())),
             name: r.get("name").and_then(Value::as_str).unwrap_or("").into(),
             query: r.get("query").and_then(Value::as_str).unwrap_or("").into(),
+            except: r.get("except").and_then(Value::as_str).unwrap_or("").into(),
             mark_read: flag("markRead"),
             flag: flag("flag"),
             category: r.get("category").and_then(Value::as_str).unwrap_or("").into(),
@@ -155,6 +163,7 @@ impl RuleForm {
             "id": id,
             "name": self.name,
             "query": self.query,
+            "except": self.except,
             "markRead": self.mark_read,
             "flag": self.flag,
             "category": if self.category.is_empty() { json!(false) } else { json!(self.category) },
@@ -246,6 +255,10 @@ fn rule_summary(r: &Value) -> String {
         actions.push(tl("stop").into());
     }
     let when = if query.is_empty() { tl("every message").to_string() } else { query.to_string() };
+    let when = match r["except"].as_str().filter(|e| !e.is_empty()) {
+        Some(except) => tf("{when}, except if {except}", &[("when", &when), ("except", except)]),
+        None => when,
+    };
     format!("{when} — {}", actions.join(", "))
 }
 
@@ -579,6 +592,10 @@ pub struct App {
     zone_names: Vec<String>,
     /// Reminders due, as `reminder.list` gave them, and when (egui time) that was asked.
     due: Vec<Value>,
+    /// Tinta: the favorite folder being dragged to another place.
+    favorite_drag: Option<FolderId>,
+    /// Tinta: the letter just sent that Undo can still take back ([`undo_send_ui`]).
+    undo_toast: Option<u64>,
     due_checked: Option<f64>,
     /// The open message's invitation, read once per message (and again after anything runs).
     invite: Option<(ibercorreo_core::MessageId, Option<ibercorreo_engine::commands::InviteInfo>)>,
@@ -635,6 +652,8 @@ pub struct App {
     inline_images: inline_images::InlineImages,
     /// Tinta: the message in Deleted Items the window asks about deleting for good.
     confirm_delete: Option<MessageId>,
+    /// Tinta: the folder Empty folder asks about ([`folder_actions_ui`]).
+    confirm_empty: Option<FolderId>,
     /// Tinta: an occurrence of a series dropped elsewhere, waiting for "this one or the series".
     series_move: Option<series_ui::PendingMove>,
     /// Tinta: the Categories window.
@@ -883,6 +902,8 @@ impl App {
             zone_second: false,
             zone_names: Vec::new(),
             due: Vec::new(),
+            favorite_drag: None,
+            undo_toast: None,
             due_checked: None,
             styled: None,
             folded_paths,
@@ -906,6 +927,7 @@ impl App {
             calendar_day_drag: None,
             inline_images: inline_images::InlineImages::default(),
             confirm_delete: None,
+            confirm_empty: None,
             series_move: None,
             categories_form: categories_ui::CategoriesForm::default(),
             conversations: conversations_ui::Conversations::default(),
@@ -1522,10 +1544,13 @@ impl App {
         self.rules_window(ui);
         self.reminder_window(ui);
         self.delete_window(ui);
+        self.empty_folder_window(ui);
         self.series_window(ui);
         self.link_window(ui);
         self.attach_reminder_window(ui);
         self.send_later_window(ui);
+        self.message_reminders_window(ui);
+        self.undo_send_window(ui);
         self.keys_window(ui.ctx());
         self.categories_window(ui);
         tinta_reports_ui::first_start(self, ui.ctx());
@@ -1680,6 +1705,13 @@ impl App {
             });
             form_row(ui, &t, "", None, |ui| {
                 ui.add(egui::Label::new(RichText::new(tl("Search syntax; empty: every message.")).small().color(t.text_weak)).wrap());
+            });
+            form_row(ui, &t, "Except if", None, |ui| {
+                theme::field(
+                    ui,
+                    egui::TextEdit::singleline(&mut f.except).hint_text(tl("leave empty for no exception")).desired_width(f32::INFINITY),
+                )
+                .on_hover_text(tl(SEARCH_HELP));
             });
             ui.add_space(6.0);
             form_row(ui, &t, "Do this", None, |ui| {
@@ -1969,7 +2001,7 @@ impl App {
         let sync_label = if self.syncing { "Sending and receiving…" } else { "Send/Receive" };
         // When the labels do not fit, the message's own buttons give theirs up first, then
         // replying, Send/Receive and Rules too.
-        let own = ["Delete", "Archive", "Move", "Flag", categories_ui::CATEGORIZE, read_label];
+        let own = ["Delete", "Archive", "Move", "Flag", send_later_ui::REMIND_TITLE, categories_ui::CATEGORIZE, read_label];
         let rest = ["Reply", "Reply All", "Forward", sync_label, "Rules…"];
         let head = if self.folder_pane_collapsed() { 96.0 } else { 0.0 };
         let fixed = head + 2.0 * 15.0 + 115.0 + 4.0 * (own.len() + rest.len()) as f32;
@@ -2005,6 +2037,10 @@ impl App {
             }
             if self.tool(ui, Icon::Flag, "Flag", has_message).clicked() {
                 self.run("message.flag", json!({}));
+            }
+            let remind = self.tool(ui, Icon::Bell, send_later_ui::REMIND_TITLE, has_message);
+            if let Some(id) = self.session.message.filter(|_| has_message) {
+                egui::Popup::menu(&remind).show(|ui| self.remind_menu(ui, id));
             }
             let categorize = self.tool(ui, Icon::Tag, categories_ui::CATEGORIZE, has_message);
             if let Some(id) = self.session.message.filter(|_| has_message) {
@@ -2536,8 +2572,45 @@ impl App {
                     self.folder_row(ui, None, &all);
                 }
                 let line = FolderLine { with_account: several, ..FolderLine::default() };
+                // Tinta: a favorite can be dragged to another place; the menu does the same by keyboard.
+                let mut spans: Vec<(FolderId, egui::Rect)> = Vec::new();
+                let mut drag_started = None;
+                let mut dropped = false;
                 for id in &favorites {
+                    let (top, left, right) = (ui.cursor().min.y, ui.max_rect().left(), ui.max_rect().right());
                     self.folder_row(ui, Some(*id), &line);
+                    let rect = egui::Rect::from_min_max(egui::pos2(left, top), egui::pos2(right, ui.cursor().min.y));
+                    let grab = ui.interact(rect, egui::Id::new(("favorite-drag", id.0)), Sense::drag());
+                    if grab.drag_started() {
+                        drag_started = Some(*id);
+                    }
+                    dropped |= grab.drag_stopped();
+                    spans.push((*id, rect));
+                }
+                if let Some(id) = drag_started {
+                    self.favorite_drag = Some(id);
+                    ui.ctx().request_repaint();
+                }
+                if let Some(dragged) = self.favorite_drag
+                    && let Some(pointer) = ui.input(|i| i.pointer.latest_pos())
+                {
+                    let place = spans.iter().filter(|(_, r)| r.center().y < pointer.y).count();
+                    let from = spans.iter().position(|(f, _)| *f == dragged);
+                    // After the dragged row is lifted out, the place counts one less past it.
+                    let to = if from.is_some_and(|f| f < place) { place.saturating_sub(1) } else { place };
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                    ui.ctx().request_repaint();
+                    if dropped {
+                        self.favorite_drag = None;
+                        if from != Some(to) {
+                            self.run("folder.favoriteMove", json!({ "folder": dragged.0, "to": to }));
+                        }
+                    } else if let Some(edge) = spans.get(place).map(|(_, r)| r.top()).or_else(|| spans.last().map(|(_, r)| r.bottom())) {
+                        let x = ui.max_rect().x_range();
+                        ui.painter().hline(x, edge, Stroke::new(3.0, self.tokens.accent));
+                    }
+                } else if dropped {
+                    self.favorite_drag = None;
                 }
                 if favorites.is_empty() {
                     ui.add_space(4.0);
@@ -2778,6 +2851,17 @@ impl App {
                 self.run("folder.favorite", json!({ "folder": id.0, "favorite": !favorite }));
                 ui.close();
             }
+            if unread > 0 && ui.button(tl(folder_actions_ui::MARK_ALL)).clicked() {
+                self.run("folder.markAllRead", json!({ "folder": id.0 }));
+                ui.close();
+            }
+            if matches!(role, FolderRole::Trash | FolderRole::Junk)
+                && !self.session.store.messages_in(id).is_empty()
+                && ui.button(tl(folder_actions_ui::EMPTY)).clicked()
+            {
+                self.ask_empty(id);
+                ui.close();
+            }
             // Tinta: the order of Favorites, by menu so the keyboard reaches it too.
             if favorite {
                 let favorites = self.session.store.favorites();
@@ -2882,6 +2966,9 @@ impl App {
                         if self.icon_button(ui, Icon::Thread, tip, grouped).clicked() {
                             toggle_grouping = true;
                         }
+                        let active = self.list_view_changed();
+                        let funnel = self.icon_button(ui, Icon::Rules, list_view_ui::TIP, active);
+                        egui::Popup::menu(&funnel).show(|ui| self.list_view_menu(ui));
                     });
                 }
             });
@@ -2889,6 +2976,26 @@ impl App {
                 ui.label(RichText::new(tl("Updating the search index…")).small().color(t.text_weak));
             }
             if !self.search.is_empty() {
+                // Tinta: filter buttons that add or take out a word of the search syntax.
+                let mut next = None;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for (label, word) in search_chips_ui::CHIPS {
+                        let on = search_chips_ui::has_word(&self.search, word);
+                        let kind = if on { chrome::Kind::Primary } else { chrome::Kind::Secondary };
+                        if chrome::button(ui, &t, kind, None, chrome::words(tl(label)), true).on_hover_text(word).clicked() {
+                            next = Some(search_chips_ui::toggled(&self.search, word));
+                        }
+                    }
+                });
+                if let Some(q) = next {
+                    self.search = q.clone();
+                    if q.trim().is_empty() {
+                        self.search.clear();
+                    } else {
+                        self.run("search.messages", json!({ "query": q, "list": false }));
+                    }
+                }
                 // Where to look, as Outlook's scope list; shown while searching.
                 let scope = self.session.search_scope;
                 let mut chosen = scope;
@@ -2941,6 +3048,7 @@ impl App {
                     None => m.date.map(|d| short_when(self.session.zone().from_utc(d), self.session.today())).unwrap_or_default(),
                 };
                 let (seen, flagged, attachment, preview) = (m.seen, m.flagged, !m.attachments.is_empty(), m.preview(80));
+                let reminded = m.remind_at.is_some();
                 let m_folder = m.folder;
                 let sender = m.from.as_ref().map(|a| a.email.clone());
                 let category_colors = categories_ui::colors_of(&self.session.store.categories, &m.categories);
@@ -2992,7 +3100,7 @@ impl App {
                     subj = format!("📎 {subj}");
                 }
                 let subj_color = if seen { t.text } else { strong };
-                let subj_room = rect.right() - 14.0 - if flagged { 22.0 } else { 0.0 } - x;
+                let subj_room = rect.right() - 14.0 - if flagged { 22.0 } else { 0.0 } - if reminded { 20.0 } else { 0.0 } - x;
                 let subj_galley = one_line(&painter, &subj, font(theme::BODY), subj_color, subj_room);
                 let subj_pos = egui::pos2(x, rect.top() + 35.0);
                 found_ui::paint(&painter, subj_pos, &subj_galley, &ibercorreo_engine::found_marks(&subj, &found), mark_tint, t.accent);
@@ -3015,6 +3123,11 @@ impl App {
                 categories_ui::dots(&painter, egui::pos2(rect.right() - 14.0, rect.top() + 65.0), &category_colors);
                 if flagged {
                     painter.text(egui::pos2(rect.right() - 14.0, rect.top() + 35.0), egui::Align2::RIGHT_TOP, "⚑", font(14.0), t.flag);
+                }
+                if reminded {
+                    let right = rect.right() - 14.0 - if flagged { 22.0 } else { 0.0 };
+                    let bell = Rect::from_min_size(egui::pos2(right - 16.0, rect.top() + 36.0), vec2(16.0, 16.0));
+                    icons::paint(&painter, bell, Icon::Bell, t.accent);
                 }
                 painter.line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, t.border.gamma_multiply(0.6)));
                 if resp.clicked() {
@@ -3084,6 +3197,7 @@ impl App {
         let content = self.content.as_ref().map(|(_, c)| c.clone());
         if let Some(id) = self.session.message {
             self.schedule_strip(ui, id);
+            self.remind_strip(ui, id);
         }
         // Borrowed, not cloned: an HTML body can be megabytes, and this runs every frame.
         let Some(m) = self.session.message.and_then(|id| self.session.store.message(id).ok()) else {
@@ -3234,13 +3348,18 @@ impl App {
         ui.add_space(8.0);
         let plain = self.session.plain_text;
         let pictures = Pictures { images: &self.inline_images, message: m.id, requests: &mut self.attachment_requests };
-        self.body.show(ui, egui::Id::new(("message-text", m.id.0, plain)), |body, ui| match (&content, rich) {
-            (_, Some(rich)) if !plain => rich_body(ui, &t, rich, body, pictures),
-            (Some(Ok(c)), _) => plain_body(ui, &t, &c.body, body),
-            (Some(Err(e)), _) => {
-                ui.label(RichText::new(tl("The text of this message could not be read.")).color(t.text_weak)).on_hover_text(e);
+        let found = ibercorreo_engine::found_words(&self.search);
+        let (mark_tint, mark_line) = (t.accent.gamma_multiply(0.28), t.accent);
+        self.body.show(ui, egui::Id::new(("message-text", m.id.0, plain)), |body, ui| {
+            body.mark_found(found, mark_tint, mark_line);
+            match (&content, rich) {
+                (_, Some(rich)) if !plain => rich_body(ui, &t, rich, body, pictures),
+                (Some(Ok(c)), _) => plain_body(ui, &t, &c.body, body),
+                (Some(Err(e)), _) => {
+                    ui.label(RichText::new(tl("The text of this message could not be read.")).color(t.text_weak)).on_hover_text(e);
+                }
+                (None, _) => {}
             }
-            (None, _) => {}
         });
         if toggle_plain {
             self.run("view.plainText", json!({}));
@@ -3252,8 +3371,22 @@ impl App {
             self.run("message.loadPictures", p);
         }
         if let Some(p) = answer {
-            let id = if p.get("response").is_some() { "invite.respond" } else { "invite.remove" };
-            self.run(id, p);
+            if p.get("propose").is_some() {
+                if let Some((id, Some(info))) = &self.invite {
+                    let at = match info.when {
+                        Some(ibercorreo_core::calendar::When::Timed { start, .. }) => {
+                            format!("{}T{:02}:{:02}", start.date, start.hour(), start.minute())
+                        }
+                        _ => send_later_ui::tomorrow_morning(self),
+                    };
+                    send_later_ui::ask_propose(ui.ctx(), id.0, at);
+                }
+            } else if p.get("acceptCounter").is_some() {
+                self.run("invite.acceptCounter", json!({}));
+            } else {
+                let id = if p.get("response").is_some() { "invite.respond" } else { "invite.remove" };
+                self.run(id, p);
+            }
         }
     }
 
@@ -3283,14 +3416,16 @@ impl App {
             self.run("contact.forgetSuggestion", serde_json::json!({ "email": email }));
             self.completion.refresh();
         }
+        let undo_now = self.session.store.undo_send_seconds();
+        let mut undo_chosen = undo_now;
         let Some(d) = self.draft.as_mut() else { return };
         let mut send = false;
         let mut later = false;
         let mut discard = false;
         let mut attach = false;
         let mut paste = false;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(12.0, 8.0);
             send = chrome::button(ui, &t, chrome::Kind::Primary, Some(Icon::Sent), "Send", true).clicked();
             later = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Calendar), send_later_ui::TITLE, true).clicked();
             attach = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Clip), compose_files_ui::ATTACH, true)
@@ -3300,6 +3435,13 @@ impl App {
                 .on_hover_text(tl(compose_files_ui::PASTE_TIP))
                 .clicked();
             discard = chrome::button(ui, &t, chrome::Kind::Secondary, Some(Icon::Trash), "Discard", true).clicked();
+            // Tinta: how long Send waits so it can be undone.
+            ui.label(RichText::new(tl(undo_send_ui::LABEL)).small().color(t.text_weak));
+            egui::ComboBox::from_id_salt("undo-send-wait").selected_text(undo_send_ui::wait_label(undo_now)).width(70.0).show_ui(ui, |ui| {
+                for n in undo_send_ui::WAITS {
+                    ui.selectable_value(&mut undo_chosen, n, undo_send_ui::wait_label(n));
+                }
+            });
         });
         ui.add_space(10.0);
         let mut changed = false;
@@ -3359,6 +3501,9 @@ impl App {
         if changed || send {
             self.run("message.update", params);
         }
+        if undo_chosen != undo_now {
+            self.run("settings.undoSend", json!({ "seconds": undo_chosen }));
+        }
         match chip {
             Some(compose_files_ui::ChipAction::Remove(index)) => {
                 self.run("message.detach", json!({ "id": id, "index": index }));
@@ -3400,6 +3545,7 @@ impl App {
             attach_reminder_ui::ask(ctx, id, at);
         } else {
             self.run("message.send", json!({ "id": id, "at": at }));
+            self.note_undo(id);
         }
     }
 
@@ -4674,7 +4820,10 @@ fn invite_banner(ui: &mut Ui, t: &Tokens, info: &ibercorreo_engine::commands::In
                 &[("who", info.replier.as_deref().unwrap_or(tl("An attendee"))), ("status", info.status.as_deref().map_or(tl("answered"), answered))],
             ),
             "PUBLISH" => tl("Event").to_string(),
-            "COUNTER" => tl("An attendee proposes a new time").to_string(),
+            "COUNTER" => match &info.replier {
+                Some(who) => tf("{who} proposes a new time", &[("who", who)]),
+                None => tl("An attendee proposes a new time").to_string(),
+            },
             _ => match &info.organizer {
                 Some(o) => tf("Meeting invitation from {organizer}", &[("organizer", o)]),
                 None => tl("Meeting invitation").to_string(),
@@ -4742,6 +4891,14 @@ fn invite_banner(ui: &mut Ui, t: &Tokens, info: &ibercorreo_engine::commands::In
                         out = Some(json!({ "response": response, "reply": mode }));
                     }
                 }
+                if info.method == "REQUEST"
+                    && info.organizer.is_some()
+                    && !info.repeats
+                    && matches!(info.when, Some(When::Timed { .. }))
+                    && chrome::button(ui, t, chrome::Kind::Secondary, None, chrome::words(tl(send_later_ui::PROPOSE_TITLE)), true).clicked()
+                {
+                    out = Some(json!({ "propose": true }));
+                }
                 if info.method == "REQUEST" && info.organizer.is_some() {
                     let names = ["Send the response now", "Edit the response first", "Do not send a response"].map(tl);
                     egui::ComboBox::from_id_salt("invite-reply").selected_text(names.get(*reply).copied().unwrap_or(names[0])).show_ui(ui, |ui| {
@@ -4750,6 +4907,12 @@ fn invite_banner(ui: &mut Ui, t: &Tokens, info: &ibercorreo_engine::commands::In
                         }
                     });
                 }
+            }
+            "COUNTER"
+                if chrome::button(ui, t, chrome::Kind::Primary, Some(Icon::Check), chrome::words(tl("Accept new time")), info.in_calendar)
+                    .clicked() =>
+            {
+                out = Some(json!({ "acceptCounter": true }))
             }
             "CANCEL" if chrome::button(ui, t, chrome::Kind::Danger, Some(Icon::Trash), "Remove from Calendar", info.in_calendar).clicked() => {
                 out = Some(json!({}))

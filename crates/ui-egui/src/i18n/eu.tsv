@@ -552,3 +552,48 @@
 	Not sent	Ez bidalia
 	On {when}, {who} wrote:	{when}, {who}(e)k idatzi zuen:
 	The time of a letter has come: sending it	Mezu baten ordua iritsi da: bidaltzen
+	Remind me	Gogoratu iezadazu
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo-k mezu hau gogoraraziko dizu ordu honetan, irekita dagoen bitartean.
+	In 1 hour	Ordubete barru
+	Tomorrow morning	Bihar goizean
+	In a week	Aste bat barru
+	Choose a date…	Aukeratu data…
+	Clear reminder	Kendu gogorarazpena
+	Reminder set for {time}	Gogorarazpena {time}(e)rako jarri da
+	Reminder cleared	Gogorarazpena kendu da
+	Reminder about this message: {time}	Mezu honen gogorarazpena: {time}
+	Message reminders	Mezuen gogorarazpenak
+	Except if	Salbu hau bada
+	leave empty for no exception	utzi hutsik salbuespenik ez badago
+	{when}, except if {except}	{when}, salbu hau bada: {except}
+	Flagged	Markatuak
+	Undo send	Desegin bidalketa
+	Off	Desaktibatuta
+	{n} s	{n} s
+	Sent. {n} s left to undo	Bidalita. {n} s geratzen dira desegiteko
+	Sent. You can undo it for a few seconds	Bidalita. Segundo batzuetan desegin dezakezu
+	Undo send is off: a letter is sent at once	Bidalketa desegitea desaktibatuta: mezua berehala irteten da
+	Undo send is on: a letter waits a few seconds before it is sent	Bidalketa desegitea aktibatuta: mezuak segundo batzuk itxaroten ditu irten aurretik
+	Propose new time	Proposatu beste ordu bat
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Antolatzaileari bilera ordu honetara aldatzeko eskatzen zaio. Zure egutegia ez da aldatzen.
+	Accept new time	Onartu ordu berria
+	{who} proposes a new time	{who}(e)k ordu berri bat proposatzen du
+	Edit the proposal, then send it	Editatu proposamena eta bidali
+	New time proposed: it is sent at the next sync	Ordu berria proposatu da: hurrengo sinkronizazioan bidaliko da
+	The meeting moved to the proposed time: the update is sent at the next sync	Bilera proposatutako ordura aldatu da: eguneratzea hurrengo sinkronizazioan bidaliko da
+	Mark all as read	Markatu guztiak irakurritzat
+	Empty folder…	Hustu karpeta…
+	Empty this folder?	Karpeta hau hustu nahi duzu?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	{n} mezu betiko ezabatuko dira, baita zerbitzaritik ere hurrengo bidalketa eta harreran.
+	Show and sort	Erakutsi eta ordenatu
+	Show	Erakutsi
+	Sort by	Ordenatu honen arabera
+	All messages	Mezu guztiak
+	Unread only	Irakurri gabeak soilik
+	Flagged only	Markatuak soilik
+	With attachments only	Eranskinak dituztenak soilik
+	Newest first	Berrienak lehenengo
+	Oldest first	Zaharrenak lehenengo
+	Sender	Bidaltzailea
+	Unread first	Irakurri gabeak lehenengo
+	Flagged first	Markatuak lehenengo

@@ -563,3 +563,48 @@
 	Not sent	Не надіслано
 	On {when}, {who} wrote:	{when}, {who} написав(ла):
 	The time of a letter has come: sending it	Настав час листа: надсилаю його
+	Remind me	Нагадати мені
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo нагадає про цей лист у цей час, поки відкрита.
+	In 1 hour	Через 1 годину
+	Tomorrow morning	Завтра зранку
+	In a week	Через тиждень
+	Choose a date…	Обрати дату…
+	Clear reminder	Прибрати нагадування
+	Reminder set for {time}	Нагадування поставлено на {time}
+	Reminder cleared	Нагадування прибрано
+	Reminder about this message: {time}	Нагадування про цей лист: {time}
+	Message reminders	Нагадування про листи
+	Except if	Крім випадків
+	leave empty for no exception	залиште порожнім, якщо винятків немає
+	{when}, except if {except}	{when}, крім випадків {except}
+	Flagged	З позначкою
+	Undo send	Скасування надсилання
+	Off	Вимкнено
+	{n} s	{n} с
+	Sent. {n} s left to undo	Надіслано. Ще {n} с, щоб скасувати
+	Sent. You can undo it for a few seconds	Надіслано. Кілька секунд можна скасувати
+	Undo send is off: a letter is sent at once	Скасування надсилання вимкнено: лист іде одразу
+	Undo send is on: a letter waits a few seconds before it is sent	Скасування надсилання ввімкнено: лист кілька секунд чекає перед відправленням
+	Propose new time	Запропонувати інший час
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Організатора просять перенести зустріч на цей час. Ваш календар не змінюється.
+	Accept new time	Прийняти новий час
+	{who} proposes a new time	{who} пропонує новий час
+	Edit the proposal, then send it	Відредагуйте пропозицію й надішліть її
+	New time proposed: it is sent at the next sync	Новий час запропоновано: лист піде під час наступної синхронізації
+	The meeting moved to the proposed time: the update is sent at the next sync	Зустріч перенесено на запропонований час: оновлення піде під час наступної синхронізації
+	Mark all as read	Позначити всі як прочитані
+	Empty folder…	Очистити папку…
+	Empty this folder?	Очистити цю папку?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	Буде видалено назавжди {n} повідомлень, також із сервера під час наступної синхронізації.
+	Show and sort	Показ і сортування
+	Show	Показувати
+	Sort by	Сортувати за
+	All messages	Усі повідомлення
+	Unread only	Лише непрочитані
+	Flagged only	Лише з позначкою
+	With attachments only	Лише з вкладеннями
+	Newest first	Спершу нові
+	Oldest first	Спершу старі
+	Sender	Відправником
+	Unread first	Спершу непрочитані
+	Flagged first	Спершу з позначкою

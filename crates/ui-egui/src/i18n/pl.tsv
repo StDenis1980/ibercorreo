@@ -554,3 +554,48 @@
 	Not sent	Nie wysłano
 	On {when}, {who} wrote:	{when}, {who} napisał(a):
 	The time of a letter has come: sending it	Nadeszła pora wiadomości: wysyłanie
+	Remind me	Przypomnij mi
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo przypomni o tej wiadomości o tej porze, dopóki jest otwarta.
+	In 1 hour	Za 1 godzinę
+	Tomorrow morning	Jutro rano
+	In a week	Za tydzień
+	Choose a date…	Wybierz datę…
+	Clear reminder	Usuń przypomnienie
+	Reminder set for {time}	Przypomnienie ustawione na {time}
+	Reminder cleared	Przypomnienie usunięte
+	Reminder about this message: {time}	Przypomnienie o tej wiadomości: {time}
+	Message reminders	Przypomnienia o wiadomościach
+	Except if	Z wyjątkiem, gdy
+	leave empty for no exception	zostaw puste, jeśli nie ma wyjątku
+	{when}, except if {except}	{when}, z wyjątkiem gdy {except}
+	Flagged	Oflagowane
+	Undo send	Cofnij wysłanie
+	Off	Wyłączone
+	{n} s	{n} s
+	Sent. {n} s left to undo	Wysłano. Zostało {n} s na cofnięcie
+	Sent. You can undo it for a few seconds	Wysłano. Przez kilka sekund można cofnąć
+	Undo send is off: a letter is sent at once	Cofanie wysłania wyłączone: wiadomość wychodzi od razu
+	Undo send is on: a letter waits a few seconds before it is sent	Cofanie wysłania włączone: wiadomość czeka kilka sekund przed wysłaniem
+	Propose new time	Zaproponuj inny termin
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Organizator zostanie poproszony o przeniesienie spotkania na ten termin. Twój kalendarz się nie zmienia.
+	Accept new time	Przyjmij nowy termin
+	{who} proposes a new time	{who} proponuje nowy termin
+	Edit the proposal, then send it	Edytuj propozycję i wyślij ją
+	New time proposed: it is sent at the next sync	Zaproponowano nowy termin: zostanie wysłany przy następnej synchronizacji
+	The meeting moved to the proposed time: the update is sent at the next sync	Spotkanie przeniesiono na proponowany termin: aktualizacja zostanie wysłana przy następnej synchronizacji
+	Mark all as read	Oznacz wszystko jako przeczytane
+	Empty folder…	Opróżnij folder…
+	Empty this folder?	Opróżnić ten folder?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	Zostanie trwale usuniętych {n} wiadomości, także z serwera przy następnej synchronizacji.
+	Show and sort	Pokaż i sortuj
+	Show	Pokaż
+	Sort by	Sortuj według
+	All messages	Wszystkie wiadomości
+	Unread only	Tylko nieprzeczytane
+	Flagged only	Tylko oflagowane
+	With attachments only	Tylko z załącznikami
+	Newest first	Najnowsze najpierw
+	Oldest first	Najstarsze najpierw
+	Sender	Nadawcy
+	Unread first	Nieprzeczytane najpierw
+	Flagged first	Oflagowane najpierw

@@ -152,6 +152,10 @@ pub struct Session {
     redo: Vec<Arc<Store>>,
 }
 
+/// How long after its Undo-send time a letter still goes without asking (the program was closed
+/// right after Send and is opened again soon).
+const UNDO_GRACE_SECONDS: i64 = 15 * 60;
+
 impl Session {
     pub fn new(store: Store, today: Date) -> Session {
         let folder = store.folder_by_role(store.first_account(), FolderRole::Inbox).unwrap_or(FolderId(0));
@@ -346,8 +350,9 @@ impl Session {
             self.opened_at = Some(now);
         }
         self.now = now;
-        // Once a minute: a letter whose time has just come is sent now, not at the next timer.
-        if !first && (before.date != now.date || before.minute_of_day() != now.minute_of_day()) && self.letters_came_due(before, now) {
+        // A letter whose time has just come is sent now, not at the next timer (checked as the
+        // clock moves, so an Undo send of a few seconds is not held for a minute).
+        if !first && before != now && self.letters_came_due(before, now) {
             self.sync_requested = true;
             self.status = "The time of a letter has come: sending it".into();
         }
@@ -364,7 +369,13 @@ impl Session {
     pub fn schedule_of(&self, m: &Message) -> Option<commands::Schedule> {
         let at = m.send_at?;
         let opened = self.opened_at.unwrap_or(self.now);
-        Some(if at <= opened {
+        // A letter held only for Undo send (a few seconds after Send) is one the person meant to
+        // send: closing the program inside those seconds does not make it a missed one. Only if the
+        // program is back soon: a letter that waited longer (days) is shown as missed, never sent
+        // without the person seeing it first.
+        let undo_wait = m.date.is_some_and(|sent| at.to_unix().saturating_sub(sent.to_unix()) <= i64::from(ibercorreo_store::MAX_UNDO_SEND))
+            && opened.to_unix().saturating_sub(at.to_unix()) <= UNDO_GRACE_SECONDS;
+        Some(if at <= opened && !undo_wait {
             commands::Schedule::Missed(at)
         } else if at <= self.now {
             commands::Schedule::Due(at)
@@ -394,7 +405,24 @@ impl Session {
     /// Tinta: the messages the list shows: the open folder's, or with All Inboxes every Inbox's,
     /// newest first.
     pub fn listed(&self) -> Vec<&ibercorreo_core::Message> {
-        if self.all_inboxes { self.store.messages_in_any(&self.inboxes()) } else { self.store.messages_in(self.folder) }
+        let mut v = if self.all_inboxes { self.store.messages_in_any(&self.inboxes()) } else { self.store.messages_in(self.folder) };
+        match self.store.list_filter.as_deref() {
+            Some("unread") => v.retain(|m| !m.seen),
+            Some("flagged") => v.retain(|m| m.flagged),
+            Some("attachments") => v.retain(|m| !m.attachments.is_empty()),
+            _ => {}
+        }
+        // The lists come newest first; the sorts below are stable, so equal keys keep that order.
+        let name = |m: &ibercorreo_core::Message| m.from.as_ref().map(|a| a.display().to_string().to_lowercase()).unwrap_or_default();
+        match self.store.list_sort.as_deref() {
+            Some("oldest") => v.reverse(),
+            Some("sender") => v.sort_by_cached_key(|m| name(m)),
+            Some("subject") => v.sort_by_cached_key(|m| m.subject.to_lowercase()),
+            Some("unread") => v.sort_by_key(|m| m.seen),
+            Some("flagged") => v.sort_by_key(|m| !m.flagged),
+            _ => {}
+        }
+        v
     }
 
     /// Tinta: whether `folder` is shown in the list now.

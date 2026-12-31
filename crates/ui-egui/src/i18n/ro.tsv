@@ -553,3 +553,48 @@
 	Not sent	Netrimis
 	On {when}, {who} wrote:	Pe {when}, {who} a scris:
 	The time of a letter has come: sending it	A venit ora unui mesaj: se trimite
+	Remind me	Amintește-mi
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo îți va aminti de acest mesaj la această oră, cât timp este deschisă.
+	In 1 hour	Peste 1 oră
+	Tomorrow morning	Mâine dimineață
+	In a week	Peste o săptămână
+	Choose a date…	Alege o dată…
+	Clear reminder	Elimină memento-ul
+	Reminder set for {time}	Memento setat pentru {time}
+	Reminder cleared	Memento eliminat
+	Reminder about this message: {time}	Memento pentru acest mesaj: {time}
+	Message reminders	Memento-uri pentru mesaje
+	Except if	Cu excepția cazului în care
+	leave empty for no exception	lasă gol dacă nu există excepție
+	{when}, except if {except}	{when}, cu excepția cazului în care {except}
+	Flagged	Cu steag
+	Undo send	Anulează trimiterea
+	Off	Dezactivat
+	{n} s	{n} s
+	Sent. {n} s left to undo	Trimis. Mai sunt {n} s pentru anulare
+	Sent. You can undo it for a few seconds	Trimis. Poți anula câteva secunde
+	Undo send is off: a letter is sent at once	Anularea trimiterii este dezactivată: mesajul pleacă imediat
+	Undo send is on: a letter waits a few seconds before it is sent	Anularea trimiterii este activă: mesajul așteaptă câteva secunde înainte să plece
+	Propose new time	Propune altă oră
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	Organizatorul este rugat să mute ședința la această oră. Calendarul tău nu se schimbă.
+	Accept new time	Acceptă ora nouă
+	{who} proposes a new time	{who} propune o oră nouă
+	Edit the proposal, then send it	Editează propunerea și trimite-o
+	New time proposed: it is sent at the next sync	Oră nouă propusă: se trimite la următoarea sincronizare
+	The meeting moved to the proposed time: the update is sent at the next sync	Ședința a fost mutată la ora propusă: actualizarea se trimite la următoarea sincronizare
+	Mark all as read	Marchează tot ca citit
+	Empty folder…	Golește dosarul…
+	Empty this folder?	Golești acest dosar?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	{n} mesaje vor fi șterse definitiv, inclusiv de pe server la următoarea sincronizare.
+	Show and sort	Afișare și sortare
+	Show	Afișează
+	Sort by	Sortează după
+	All messages	Toate mesajele
+	Unread only	Doar necitite
+	Flagged only	Doar cu steag
+	With attachments only	Doar cu atașamente
+	Newest first	Cele mai noi primele
+	Oldest first	Cele mai vechi primele
+	Sender	Expeditor
+	Unread first	Necitite primele
+	Flagged first	Cu steag primele

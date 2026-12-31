@@ -554,3 +554,48 @@
 	Not sent	Non envoyé
 	On {when}, {who} wrote:	Le {when}, {who} a écrit :
 	The time of a letter has come: sending it	L'heure d'un message est venue : envoi en cours
+	Remind me	Me le rappeler
+	Tinta Correo reminds you about this message at this time, while it is open.	Tinta Correo vous rappellera ce message à cette heure, tant qu'il est ouvert.
+	In 1 hour	Dans 1 heure
+	Tomorrow morning	Demain matin
+	In a week	Dans une semaine
+	Choose a date…	Choisir une date…
+	Clear reminder	Retirer le rappel
+	Reminder set for {time}	Rappel fixé au {time}
+	Reminder cleared	Rappel retiré
+	Reminder about this message: {time}	Rappel de ce message : {time}
+	Message reminders	Rappels de messages
+	Except if	Sauf si
+	leave empty for no exception	laissez vide s'il n'y a pas d'exception
+	{when}, except if {except}	{when}, sauf si {except}
+	Flagged	Marqués
+	Undo send	Annuler l'envoi
+	Off	Désactivé
+	{n} s	{n} s
+	Sent. {n} s left to undo	Envoyé. Il reste {n} s pour annuler
+	Sent. You can undo it for a few seconds	Envoyé. Vous pouvez annuler pendant quelques secondes
+	Undo send is off: a letter is sent at once	Annulation de l'envoi désactivée : le message part tout de suite
+	Undo send is on: a letter waits a few seconds before it is sent	Annulation de l'envoi activée : le message attend quelques secondes avant de partir
+	Propose new time	Proposer une autre heure
+	The organizer is asked to move the meeting to this time. Your own calendar does not change.	L'organisateur est invité à déplacer la réunion à cette heure. Votre agenda ne change pas.
+	Accept new time	Accepter la nouvelle heure
+	{who} proposes a new time	{who} propose une nouvelle heure
+	Edit the proposal, then send it	Modifiez la proposition, puis envoyez-la
+	New time proposed: it is sent at the next sync	Nouvelle heure proposée : elle part à la prochaine synchronisation
+	The meeting moved to the proposed time: the update is sent at the next sync	La réunion a été déplacée à l'heure proposée : la mise à jour part à la prochaine synchronisation
+	Mark all as read	Tout marquer comme lu
+	Empty folder…	Vider le dossier…
+	Empty this folder?	Vider ce dossier ?
+	This deletes {n} messages for good, also from the server at the next Send/Receive.	{n} messages seront supprimés définitivement, aussi sur le serveur à la prochaine synchronisation.
+	Show and sort	Afficher et trier
+	Show	Afficher
+	Sort by	Trier par
+	All messages	Tous les messages
+	Unread only	Non lus seulement
+	Flagged only	Marqués seulement
+	With attachments only	Avec pièces jointes seulement
+	Newest first	Plus récents d'abord
+	Oldest first	Plus anciens d'abord
+	Sender	Expéditeur
+	Unread first	Non lus d'abord
+	Flagged first	Marqués d'abord
