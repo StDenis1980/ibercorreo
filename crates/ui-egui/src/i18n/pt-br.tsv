@@ -457,7 +457,6 @@
 	In your contacts	Nos seus contatos
 	Copy address	Copiar endereço
 	Already in your contacts	Já está nos seus contatos
-	↑↓ to choose, Enter to use	↑↓ para escolher, Enter para usar
 	Paste	Colar
 	Attach the files or the picture you copied	Anexar os arquivos ou a imagem que você copiou
 	Nothing to paste: copy a file or a picture first	Nada para colar: copie primeiro um arquivo ou uma imagem
@@ -587,3 +586,7 @@
 	Sender	Remetente
 	Unread first	Não lidas primeiro
 	Flagged first	Sinalizadas primeiro
+	Move up in Favorites	Subir em Favoritos
+	Move down in Favorites	Descer em Favoritos
+	Up and Down to choose, Enter to use	Para cima e para baixo escolhem, Enter usa
+	Group, {n} addresses	Grupo, {n} endereços

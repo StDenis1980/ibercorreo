@@ -19,7 +19,7 @@ pub(crate) const COPY: &str = "Copy address";
 /// Said by `contact.addSender` (the engine) in the status bar, which translates it.
 #[cfg(test)]
 const ALREADY: &str = "Already in your contacts";
-pub(crate) const HOW: &str = "↑↓ to choose, Enter to use";
+pub(crate) const HOW: &str = "Up and Down to choose, Enter to use";
 
 #[cfg(test)]
 const STRINGS: [&str; 6] = [ADD, ADD_TIP, IN_CONTACTS, COPY, ALREADY, HOW];
