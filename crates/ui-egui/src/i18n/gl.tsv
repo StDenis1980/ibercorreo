@@ -467,7 +467,6 @@
 	In your contacts	Nos teus contactos
 	Copy address	Copiar o enderezo
 	Already in your contacts	Xa está nos teus contactos
-	↑↓ to choose, Enter to use	↑↓ para escoller, Intro para usar
 	Paste	Pegar
 	Attach the files or the picture you copied	Anexar os ficheiros ou a imaxe que copiaches
 	Nothing to paste: copy a file or a picture first	Non hai nada que pegar: copia primeiro un ficheiro ou unha imaxe
@@ -597,3 +596,7 @@
 	Sender	Remitente
 	Unread first	Non lidas primeiro
 	Flagged first	Marcadas primeiro
+	Move up in Favorites	Subir en Favoritos
+	Move down in Favorites	Baixar en Favoritos
+	Up and Down to choose, Enter to use	Arriba e Abaixo para escoller, Intro para usar
+	Group, {n} addresses	Grupo, {n} enderezos

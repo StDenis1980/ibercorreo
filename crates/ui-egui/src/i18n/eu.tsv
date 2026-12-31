@@ -467,7 +467,6 @@
 	In your contacts	Zure kontaktuetan
 	Copy address	Kopiatu helbidea
 	Already in your contacts	Dagoeneko zure kontaktuetan dago
-	↑↓ to choose, Enter to use	↑↓ aukeratzeko, Sartu erabiltzeko
 	Paste	Itsatsi
 	Attach the files or the picture you copied	Erantsi kopiatu dituzun fitxategiak edo irudia
 	Nothing to paste: copy a file or a picture first	Ez dago ezer itsasteko: kopiatu lehenik fitxategi bat edo irudi bat
@@ -597,3 +596,7 @@
 	Sender	Bidaltzailea
 	Unread first	Irakurri gabeak lehenengo
 	Flagged first	Markatuak lehenengo
+	Move up in Favorites	Igo Gogokoetan
+	Move down in Favorites	Jaitsi Gogokoetan
+	Up and Down to choose, Enter to use	Gora eta Behera aukeratzeko, Sartu erabiltzeko
+	Group, {n} addresses	Taldea, {n} helbide

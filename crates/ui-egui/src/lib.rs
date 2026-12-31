@@ -270,6 +270,8 @@ const SYNC_INTERVALS: [u32; 8] = [0, 1, 2, 5, 10, 15, 30, 60];
 type AllDayChip = (String, Date, u32, ibercorreo_core::EventId, bool);
 
 /// Tinta: the work hours picker's words.
+/// A group in the contact list is not an ordinary contact with one address.
+const GROUP_ADDRESSES: &str = "Group, {n} addresses";
 const WORK_HOURS: &str = "Work hours";
 const WORK_START: &str = "Day starts at";
 const WORK_END: &str = "Day ends at";
@@ -2124,7 +2126,10 @@ impl App {
     /// People's toolbar: write to the chosen contact, edit, delete; Send/Receive.
     fn people_tools(&mut self, ui: &mut Ui) {
         let chosen = self.contact_form.id;
-        let email = chosen.and_then(|id| self.session.store.contact(id).ok()).and_then(|c| c.emails.first().map(|a| a.to_string()));
+        let email = chosen
+            .and_then(|id| self.session.store.contact(id).ok())
+            .map(|c| c.emails.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", "))
+            .filter(|all| !all.is_empty());
         self.compact_tools = false;
         ui.set_min_height(chrome::BAR_H);
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -2501,6 +2506,9 @@ impl App {
 
     fn mail(&mut self, ui: &mut Ui) {
         let t = self.tokens;
+        // A My Day asked for with no room is a card laid over the window's right edge (below), not
+        // a pane that squeezes the others: the draft or letter keeps its width.
+        let peeking = std::mem::take(&mut self.peek_my_day);
         let fit = self.fit_panes(
             ui,
             MAIL_MAIN_MIN,
@@ -2509,6 +2517,7 @@ impl App {
             Some(("my-day", 280.0, 240.0, 440.0)),
             false,
         );
+        self.peek_my_day = peeking;
         if fit.left {
             egui::Panel::left("folders")
                 .show_separator_line(false)
@@ -2523,6 +2532,7 @@ impl App {
                 });
         }
         egui::Panel::top("mail-tools").show_separator_line(false).frame(Frame::NONE).show(ui, |ui| self.mail_tools(ui));
+        let below_tools = ui.available_rect_before_wrap();
         if fit.right {
             egui::Panel::right("my-day")
                 .show_separator_line(false)
@@ -2545,6 +2555,17 @@ impl App {
                 self.reading(ui);
             }
         });
+        if peeking && !fit.right {
+            let width = 300.0_f32.min((below_tools.width() - 24.0).max(240.0));
+            let pos = egui::pos2(below_tools.right() - width, below_tools.top());
+            egui::Area::new(egui::Id::new("my-day-peek")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
+                chrome::card(&t, 14).show(ui, |ui| {
+                    ui.set_width(width - 28.0 - chrome::GAP as f32);
+                    ui.set_height((below_tools.height() - 28.0 - chrome::GAP as f32).max(200.0));
+                    self.my_day(ui);
+                });
+            });
+        }
     }
 
     /// The folder pane, as Outlook lays it out: Favorites first, then each account's folders
@@ -4676,7 +4697,16 @@ impl App {
                 };
                 let cells = [
                     c.name.clone(),
-                    c.emails.first().map(|a| a.email.clone()).unwrap_or_default(),
+                    if c.is_group() {
+                        // A group is not one address: say so, then list them (the cell clips).
+                        format!(
+                            "{}: {}",
+                            tf(GROUP_ADDRESSES, &[("n", &c.emails.len().to_string())]),
+                            c.emails.iter().map(|a| a.email.as_str()).collect::<Vec<_>>().join(", ")
+                        )
+                    } else {
+                        c.emails.first().map(|a| a.email.clone()).unwrap_or_default()
+                    },
                     c.phones.first().map(|p| p.number.clone()).unwrap_or_default(),
                     books.get(&c.book).cloned().unwrap_or_default(),
                     company,
@@ -6011,6 +6041,15 @@ fn one_line(painter: &egui::Painter, text: &str, font: egui::FontId, color: Colo
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn menu_and_list_strings_are_translated() {
+        for lang in crate::i18n::Language::ALL.into_iter().filter(|l| *l != crate::i18n::Language::En) {
+            for s in ["Move up in Favorites", "Move down in Favorites", super::GROUP_ADDRESSES, crate::address_complete_ui::HOW] {
+                assert!(crate::i18n::has(lang, s), "{lang:?}: {s}");
+            }
+        }
+    }
+
     #[test]
     fn work_hours_are_translated() {
         for lang in crate::i18n::Language::ALL.into_iter().filter(|l| *l != crate::i18n::Language::En) {

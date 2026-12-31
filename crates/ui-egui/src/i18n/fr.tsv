@@ -469,7 +469,6 @@
 	In your contacts	Dans vos contacts
 	Copy address	Copier l'adresse
 	Already in your contacts	Déjà dans vos contacts
-	↑↓ to choose, Enter to use	↑↓ pour choisir, Entrée pour utiliser
 	Paste	Coller
 	Attach the files or the picture you copied	Joindre les fichiers ou l'image copiés
 	Nothing to paste: copy a file or a picture first	Rien à coller : copiez d'abord un fichier ou une image
@@ -599,3 +598,7 @@
 	Sender	Expéditeur
 	Unread first	Non lus d'abord
 	Flagged first	Marqués d'abord
+	Move up in Favorites	Monter dans les Favoris
+	Move down in Favorites	Descendre dans les Favoris
+	Up and Down to choose, Enter to use	Haut et Bas pour choisir, Entrée pour utiliser
+	Group, {n} addresses	Groupe, {n} adresses

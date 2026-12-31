@@ -468,7 +468,6 @@
 	In your contacts	Ve vašich kontaktech
 	Copy address	Kopírovat adresu
 	Already in your contacts	Už je ve vašich kontaktech
-	↑↓ to choose, Enter to use	↑↓ výběr, Enter vloží
 	Paste	Vložit
 	Attach the files or the picture you copied	Přiložit zkopírované soubory nebo obrázek
 	Nothing to paste: copy a file or a picture first	Není co vložit: nejprve zkopírujte soubor nebo obrázek
@@ -598,3 +597,7 @@
 	Sender	Odesílatel
 	Unread first	Nepřečtené první
 	Flagged first	S příznakem první
+	Move up in Favorites	Posunout nahoru v Oblíbených
+	Move down in Favorites	Posunout dolů v Oblíbených
+	Up and Down to choose, Enter to use	Šipky nahoru a dolů vyberou, Enter použije
+	Group, {n} addresses	Skupina, adres: {n}
