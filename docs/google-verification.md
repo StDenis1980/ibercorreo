@@ -23,6 +23,8 @@ assessment are **not known yet**: get quotes from Google's listed assessors befo
   the signed-in account. Sign-in is the installed-app flow with PKCE on a loopback address.
 - What is sent to Tinta Office: nothing by default. Error reports and the feedback button are opt-in,
   and carry no mail content.
+- What is sent to GitHub: at start (can be turned off) the app asks for its own public list of releases,
+  to offer a new version. The request says nothing about the user or the account.
 - No advertising, no selling or sharing of data, no use of Google data to train models.
 - Deleting data: remove the account in Account settings (deletes the local copy and the keychain
   entry); the user can also revoke access at myaccount.google.com/permissions.

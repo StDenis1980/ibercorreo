@@ -733,6 +733,25 @@ pub static REGISTRY: &[CommandSpec] = &[
         run: error_reports,
     },
     CommandSpec {
+        id: "file.updateCheck",
+        label: "Check for new versions at start",
+        group: "File/Options",
+        shortcut: None,
+        params: "value?: true or false (the desktop app asks GitHub for a newer version when it starts) — default: just say what is chosen",
+        // Saved, but not undone, like the answer about error reports.
+        edits: false,
+        run: update_check,
+    },
+    CommandSpec {
+        id: "help.checkForUpdates",
+        label: "Check for updates",
+        group: "File/Options",
+        shortcut: None,
+        params: "none — asks the desktop app's window to look for a new version and say what it found (the command line has no window)",
+        edits: false,
+        run: check_for_updates,
+    },
+    CommandSpec {
         id: "help.whatsNew",
         label: "What's new",
         group: "File/Options",
@@ -3431,6 +3450,22 @@ fn toggle_pane(s: &mut Session, p: &Value, pane: Pane) -> Result<Value> {
 fn whats_new(s: &mut Session, _: &Value) -> Result<Value> {
     s.whats_new_requested = true;
     Ok(json!({"requested": true}))
+}
+
+/// Tinta Office: the window looks for a new version (`ibercorreo_ui_egui::tinta_updates`) on its next frame.
+fn check_for_updates(s: &mut Session, _: &Value) -> Result<Value> {
+    s.update_check_requested = true;
+    Ok(json!({"requested": true}))
+}
+
+fn update_check(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(v) = bool_param(p, "value")?
+        && v != s.store.updates.at_start
+    {
+        s.store.updates.at_start = v;
+        s.dirty = true;
+    }
+    Ok(json!({ "value": s.store.updates.at_start }))
 }
 
 fn error_reports(s: &mut Session, p: &Value) -> Result<Value> {

@@ -1645,6 +1645,20 @@ fn error_reports_answer_is_kept_and_forget_moves_the_id() {
 }
 
 #[test]
+fn the_check_for_new_versions_at_start_is_kept_and_asking_reaches_the_window() {
+    let mut s = session();
+    s.dirty = false;
+    assert_eq!(s.run("file.updateCheck", &Value::Null).unwrap()["value"], json!(true), "on by default");
+    assert!(!s.dirty, "asking what is chosen changes nothing");
+    s.run("file.updateCheck", &json!({"value": false})).unwrap();
+    assert!(!s.store.updates.at_start);
+    assert!(s.dirty, "the choice is saved");
+    assert!(s.run("file.updateCheck", &json!({"value": "no"})).is_err());
+    s.run("help.checkForUpdates", &Value::Null).unwrap();
+    assert!(s.update_check_requested);
+}
+
+#[test]
 fn an_outlook_msg_imports_into_the_inbox_and_undoes() {
     let mut s = session();
     let bytes = ibercorreo_outlook::testing::mail("Presupuesto 2027", "joan@empresa.es", "Hola,\r\nel presupuesto.");

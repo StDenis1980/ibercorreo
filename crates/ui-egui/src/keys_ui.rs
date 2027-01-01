@@ -109,6 +109,8 @@ impl App {
         let t = self.tokens;
         let mut open = false;
         let mut file = None;
+        let mut updates = None;
+        let (available, at_start) = (self.tinta_updates.available, self.session.store.updates.at_start);
         self.icon_menu(ui, crate::icons::Icon::Gear, tl(MENU_TIP), |ui| {
             if chrome::menu_item(ui, &t, tl(TITLE), false) {
                 open = true;
@@ -119,12 +121,16 @@ impl App {
             if chrome::menu_item(ui, &t, tl(MENU_IMPORT), false) {
                 file = Some(SettingsFile::Import);
             }
+            updates = crate::tinta_updates_ui::menu(ui, &t, available, at_start);
         });
         if open {
             self.keys.open = true;
         }
         if file.is_some() {
             self.keys.file = file;
+        }
+        if let Some((command, params)) = updates {
+            self.run(command, params);
         }
     }
 

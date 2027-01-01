@@ -41,6 +41,8 @@ mod tinta_consent_card;
 pub mod tinta_feedback;
 mod tinta_reports_ui;
 pub mod tinta_share;
+pub mod tinta_updates;
+mod tinta_updates_ui;
 mod undo_send_ui;
 pub use keys_ui::SettingsFile;
 pub mod tinta_whats_new;
@@ -564,6 +566,8 @@ pub struct App {
     /// Tinta Office: the Send feedback dialog ([`tinta_feedback`]), opened from the status bar's
     /// smiling face; the desktop app sends.
     pub tinta_feedback: tinta_feedback::Feedback,
+    /// Tinta Office: the offer of a new version ([`tinta_updates`]); the desktop app asks GitHub.
+    pub tinta_updates: tinta_updates::Updates,
     account_form: AccountForm,
     rule_form: RuleForm,
     password: Option<(AccountId, String)>,
@@ -884,6 +888,7 @@ impl App {
             gnome_accounts: None,
             error_reports_dir: None,
             tinta_feedback: tinta_feedback::Feedback::default(),
+            tinta_updates: tinta_updates::Updates::default(),
             account_form: AccountForm::default(),
             rule_form: RuleForm::default(),
             password: None,
@@ -1560,6 +1565,7 @@ impl App {
             self.session.status = "What's new is only in the Tinta Office desktop app".into();
         }
         tinta_whats_new::show(ui.ctx(), i18n::current().code(), &t);
+        tinta_updates_ui::show(self, ui.ctx());
         self.take_open_requests(ui.ctx());
     }
 
@@ -6806,6 +6812,7 @@ mod tests {
             ("lib.rs", include_str!("lib.rs")),
             ("tinta_feedback.rs", include_str!("tinta_feedback.rs")),
             ("tinta_reports_ui.rs", include_str!("tinta_reports_ui.rs")),
+            ("tinta_updates_ui.rs", include_str!("tinta_updates_ui.rs")),
             ("tinta_whats_new.rs", include_str!("tinta_whats_new.rs")),
         ] {
             assert!(!source.contains(window) && !source.contains(modal), "{file} opens a window of its own");
