@@ -1,9 +1,9 @@
 //! WebDAV XML: a small element tree read with bounded depth and size, and the `multistatus`
 //! reply (RFC 4918 §13) on top of it.
 
-use quick_xml::NsReader;
 use quick_xml::events::Event;
 use quick_xml::name::ResolveResult;
+use quick_xml::{NsReader, XmlVersion};
 
 use crate::{Error, Result};
 
@@ -81,7 +81,7 @@ pub fn parse(body: &[u8]) -> Result<Element> {
                 let mut attrs = Vec::new();
                 for a in start.attributes().flatten().take(32) {
                     let key = String::from_utf8_lossy(a.key.local_name().as_ref()).into_owned();
-                    let value = a.decode_and_unescape_value(reader.decoder()).map(|v| v.into_owned()).unwrap_or_default();
+                    let value = a.decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder()).map(|v| v.into_owned()).unwrap_or_default();
                     attrs.push((key, value));
                 }
                 stack.push(Element { ns, name, attrs, ..Element::default() });

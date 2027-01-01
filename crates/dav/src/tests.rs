@@ -188,6 +188,18 @@ fn xml_is_read_with_namespaces_entities_and_bounds() {
     assert!(xml::multistatus(b"<html/>").is_err());
 }
 
+/// RUSTSEC-2026-0195: every `xmlns` declaration is stored before the element is handed over, so one
+/// start tag could take memory far beyond the reply's own size.
+#[test]
+fn a_start_tag_with_a_flood_of_namespace_declarations_is_refused() {
+    let tag = |n: usize| {
+        let decls: String = (0..n).map(|i| format!(" xmlns:n{i}=\"u\"")).collect();
+        format!("<x{decls}/>")
+    };
+    assert!(xml::parse(tag(20).as_bytes()).is_ok(), "a real server's handful of prefixes is read");
+    assert!(matches!(xml::parse(tag(100_000).as_bytes()), Err(Error::Protocol(_))));
+}
+
 /// Answers each request from a table of (method, path) → reply, recording what was asked.
 struct Fake {
     routes: Vec<(&'static str, &'static str, Response)>,
