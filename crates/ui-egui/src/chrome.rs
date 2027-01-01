@@ -555,6 +555,7 @@ impl App {
             self.language_menu(ui);
             self.settings_menu(ui);
             crate::tinta_reports_ui::menu(self, ui);
+            crate::tinta_connect_ui::menu(self, ui);
             self.feedback_button(ui);
             self.share_button(ui);
             self.whats_new_button(ui);
