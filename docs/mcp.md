@@ -20,6 +20,16 @@ ibercorreo-cli mcp --automation-write-root ~/Documents   # also lets it save att
 { "mcpServers": { "tinta-correo": { "command": "ibercorreo-cli", "args": ["mcp"] } } }
 ```
 
+## Connect Claude or Cursor from the app
+
+The AI assistant button in the title bar lists the assistants found on this computer.
+**Connect…** shows which file changes and what is added, saves a copy of the file beside it
+(`<name>.tinta-backup`, once), and writes the `tinta-correo` entry. Restart the assistant
+afterwards. Sending is its own box, **Let the assistant send drafts I approve**, off by default;
+ticking it adds `--allow-send` to the entry, and connecting again replaces the entry. **Copy
+settings** and **Copy command for Claude Code** give the same entry as text. Not offered in a
+Flatpak or without `ibercorreo-cli` beside the app.
+
 ## One window per mailbox
 
 When the Tinta Correo window is open on the mailbox, every command runs **in the window**: the

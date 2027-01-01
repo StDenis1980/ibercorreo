@@ -30,6 +30,7 @@ mod goa;
 mod single_instance;
 mod tinta_feedback_send;
 mod tinta_report;
+mod tinta_update_check;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -97,6 +98,8 @@ fn data_dir() -> Option<PathBuf> {
 
 struct Shell {
     app: App,
+    /// Tinta Office: the check for a new version.
+    updates: tinta_update_check::Check,
     last_save: Instant,
     /// The running save, if any: the store is written on another thread, as a big mailbox takes
     /// seconds to write and the window would stop for that long.
@@ -1409,6 +1412,8 @@ impl eframe::App for Shell {
         tinta_report::tick(&mut self.app);
         tinta_report::phase("feedback");
         tinta_feedback_send::tick(&mut self.app.tinta_feedback, ibercorreo_ui_egui::i18n::current().code());
+        tinta_report::phase("updates");
+        self.updates.tick(&mut self.app, ui.ctx());
         self.app.session.set_now(now());
         if self.ctx.is_none() {
             self.ctx = Some(ui.ctx().clone());
@@ -1712,6 +1717,7 @@ fn main() -> eframe::Result {
     if let Some(dir) = &reports {
         tinta_report::install(dir.clone(), None, "release");
     }
+    let saved = persist && store_path.is_some();
     eframe::run_native(
         NAME,
         options,
@@ -1721,8 +1727,14 @@ fn main() -> eframe::Result {
             let mut app = App::new(session);
             app.oauth_ready = oauth::configured().iter().map(|p| p.id.to_string()).collect();
             app.error_reports_dir = reports;
+            // Tinta Office: at start only with a mailbox that is saved, never for the sample one.
+            app.tinta_updates.available = true;
+            if saved && app.session.store.updates.due(now().to_unix()) {
+                app.tinta_updates.check(false);
+            }
             Ok(Box::new(Shell {
                 app,
+                updates: tinta_update_check::Check::default(),
                 last_save: Instant::now(),
                 saving: None,
                 persist,
