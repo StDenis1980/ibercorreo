@@ -349,6 +349,15 @@ const EN: List = List {
             "Narrow and sort the message list, mark a whole folder as read, empty Deleted Items and Junk, and drag favourite folders into order.",
         ),
         (
+            "Groups and narrow windows",
+            "Email on a contact group writes to all its addresses, and My Day opens over the edge of a narrow window instead of squeezing the message.",
+        ),
+        ("Claude and Cursor", "Connect Claude or Cursor to Tinta Correo with a button in the settings, without editing files by hand."),
+        (
+            "New versions",
+            "Tinta tells you when a new version is out, at most once a day, and opens the download page if you want it. Nothing installs by itself; you can turn this off in the settings.",
+        ),
+        (
             "Keyboard shortcuts and settings",
             "Change any keyboard shortcut in the settings, and save all your settings to a file to bring them back after a reinstall or on another computer.",
         ),
@@ -389,6 +398,15 @@ const ES: List = List {
             "Filtre y ordene la lista de mensajes, marque toda una carpeta como leída, vacíe Eliminados y Correo no deseado, y ordene las carpetas favoritas arrastrándolas.",
         ),
         (
+            "Grupos y ventanas estrechas",
+            "El botón de correo de un grupo de contactos escribe a todas sus direcciones, y Mi día se abre sobre el borde de una ventana estrecha sin apretar el mensaje.",
+        ),
+        ("Claude y Cursor", "Conecte Claude o Cursor a Tinta Correo con un botón en los ajustes, sin editar archivos a mano."),
+        (
+            "Versiones nuevas",
+            "Tinta le avisa cuando hay una versión nueva, como mucho una vez al día, y abre la página de descarga si la quiere. Nada se instala solo; puede desactivarlo en los ajustes.",
+        ),
+        (
             "Atajos de teclado y ajustes",
             "Cambie cualquier atajo de teclado en los ajustes y guarde toda su configuración en un archivo para recuperarla tras reinstalar o en otro equipo.",
         ),
@@ -421,6 +439,15 @@ const UK: List = List {
         (
             "Список листів",
             "Фільтруйте й сортуйте список листів, позначайте всю теку прочитаною, очищуйте видалені листи й спам і впорядковуйте вибрані теки перетягуванням.",
+        ),
+        (
+            "Групи й вузькі вікна",
+            "Кнопка листа в групі контактів пише на всі її адреси, а «Мій день» відкривається поверх краю вузького вікна й не стискає лист.",
+        ),
+        ("Claude і Cursor", "Під'єднуйте Claude чи Cursor до Tinta Correo кнопкою в налаштуваннях, не редагуючи файлів вручну."),
+        (
+            "Нові версії",
+            "Tinta повідомляє, коли виходить нова версія, щонайбільше раз на день, і за вашим бажанням відкриває сторінку завантаження. Саме нічого не встановлюється; це можна вимкнути в налаштуваннях.",
         ),
         (
             "Клавіші й налаштування",
