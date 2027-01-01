@@ -1,11 +1,11 @@
-//! Tinta Office: the "What's new in Preview 5" window. The desktop app turns it on with its
+//! Tinta Office: the "What's new in Preview 6" window. The desktop app turns it on with its
 //! settings folder ([`enable`]); it then opens by itself once, the first time this release starts
 //! (a small file in that folder remembers it, [`SEEN_FILE`]), and again whenever the What's new
 //! command asks ([`request`]). Close, the ✕, Esc or a click outside closes it. Without [`enable`]
 //! (upstream's builds, tests, the web, the command line) it never opens, and the command says so.
 //!
 //! The same file lives in all five Tinta apps, each with its own list, written from that app's
-//! release notes (`docs/tinta-releases/preview-5.md`). Its strings are translated here, not in the
+//! release notes (`docs/tinta-releases/preview-6.md`). Its strings are translated here, not in the
 //! shared catalogues, so syncing with upstream never conflicts: the list in Spanish and Ukrainian,
 //! as the notes are (Catalan, Galician and Basque read the Spanish list), the title and buttons in
 //! every interface language Tinta ships; anything else reads English.
@@ -19,7 +19,7 @@ use egui::{Align, Color32, CornerRadius, FontId, Frame, Id, Layout, Margin, Rich
 use crate::theme::Tokens;
 
 /// The release this list describes. A later release's list opens by itself once again.
-pub const RELEASE: &str = "preview-5";
+pub const RELEASE: &str = "preview-6";
 /// In the settings folder: the release whose list already opened by itself.
 pub const SEEN_FILE: &str = "tinta-whats-new.txt";
 /// The app the list is about.
@@ -329,8 +329,39 @@ fn base(lang: &str) -> String {
 const EN: List = List {
     intro: "A test version: keep your current mail app as well.",
     items: &[
-        ("The window keeps moving", "Saving or indexing a large mailbox no longer stops the window."),
-        ("European Portuguese and Valencian", "Tinta Correo can now be used in European Portuguese and in Valencian."),
+        (
+            "Conversations",
+            "Messages are grouped into conversations with your sent replies, and you can delete, archive, move or categorise a whole conversation at once.",
+        ),
+        (
+            "Meetings",
+            "Invite people, collect their answers, cancel, and propose or accept a new time. An invitation shows what it overlaps in your calendar.",
+        ),
+        ("Sending", "Undo send, send later, and a reminder about any message. A message set for later goes out only while Tinta Correo is open."),
+        (
+            "Moving between accounts",
+            "Move mail from one account to another: the original is deleted only after the copy is confirmed. Microsoft 365 and Exchange accounts are not covered yet.",
+        ),
+        ("Search and rules", "Found words are highlighted, searches can be saved, and rules can set a category or have exceptions."),
+        ("Calendar", "A second time zone, a default reminder, dates in your region's format, and appointments that move to another calendar."),
+        (
+            "Message list",
+            "Narrow and sort the message list, mark a whole folder as read, empty Deleted Items and Junk, and drag favourite folders into order.",
+        ),
+        (
+            "Groups and narrow windows",
+            "Email on a contact group writes to all its addresses, and My Day opens over the edge of a narrow window instead of squeezing the message.",
+        ),
+        ("Claude and Cursor", "Connect Claude or Cursor to Tinta Correo with a button in the settings, without editing files by hand."),
+        (
+            "New versions",
+            "Tinta tells you when a new version is out, at most once a day, and opens the download page if you want it. Nothing installs by itself; you can turn this off in the settings.",
+        ),
+        (
+            "Keyboard shortcuts and settings",
+            "Change any keyboard shortcut in the settings, and save all your settings to a file to bring them back after a reinstall or on another computer.",
+        ),
+        ("Cleaner look", "Buttons without outlines, more room between controls and new app icons."),
     ],
 };
 
@@ -338,8 +369,48 @@ const EN: List = List {
 const ES: List = List {
     intro: "Versión de prueba: conserve también su programa de correo actual.",
     items: &[
-        ("La ventana no se detiene", "Guardar o indexar un buzón grande ya no detiene la ventana."),
-        ("Portugués de Portugal y valenciano", "Tinta Correo ya se puede usar en portugués de Portugal y en valenciano."),
+        (
+            "Conversaciones",
+            "Los mensajes se agrupan en conversaciones con las respuestas que envió, y puede borrar, archivar, mover o poner categoría a toda una conversación de una vez.",
+        ),
+        (
+            "Reuniones",
+            "Invite a otras personas, reciba sus respuestas, cancele y proponga o acepte otra hora. La invitación muestra con qué se solapa en su calendario.",
+        ),
+        (
+            "Enviar",
+            "Deshacer el envío, enviar más tarde y un recordatorio para cualquier mensaje. Un mensaje programado solo sale mientras Tinta Correo está abierto.",
+        ),
+        (
+            "Mover entre cuentas",
+            "Mueva correo de una cuenta a otra: el original solo se borra cuando la copia está confirmada. Las cuentas de Microsoft 365 y Exchange todavía no están incluidas.",
+        ),
+        (
+            "Búsqueda y reglas",
+            "Las palabras encontradas se resaltan, las búsquedas se pueden guardar y las reglas pueden poner una categoría o tener excepciones.",
+        ),
+        (
+            "Calendario",
+            "Una segunda zona horaria, un recordatorio predeterminado, fechas en el formato de su región y citas que se pueden mover a otro calendario.",
+        ),
+        (
+            "Lista de mensajes",
+            "Filtre y ordene la lista de mensajes, marque toda una carpeta como leída, vacíe Eliminados y Correo no deseado, y ordene las carpetas favoritas arrastrándolas.",
+        ),
+        (
+            "Grupos y ventanas estrechas",
+            "El botón de correo de un grupo de contactos escribe a todas sus direcciones, y Mi día se abre sobre el borde de una ventana estrecha sin apretar el mensaje.",
+        ),
+        ("Claude y Cursor", "Conecte Claude o Cursor a Tinta Correo con un botón en los ajustes, sin editar archivos a mano."),
+        (
+            "Versiones nuevas",
+            "Tinta le avisa cuando hay una versión nueva, como mucho una vez al día, y abre la página de descarga si la quiere. Nada se instala solo; puede desactivarlo en los ajustes.",
+        ),
+        (
+            "Atajos de teclado y ajustes",
+            "Cambie cualquier atajo de teclado en los ajustes y guarde toda su configuración en un archivo para recuperarla tras reinstalar o en otro equipo.",
+        ),
+        ("Aspecto más limpio", "Botones sin contorno, más espacio entre los controles y nuevos iconos de la aplicación."),
     ],
 };
 
@@ -347,15 +418,46 @@ const ES: List = List {
 const UK: List = List {
     intro: "Тестова версія: тримайте також свою поточну поштову програму.",
     items: &[
-        ("Вікно не зависає", "Збереження чи індексування великої скриньки більше не зупиняє вікно."),
         (
-            "Європейська португальська та валенсійська",
-            "Tinta Correo тепер можна використовувати європейською португальською та валенсійською мовами.",
+            "Розмови",
+            "Листи групуються в розмови разом із вашими відповідями, і можна видалити, архівувати, перемістити чи позначити категорією всю розмову одразу.",
         ),
+        (
+            "Зустрічі",
+            "Запрошуйте людей, отримуйте відповіді, скасовуйте, пропонуйте чи приймайте новий час. Запрошення показує, з чим воно збігається у вашому календарі.",
+        ),
+        (
+            "Надсилання",
+            "Скасування надсилання, відкладене надсилання й нагадування про будь-який лист. Відкладений лист іде, лише поки Tinta Correo відкрито.",
+        ),
+        (
+            "Перенесення між акаунтами",
+            "Переносьте пошту з одного акаунта в інший: оригінал видаляється лише після підтвердження копії. Акаунти Microsoft 365 і Exchange поки не підтримуються.",
+        ),
+        ("Пошук і правила", "Знайдені слова підсвічуються, пошуки можна зберігати, а правила можуть ставити категорію або мати винятки."),
+        ("Календар", "Другий часовий пояс, типове нагадування, дати у форматі вашого регіону й перенесення подій в інший календар."),
+        (
+            "Список листів",
+            "Фільтруйте й сортуйте список листів, позначайте всю теку прочитаною, очищуйте видалені листи й спам і впорядковуйте вибрані теки перетягуванням.",
+        ),
+        (
+            "Групи й вузькі вікна",
+            "Кнопка листа в групі контактів пише на всі її адреси, а «Мій день» відкривається поверх краю вузького вікна й не стискає лист.",
+        ),
+        ("Claude і Cursor", "Під'єднуйте Claude чи Cursor до Tinta Correo кнопкою в налаштуваннях, не редагуючи файлів вручну."),
+        (
+            "Нові версії",
+            "Tinta повідомляє, коли виходить нова версія, щонайбільше раз на день, і за вашим бажанням відкриває сторінку завантаження. Саме нічого не встановлюється; це можна вимкнути в налаштуваннях.",
+        ),
+        (
+            "Клавіші й налаштування",
+            "Змінюйте будь-яку комбінацію клавіш у налаштуваннях і зберігайте всі налаштування у файл, щоб повернути їх після перевстановлення чи на іншому комп'ютері.",
+        ),
+        ("Чистіший вигляд", "Кнопки без обведення, більше простору між елементами й нові значки застосунку."),
     ],
 };
 
-pub const TITLE: &str = "What's new in Preview 5";
+pub const TITLE: &str = "What's new in Preview 6";
 pub const CLOSE: &str = "Close";
 /// The command's name in menus and on buttons.
 pub const MENU: &str = "What's new";
@@ -381,20 +483,20 @@ pub fn tr(lang: &str, text: &'static str) -> &'static str {
 
 /// Each language's translations, in the order of [`STRINGS`].
 const TRANSLATIONS: &[(&str, [&str; 3])] = &[
-    ("es", ["Novedades de la vista previa 5", "Cerrar", "Novedades"]),
-    ("ca", ["Novetats de la vista prèvia 5", "Tanca", "Novetats"]),
-    ("gl", ["Novidades da vista previa 5", "Pechar", "Novidades"]),
-    ("eu", ["5. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
-    ("uk", ["Що нового в попередній версії 5", "Закрити", "Що нового"]),
-    ("it", ["Novità dell'anteprima 5", "Chiudi", "Novità"]),
-    ("fr", ["Nouveautés de la préversion 5", "Fermer", "Nouveautés"]),
-    ("de", ["Neu in Vorschau 5", "Schließen", "Neuigkeiten"]),
-    ("pl", ["Co nowego w wersji zapoznawczej 5", "Zamknij", "Co nowego"]),
-    ("ro", ["Noutăți în versiunea de previzualizare 5", "Închide", "Noutăți"]),
-    ("cs", ["Novinky v náhledové verzi 5", "Zavřít", "Novinky"]),
-    ("lt", ["Kas naujo 5-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
-    ("pt-pt", ["Novidades da versão de antevisão 5", "Fechar", "Novidades"]),
-    ("pt-br", ["Novidades da versão de pré-visualização 5", "Fechar", "Novidades"]),
+    ("es", ["Novedades de la vista previa 6", "Cerrar", "Novedades"]),
+    ("ca", ["Novetats de la vista prèvia 6", "Tanca", "Novetats"]),
+    ("gl", ["Novidades da vista previa 6", "Pechar", "Novidades"]),
+    ("eu", ["6. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
+    ("uk", ["Що нового в попередній версії 6", "Закрити", "Що нового"]),
+    ("it", ["Novità dell'anteprima 6", "Chiudi", "Novità"]),
+    ("fr", ["Nouveautés de la préversion 6", "Fermer", "Nouveautés"]),
+    ("de", ["Neu in Vorschau 6", "Schließen", "Neuigkeiten"]),
+    ("pl", ["Co nowego w wersji zapoznawczej 6", "Zamknij", "Co nowego"]),
+    ("ro", ["Noutăți în versiunea de previzualizare 6", "Închide", "Noutăți"]),
+    ("cs", ["Novinky v náhledové verzi 6", "Zavřít", "Novinky"]),
+    ("lt", ["Kas naujo 6-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
+    ("pt-pt", ["Novidades da versão de antevisão 6", "Fechar", "Novidades"]),
+    ("pt-br", ["Novidades da versão de pré-visualização 6", "Fechar", "Novidades"]),
 ];
 
 #[cfg(test)]
@@ -428,7 +530,7 @@ mod tests {
         assert!(remember(&dir));
         assert!(seen(&dir));
         // An older release's mark: the new list is due again.
-        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-4").is_ok());
+        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-5").is_ok());
         assert!(!seen(&dir));
         let _ = std::fs::remove_dir_all(&dir);
     }
